@@ -206,6 +206,8 @@ const GROUND_PROPS = new Set([0, 4, 5, 7]); // flat props drawn under everyone; 
 const EXPLOSIVE = new Set(['meteor', 'foxfire', 'quake', 'holy', 'phoenix', 'bomb', 'lightning', 'pop']);
 // what a broken jar or lantern spills: [kind, weight, value]
 const ITEM_DROPS = [['goldbag', 26, 25], ['heal', 22, 30], ['bomb', 16, 0], ['frenzy', 13, 0], ['freeze', 11, 0], ['vacuum', 8, 0], ['xp', 4, 30]];
+const ITEM_ICON = { goldbag: 'gold', heal: 'hp-potion', bomb: 'fireball', freeze: 'hourglass', frenzy: 'sk_k_rage', vacuum: 'sparkles', xp: 'awakegem', gold: 'gold' };
+const REEL_SYMBOLS = ['gold', 'hp-potion', 'star', 'sparkles', 'crown', 'awakegem'];
 const ITEM_LABEL = { goldbag: '엽전 꾸러미', bomb: '벽력탄!', freeze: '정지 부적', frenzy: '광폭 탕약!', vacuum: '흡혼 부적', heal: '약과' };
 
 // ---------------------------------------------------------------- save
@@ -362,6 +364,9 @@ const SND = (() => {
     frenzy() { tone(90, 0.5, 'sawtooth', 0.08, 2.2, null); tone(135, 0.5, 'sawtooth', 0.05, 2.2, null); noise(0.4, 0.06, 900, null); },
     item() { [784, 988, 1175, 1568].forEach((f, i) => setTimeout(() => tone(f, 0.14, 'triangle', 0.06, 1, null), i * 45)); },
     evolve() { [262, 330, 392, 523, 659, 784].forEach((f, i) => setTimeout(() => { tone(f, 0.9, 'triangle', 0.05, 1, null); tone(f * 2, 0.6, 'sine', 0.02, 1, null); }, i * 70)); noise(1, 0.05, 5000, null); },
+    tick() { tone(1500 + Math.random() * 300, 0.025, 'square', 0.02, 1, 'tick', 0.06); },
+    reelStop() { tone(220, 0.09, 'square', 0.06, 0.6, null); noise(0.06, 0.05, 1800, null); },
+    jackpot() { [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => setTimeout(() => tone(f, 0.22, 'triangle', 0.08, 1, null), i * 85)); setTimeout(() => { for (let i = 0; i < 8; i++) setTimeout(() => tone(1800 + Math.random() * 900, 0.08, 'triangle', 0.04, 1.2, null), i * 50); }, 600); },
     club() { tone(140, 0.08, 'square', 0.03, 0.6, 'club', 0.09); },
     zap() { noise(0.18, 0.09, 5000, 'zap', 0.06); tone(90, 0.2, 'square', 0.05, 0.4, null); },
     boom() { noise(0.35, 0.14, 500, 'boom', 0.08); tone(70, 0.3, 'sine', 0.12, 0.5, null); },
@@ -1206,9 +1211,9 @@ function breakProp(e) {
   G.fx.push({ k: 'boom', x: e.x, y: e.y - 14, r: 34, t: 0, dur: 0.25, col: jar ? '255,200,140' : '255,170,80' });
   decal('scorch', e.x, e.y, 12, 2);
   SND.crack();
-  const [k, , v] = rollItem();
-  toss(k, e.x, e.y - 10, v);
-  if (Math.random() < 0.35) { const [k2, , v2] = rollItem(); toss(k2, e.x, e.y - 10, v2); }
+  const drops = [rollItem()];
+  if (Math.random() < 0.35) drops.push(rollItem());
+  G.fx.push({ k: 'reel', x: e.x, y: e.y - 50, t: 0, dur: 1.05, stopAt: 0.6, drops, done: false, seed: Math.floor(Math.random() * 7) });
 }
 function bombBlast() { // 벽력탄: everything on screen takes a thunderclap
   const p = G.p;
@@ -1507,6 +1512,7 @@ function cardHTML(v) {
 function openLevelUp() {
   mode = 'levelup';
   SND.level();
+  $('slot').hidden = true;
   G.sealing = false;
   G.hand = dealChoices(4 + mlv('luck'));
   $('luEyebrow').textContent = `깨달음 · Lv.${G.lvl - G.pendingLv + 1}`;
@@ -1546,30 +1552,89 @@ function rerollHand() {
   G.hand = dealChoices(4 + mlv('luck'));
   SND.gem(); renderHand();
 }
+// 보물 상자: three reels roll first; two alike doubles the coins, three alike is a jackpot with an extra reward
 function openChest(n) {
   mode = 'levelup';
   SND.chest();
-  if (n === 1 && !evoReady().length) {
-    const owned = shuffle(upgradeOptions().filter((x) => !x.isNew && !G.banned.has(optKey(x)))).slice(0, 3);
-    if (owned.length > 1) {
-      const coins = Math.round(randi(10, 25) * G.S.greed);
-      G.gold += coins;
+  const evo = evoReady();
+  const r = Math.random(), jack = n > 1 ? 0.35 : 0.14, pair = n > 1 ? 0.75 : 0.52;
+  let match = r < jack ? 3 : r < pair ? 2 : 1;
+  const sym = pick(REEL_SYMBOLS), other = shuffle(REEL_SYMBOLS.filter((x) => x !== sym));
+  let res = match === 3 ? [sym, sym, sym] : match === 2 ? shuffle([sym, sym, other[0]]) : [sym, other[0], other[1]];
+  if (evo.length) { res = [sym, sym, WEAPONS[evo[0].id].evoIcon]; match = Math.max(match === 3 ? 2 : match, 2); } // the last reel lands on the evolution
+  $('luEyebrow').textContent = n > 1 ? '보스의 보물 상자' : '보물 상자';
+  $('luTitle').textContent = '운명의 릴이 돈다';
+  $('luCards').innerHTML = ''; $('luCards').classList.remove('sealing');
+  $('slotMsg').textContent = '';
+  $('luFoot').innerHTML = '<span class="sub">클릭하거나 Space를 누르면 바로 멈춘다</span>';
+  const slot = $('slot'); slot.hidden = false; slot.className = 'slot';
+  show('levelup');
+  spinSlot(res, evo.length > 0, () => finishChest(n, match, evo.length > 0));
+}
+function spinSlot(res, evoReel, done) {
+  const reels = [...document.querySelectorAll('#slot .reel')], t0 = performance.now();
+  const stops = evoReel ? [700, 1150, 2100] : [700, 1150, 1650]; // an evolution keeps you waiting on the last reel
+  const run = { stopped: [false, false, false], skip: false };
+  G.slotRun = run;
+  reels.forEach((rl) => { rl.className = 'reel spin'; });
+  const tick = () => {
+    const el = performance.now() - t0;
+    let all = true;
+    reels.forEach((rl, i) => {
+      if (run.stopped[i]) return;
+      if (el >= stops[i] || run.skip) {
+        run.stopped[i] = true; rl.className = 'reel stop';
+        rl.querySelector('img').src = ICON(res[i]);
+        SND.reelStop();
+      } else {
+        all = false;
+        rl.querySelector('img').src = ICON(REEL_SYMBOLS[Math.floor(el / 70 + i * 2) % REEL_SYMBOLS.length]);
+      }
+    });
+    if (!all) { SND.tick(); setTimeout(tick, 70); return; }
+    G.slotRun = null;
+    setTimeout(done, 380);
+  };
+  tick();
+}
+function finishChest(n, match, evo) {
+  const slot = $('slot'), mul = match === 3 ? 3 : match === 2 ? 2 : 1, extra = match === 3 ? 1 : 0;
+  if (match === 3) {
+    slot.classList.add('jackpot'); SND.jackpot();
+    G.p.hp = G.p.maxhp;
+    G.fx.push({ k: 'flash', t: 0, dur: 0.5, col: '255,215,120' });
+    for (let i = 0; i < 10; i++) toss('gold', G.p.x, G.p.y - 10, randi(2, 4));
+  } else if (match === 2) { slot.classList.add('pair'); SND.gold(); }
+  $('slotMsg').textContent = evo ? '진화의 릴이 멈췄다' : match === 3 ? '대박! 같은 그림 셋 · 보상 하나 더, 엽전 3배, 체력 모두 회복' : match === 2 ? '같은 그림 둘 · 엽전 2배' : '그림은 엇갈렸지만 상자는 열렸다';
+  const coins = Math.round(randi(10, 25) * n * G.S.greed * mul);
+  G.gold += coins;
+  if (n === 1 && !evo) { // pick from three of what you carry (twice on a jackpot)
+    let picks = 1 + extra;
+    const offer = () => {
+      const owned = shuffle(upgradeOptions().filter((x) => !x.isNew && !G.banned.has(optKey(x)))).slice(0, 3);
+      if (owned.length <= 1) { // nothing much to choose from: just take it
+        if (owned[0]) applyOption(owned[0]);
+        return autoChest(picks, coins);
+      }
       $('luEyebrow').textContent = `보물 상자 · 엽전 ${coins}냥`;
-      $('luTitle').textContent = '상자 속 비급 하나를 고른다';
-      const box = $('luCards'); box.innerHTML = ''; box.classList.remove('sealing');
+      $('luTitle').textContent = picks > 1 ? '비급 둘을 고른다 (대박)' : '상자 속 비급 하나를 고른다';
+      const box = $('luCards'); box.innerHTML = '';
       owned.forEach((o, i) => {
         const b = document.createElement('button'); b.className = 'card'; b.innerHTML = cardHTML(optionView(o));
-        b.onclick = () => { applyOption(o); closeModal(); };
+        b.onclick = () => { applyOption(o); picks--; if (picks > 0) offer(); else closeModal(); };
         box.appendChild(b);
         if (i === 0) setTimeout(() => b.focus(), 30);
       });
       $('luFoot').innerHTML = '<span class="sub">숫자 키로도 고를 수 있다</span>';
-      show('levelup');
-      return;
-    }
+    };
+    offer();
+    return;
   }
+  autoChest(n + extra, coins);
+}
+function autoChest(count, coins) {
   const got = [];
-  for (let i = 0; i < n; i++) {
+  for (let i = 0; i < count; i++) {
     const evo = evoReady();
     let o;
     if (evo.length && i === 0) o = { type: 'evo', id: evo[0].id };
@@ -1580,8 +1645,6 @@ function openChest(n) {
     got.push(optionView(o));
     applyOption(o);
   }
-  const coins = Math.round(randi(10, 25) * n * G.S.greed);
-  G.gold += coins;
   $('luEyebrow').textContent = '보물 상자';
   $('luTitle').textContent = got.some((g) => g.evo) ? '무기가 진화했다' : '상자를 열었다';
   $('luCards').innerHTML = got.map((v) => `<div class="card">${cardHTML(v)}</div>`).join('') +
@@ -1590,7 +1653,6 @@ function openChest(n) {
   const b = document.createElement('button'); b.className = 'btn primary'; b.textContent = '받기';
   b.onclick = closeModal; $('luFoot').appendChild(b);
   setTimeout(() => b.focus(), 30);
-  show('levelup');
 }
 function levelNova() {
   const p = G.p;
@@ -1601,6 +1663,8 @@ function levelNova() {
   for (const e of G.foes) { const dx = e.x - p.x, dy = e.y - p.y, d = Math.hypot(dx, dy) || 1; if (d < 150 && !e.boss) { e.kx += (dx / d) * 420; e.ky += (dy / d) * 420; } }
 }
 function closeModal() {
+  if (G && G.slotRun) return; // let the reels finish first
+  $('slot').hidden = true;
   mode = 'play'; show(null);
   if (G.pendingLv > 0) openLevelUp();
 }
@@ -1816,6 +1880,15 @@ function updateFx(dt) {
     else if (f.k === 'feather') { f.x += f.vx * dt; f.y += f.vy * dt + 20 * dt; f.r += dt * 6; }
     else if (f.k === 'corpse') { f.x += f.vx * dt; f.y += f.vy * dt; f.vx *= 0.92; f.vy *= 0.92; f.vz -= 600 * dt; f.z = Math.max(0, f.z + f.vz * dt); f.rot += f.vr * dt * (f.z > 0 ? 1 : 0.2); }
     else if (f.k === 'soul') f.y -= 55 * dt;
+    else if (f.k === 'reel') {
+      if (!f.done && f.t < f.stopAt) SND.tick();
+      if (!f.done && f.t >= f.stopAt) { // the reel lands: out pops the prize
+        f.done = true;
+        for (const [k, , v] of f.drops) toss(k, f.x, f.y + 40, v);
+        G.fx.push({ k: 'ring', x: f.x, y: f.y, r: 26, t: 0, dur: 0.25, col: '255,215,120' });
+        SND.reelStop();
+      }
+    }
     else if (f.k === 'smoke') { f.y -= 14 * dt; }
     if (f.k === 'shock' && !f.hitDone) {
       const p = G.p, rr = (f.t / f.dur) * f.R, d = Math.hypot(p.x - f.x, p.y - f.y);
@@ -2605,6 +2678,22 @@ function drawFx(f) {
       ctx.restore(); ctx.globalCompositeOperation = 'source-over';
       break;
     }
+    case 'reel': { // a small slot window over a broken jar
+      const fade = f.t > f.dur - 0.2 ? (f.dur - f.t) / 0.2 : 1, sz = 26, x = f.x, y = f.y - Math.min(1, f.t * 8) * 6;
+      ctx.globalAlpha = fade;
+      ctx.fillStyle = 'rgba(12,10,16,0.85)'; ctx.fillRect(x - sz / 2 - 3, y - sz / 2 - 3, sz + 6, sz + 6);
+      ctx.strokeStyle = f.done ? '#ffcf7a' : '#7a6232'; ctx.lineWidth = 1.5; ctx.strokeRect(x - sz / 2 - 3, y - sz / 2 - 3, sz + 6, sz + 6);
+      const list = Object.values(ITEM_ICON);
+      const name = f.done ? ITEM_ICON[f.drops[0][0]] : list[(Math.floor(f.t * 22) + f.seed) % list.length];
+      const im = icon(name), pop = f.done ? 1 + 0.4 * Math.max(0, 1 - (f.t - f.stopAt) * 6) : 1, d = sz * pop;
+      if (im.complete && im.naturalWidth) {
+        if (!f.done) { ctx.save(); ctx.beginPath(); ctx.rect(x - sz / 2, y - sz / 2, sz, sz); ctx.clip(); ctx.drawImage(im, x - d / 2, y - d / 2 + ((f.t * 400) % sz) - sz / 2, d, d); ctx.restore(); }
+        else ctx.drawImage(im, x - d / 2, y - d / 2, d, d);
+      }
+      if (f.done && f.drops.length > 1) { ctx.font = '700 11px "Gowun Dodum", sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = '#000'; ctx.strokeText('×2', x + sz / 2 + 4, y - sz / 2); ctx.fillStyle = '#ffcf7a'; ctx.fillText('×2', x + sz / 2 + 4, y - sz / 2); }
+      ctx.globalAlpha = 1;
+      break;
+    }
     case 'smoke': {
       const r = f.r * (0.6 + 0.8 * k);
       ctx.fillStyle = `rgba(40,34,32,${0.35 * (1 - k)})`; ctx.beginPath(); ctx.arc(f.x, f.y, r, 0, TAU); ctx.fill();
@@ -2818,12 +2907,14 @@ $('giveUp').onclick = () => { mode = 'play'; endRun(false); };
 $('again').onclick = startRun;
 $('toTitle').onclick = () => { G = null; mode = 'title'; SND.music(false); refreshTitle(); show('title'); };
 $('pauseBtn').onclick = pauseGame;
+$('slot').addEventListener('click', () => { if (G && G.slotRun) G.slotRun.skip = true; });
 $('dashBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); if (mode === 'play') G.wantDash = true; });
 
 // ---------------------------------------------------------------- input
 window.addEventListener('keydown', (e) => {
   keys[e.code] = true;
   if (e.code === 'Escape' || e.code === 'KeyP') { if (mode === 'play') pauseGame(); else if (mode === 'pause' && $('settings').hidden) $('resume').click(); }
+  if (mode === 'levelup' && G && G.slotRun && (e.code === 'Space' || e.code === 'Enter')) { G.slotRun.skip = true; e.preventDefault(); return; }
   if (mode === 'levelup' && /^Digit[1-6]$/.test(e.code)) { const b = $('luCards').querySelectorAll('button.card')[+e.code.slice(5) - 1]; if (b) b.click(); }
   if (mode === 'levelup' && e.code === 'KeyR' && G && G.hand && $('luTitle').textContent !== '상자 속 비급 하나를 고른다') rerollHand();
   if (mode === 'play' && e.code.startsWith('Arrow')) e.preventDefault();

@@ -189,6 +189,22 @@ h2 { font-size: clamp(22px, 4vw, 30px); }
 .opt label { font-size: 15px; }
 .opt input[type="range"] { width: min(220px, 50vw); accent-color: #c9a45c; }
 .opt input[type="checkbox"] { width: 20px; height: 20px; accent-color: #c9a45c; }
+/* chest slot machine */
+.slot { display: flex; flex-direction: column; align-items: center; gap: 10px; cursor: pointer; }
+.slot .reels { display: flex; gap: 10px; padding: 12px; border: 1px solid var(--gold-dark); border-radius: 4px;
+  background: linear-gradient(180deg, #2a2016, #120e0a); box-shadow: inset 0 0 0 3px rgba(0, 0, 0, 0.45); }
+.slot .reel { width: 84px; height: 84px; display: grid; place-items: center; background: #0b090d; border: 2px solid #5a4626; border-radius: 3px; overflow: hidden; }
+.slot .reel img { width: 60px; height: 60px; }
+.slot .reel.spin img { filter: blur(0.6px) brightness(1.15); transform: translateY(6px); }
+.slot .reel.stop img { animation: reelpop 0.28s ease-out; }
+@keyframes reelpop { 0% { transform: translateY(-14px) scale(1.25); } 70% { transform: translateY(3px) scale(0.96); } 100% { transform: none; } }
+.slot.pair .reels { border-color: var(--gold-2); box-shadow: 0 0 16px rgba(201, 164, 92, 0.45), inset 0 0 0 3px rgba(0, 0, 0, 0.45); }
+.slot.jackpot .reels { border-color: var(--corona); animation: jackglow 0.6s ease-in-out 3; box-shadow: 0 0 28px rgba(255, 207, 122, 0.8), inset 0 0 0 3px rgba(0, 0, 0, 0.45); }
+.slot.jackpot .reel { border-color: var(--corona); }
+@keyframes jackglow { 50% { box-shadow: 0 0 46px rgba(255, 207, 122, 1), inset 0 0 0 3px rgba(0, 0, 0, 0.45); } }
+.slotmsg { margin: 0; min-height: 1.4em; font-family: var(--f-display); color: var(--corona); text-align: center; }
+@media (max-width: 420px) { .slot .reel { width: 70px; height: 70px; } .slot .reel img { width: 50px; height: 50px; } }
+@media (prefers-reduced-motion: reduce) { .slot .reel.stop img, .slot.jackpot .reels { animation: none; } }
 #banner {
   position: fixed; left: 0; right: 0; top: 30%; text-align: center; z-index: 3; pointer-events: none;
   font-family: var(--f-display); font-weight: 700; font-size: clamp(26px, 6vw, 46px); color: var(--corona);
@@ -257,6 +273,10 @@ h2 { font-size: clamp(22px, 4vw, 30px); }
 <section class="screen" id="levelup" hidden>
   <div class="sheet">
     <div><div class="eyebrow" id="luEyebrow">깨달음</div><h2 id="luTitle">하나를 고른다</h2></div>
+    <div class="slot" id="slot" hidden>
+      <div class="reels"><div class="reel"><img src="" alt=""></div><div class="reel"><img src="" alt=""></div><div class="reel"><img src="" alt=""></div></div>
+      <p class="slotmsg" id="slotMsg"></p>
+    </div>
     <div class="cards" id="luCards"></div>
     <div class="row" id="luFoot"></div>
   </div>
