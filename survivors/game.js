@@ -121,7 +121,61 @@ const PASSIVES = {
   dur: { name: '인내의 탕약', icon: 'pot-green', desc: '효과 지속 시간 +12%', max: 5 },
   velocity: { name: '질풍의 탕약', icon: 'pot-mana', desc: '투사체 속도 +12%', max: 5 },
 };
-const SLOT_W = 7, SLOT_P = 7; // weapon / tonic slots
+const SLOT_W = 7; // weapon slots
+
+// ---------------------------------------------------------------- skill tree (PoE-style web, allocated with level-up points)
+// a node's p adds passive "levels" (same units as the old tonics); small nodes are worth 0.6 of a level
+const SMALL = 0.6, HYBRID = 0.4;
+const PASSIVE_UNIT = { might: ['공격력', 10, '%'], haste: ['이동 속도', 10, '%'], vigor: ['최대 체력', 20, '%'], wisdom: ['재사용 대기', -8, '%'],
+  magnet: ['줍는 거리', 35, '%'], area: ['공격 범위', 10, '%'], amount: ['투사체', 1, ''], armor: ['받는 피해', -1, ''], growth: ['경험치', 8, '%'],
+  crit: ['치명타 확률', 5, '%'], dur: ['효과 지속', 12, '%'], velocity: ['투사체 속도', 12, '%'] };
+const TREE_BRANCHES = [
+  { name: '힘', col: '#e0523a', icon: 'sword', smalls: ['might', 'might', 'might', 'might'], notable: ['패도', { might: 2 }],
+    key: ['패왕', { might: 4 }, { hpMul: 0.8 }, '최대 체력 -20%'] },
+  { name: '신속', col: '#5fbf9a', icon: 'sprint', smalls: ['haste', 'wisdom', 'haste', 'wisdom'], notable: ['질풍', { haste: 1, wisdom: 1 }],
+    key: ['질풍노도', { haste: 2, wisdom: 2 }, { takenMul: 1.15 }, '받는 피해 +15%'] },
+  { name: '생명', col: '#d84a6a', icon: 'heart-drop', smalls: ['vigor', 'armor', 'vigor', 'vigor'], notable: ['철벽', { armor: 2 }],
+    key: ['불굴', { vigor: 3, armor: 2 }, { speedMul: 0.9 }, '이동 속도 -10%'] },
+  { name: '확산', col: '#9a6ad8', icon: 'aura', smalls: ['area', 'dur', 'area', 'dur'], notable: ['광역', { area: 2 }],
+    key: ['천지개벽', { area: 4, dur: 2 }, { cdMul: 1.15 }, '재사용 대기 +15%'] },
+  { name: '연사', col: '#e8a040', icon: 'arrow-rain', smalls: ['velocity', 'velocity', 'dur', 'velocity'], notable: ['분신', { amount: 1 }],
+    key: ['만발', { amount: 2, velocity: 2 }, { dmgMul: 0.8 }, '공격력 -20%'] },
+  { name: '행운', col: '#4a9ad8', icon: 'star', smalls: ['magnet', 'crit', 'growth', 'crit'], notable: ['천운', { crit: 2, growth: 1 }],
+    key: ['흡혼대법', { magnet: 3, growth: 3, crit: 2 }, { hpMul: 0.9 }, '최대 체력 -10%'] },
+];
+const BRANCH_OF = {}; // passive -> branch name, for evolution hints
+TREE_BRANCHES.forEach((b) => { for (const k of [...b.smalls, ...Object.keys(b.notable[1])]) if (!BRANCH_OF[k]) BRANCH_OF[k] = b.name; });
+const TREE = (() => { // centre, six spokes of six nodes, and two rings of hybrid nodes tying neighbouring spokes into a web
+  const nodes = { c: { id: 'c', r: 0, a: 0, kind: 'core', name: '각성', p: {}, links: [] } };
+  const link = (a, b) => { nodes[a].links.push(b); nodes[b].links.push(a); };
+  TREE_BRANCHES.forEach((b, i) => {
+    const a = -Math.PI / 2 + (i * Math.PI) / 3;
+    const steps = [['small', b.smalls[0]], ['small', b.smalls[1]], ['notable'], ['small', b.smalls[2]], ['small', b.smalls[3]], ['key']];
+    let prev = 'c';
+    steps.forEach(([kind, k], j) => {
+      const id = `b${i}_${j + 1}`, n = { id, r: j + 1, a, kind, branch: i, links: [] };
+      if (kind === 'small') { n.p = { [k]: SMALL }; n.name = `${b.name}의 길`; }
+      else if (kind === 'notable') { n.name = b.notable[0]; n.p = b.notable[1]; }
+      else { n.name = b.key[0]; n.p = b.key[1]; n.mods = b.key[2]; n.cost = b.key[3]; }
+      nodes[id] = n; link(prev, id); prev = id;
+    });
+  });
+  for (const r of [2, 4]) TREE_BRANCHES.forEach((b, i) => {
+    const j = (i + 1) % 6, nb = TREE_BRANCHES[j], id = `h${r}_${i}`;
+    nodes[id] = { id, r: r + 0.25, a: -Math.PI / 2 + (i * Math.PI) / 3 + Math.PI / 6, kind: 'small', hybrid: true, name: `${b.name}·${nb.name} 융합`,
+      p: { [b.smalls[0]]: HYBRID, [nb.smalls[0]]: HYBRID }, links: [] };
+    link(`b${i}_${r}`, id); link(id, `b${j}_${r}`);
+  });
+  return nodes;
+})();
+function nodeText(n) {
+  const parts = Object.entries(n.p).map(([k, v]) => {
+    const [nm, unit, suf] = PASSIVE_UNIT[k], val = Math.round(v * unit * 10) / 10;
+    return `${nm} ${val > 0 ? '+' : ''}${val}${suf}`;
+  });
+  if (n.cost) parts.push(n.cost);
+  return parts.join(', ');
+}
 
 const META = {
   might: { name: '공격 수련', icon: 'sword', desc: '공격력 +5%', max: 5, cost: 60 },
@@ -484,7 +538,7 @@ function newRun(heroId) {
     weapons: [], passives: {}, S: {},
     foes: [], shots: [], fx: [], gems: [], nums: [], ebul: [], timers: [], zones: [], decals: [],
     spawnAcc: 0, evIdx: 0, eliteNext: 40, boss: null, shake: 0, revive: mlv('revive') > 0, won: false,
-    dmgBy: {}, banner: null, gemCount: 0, rerolls: 3 + mlv('reroll'), banishes: 2 + mlv('banish'), banned: new Set(), sealing: false,
+    dmgBy: {}, banner: null, gemCount: 0, rerolls: 3 + mlv('reroll'), banishes: 2 + mlv('banish'), banned: new Set(), sealing: false, tree: new Set(['c']), treePts: 0, treeSel: null, treeBack: null,
     hitstop: 0, zpunch: 0, propT: 3, frenzy: 0, freezeT: 0, popBudget: 10, cam: { x: 0, y: 0 }, warned: {}, edgeWarn: null, blood: 0, bloodIdx: 0,
     combo: 0, comboT: 0, comboBest: 0, comboNext: 100, heartT: 0, flashT: 0,
   };
@@ -495,11 +549,19 @@ function newRun(heroId) {
 function xpNeed(l) { return Math.floor(5 + (l - 1) * 8 + Math.pow(l - 1, 1.75)); }
 
 function recalc(first) {
+  // tonic levels come from the allocated tree nodes; keystones add their trade-offs
+  G.passives = {};
+  const mods = { hpMul: 1, takenMul: 1, speedMul: 1, cdMul: 1, dmgMul: 1 };
+  for (const id of G.tree) {
+    const n = TREE[id];
+    for (const [k, v] of Object.entries(n.p)) G.passives[k] = (G.passives[k] || 0) + v;
+    if (n.mods) for (const [k, v] of Object.entries(n.mods)) mods[k] *= v;
+  }
   const pv = (k) => G.passives[k] || 0, h = G.hero, S = G.S, oldMax = S.maxhp || 0;
   S.might = 1 + 0.1 * pv('might') + 0.05 * mlv('might') + h.might;
   S.area = 1 + 0.1 * pv('area') + h.area;
   S.cd = Math.max(0.35, 0.88 - 0.07 * pv('wisdom') - h.cd);
-  S.amount = pv('amount');
+  S.amount = Math.floor(pv('amount') + 1e-6);
   S.speed = 138 * h.spd * (1 + 0.1 * pv('haste') + 0.05 * mlv('haste'));
   S.magnet = 56 * (1 + 0.35 * pv('magnet') + 0.15 * mlv('magnet'));
   S.maxhp = (h.hp + 20 * mlv('vigor')) * (1 + 0.2 * pv('vigor'));
@@ -510,6 +572,7 @@ function recalc(first) {
   S.crit = 0.06 + 0.05 * pv('crit') + (h.crit || 0);
   S.dur = 1 + 0.12 * pv('dur');
   S.vel = 1 + 0.12 * pv('velocity');
+  S.might *= mods.dmgMul; S.maxhp *= mods.hpMul; S.speed *= mods.speedMul; S.cd *= mods.cdMul; S.takenMul = mods.takenMul;
   if (!first && S.maxhp > oldMax) G.p.hp += S.maxhp - oldMax;
   G.p.maxhp = S.maxhp;
 }
@@ -1295,7 +1358,7 @@ function dropGem(x, y, v) {
 function hurtPlayer(dmg) {
   const p = G.p;
   if (p.inv > 0 || G.won) return;
-  const d = Math.max(1, Math.round(dmg - G.S.armor));
+  const d = Math.max(1, Math.round((dmg - G.S.armor) * (G.S.takenMul || 1)));
   p.hp -= d; p.inv = 0.6; p.hurtT = 0.25;
   G.shake = Math.max(G.shake, 6); hitstop(0.05);
   G.combo = Math.floor(G.combo * 0.7); // getting hit costs part of the chain
@@ -1430,8 +1493,9 @@ function collect(g) {
 }
 function gainXp(v) {
   G.xp += v * G.S.growth * (G.blood > 0 ? 1.5 : 1) * (1 + Math.min(G.combo, 500) / 1000);
-  while (G.xp >= G.next) { G.xp -= G.next; G.lvl++; G.next = xpNeed(G.lvl); G.pendingLv++; }
+  while (G.xp >= G.next) { G.xp -= G.next; G.lvl++; G.next = xpNeed(G.lvl); G.pendingLv++; G.treePts++; }
   if (G.pendingLv > 0 && mode === 'play') openLevelUp();
+  else if (mode === 'play') show(null);
 }
 
 // ---------------------------------------------------------------- upgrades
@@ -1455,15 +1519,10 @@ function evoHint(o) {
 }
 function upgradeOptions() {
   const opts = [];
-  const full = G.weapons.length >= SLOT_W, pfull = Object.keys(G.passives).length >= SLOT_P;
+  const full = G.weapons.length >= SLOT_W;
   for (const w of G.weapons) if (w.lv < W_MAX) opts.push({ type: 'w', id: w.id });
   if (!full) for (const id of Object.keys(WEAPONS)) if (!wget(id)) opts.push({ type: 'w', id, isNew: true });
-  for (const [id, d] of Object.entries(PASSIVES)) {
-    const lv = G.passives[id] || 0;
-    if (lv > 0 && lv < d.max) opts.push({ type: 'p', id });
-    else if (lv === 0 && !pfull) opts.push({ type: 'p', id, isNew: true });
-  }
-  return opts;
+  return opts; // tonics now live in the skill tree
 }
 function applyOption(o) {
   if (o.type === 'w') { const w = wget(o.id); if (w) w.lv++; else addWeapon(o.id); }
@@ -1487,7 +1546,7 @@ function optionView(o) {
   if (o.type === 'w') {
     const d = WEAPONS[o.id], w = wget(o.id), lv = w ? w.lv + 1 : 1;
     const pairName = PASSIVES[d.pair].name;
-    return { icon: d.icon, name: d.name, lv: `Lv.${lv}`, isNew: !w, desc: d.desc[lv - 1] + (lv === 1 ? ` <span class="pair">진화: Lv.8 + ${pairName}</span>` : ''), evoHint: evoHint(o) };
+    return { icon: d.icon, name: d.name, lv: `Lv.${lv}`, isNew: !w, desc: d.desc[lv - 1] + (lv === 1 ? ` <span class="pair">진화: Lv.8 + 스킬 트리 「${BRANCH_OF[d.pair]}」 쪽의 ${PASSIVE_UNIT[d.pair][0]} 칸</span>` : ''), evoHint: evoHint(o) };
   }
   if (o.type === 'p') {
     const d = PASSIVES[o.id], lv = (G.passives[o.id] || 0) + 1;
@@ -1502,8 +1561,13 @@ function evoReady() {
   return G.weapons.filter((w) => !w.evo && w.lv >= W_MAX && (G.passives[WEAPONS[w.id].pair] || 0) > 0);
 }
 
-const screens = ['title', 'select', 'shop', 'levelup', 'pause', 'result', 'ach', 'dex', 'settings', 'victory'];
-function show(id) { for (const s of screens) $(s).hidden = s !== id; $('pauseBtn').hidden = $('dashBtn').hidden = !(id === null && mode === 'play'); }
+const screens = ['title', 'select', 'shop', 'levelup', 'pause', 'result', 'ach', 'dex', 'settings', 'victory', 'tree'];
+function show(id) {
+  for (const s of screens) $(s).hidden = s !== id;
+  $('pauseBtn').hidden = $('dashBtn').hidden = $('treeBtn').hidden = !(id === null && mode === 'play');
+  if (G) $('treeBtn').textContent = G.treePts > 0 ? `트리 +${G.treePts}` : '트리';
+  $('treeBtn').classList.toggle('has', !!(G && G.treePts > 0));
+}
 
 function cardHTML(v) {
   const tag = v.evo ? '<span class="new evo">진화</span>' : v.evoHint ? '<span class="new evo">진화 가능</span>' : v.isNew ? '<span class="new">새로움</span>' : '';
@@ -1544,6 +1608,7 @@ function renderHand() {
   mk(`다시 뽑기 ${G.rerolls}`, '선택지를 모두 새로 뽑는다 (R)', G.rerolls > 0, rerollHand);
   mk(G.sealing ? '봉인 취소' : `봉인 ${G.banishes}`, '고른 항목을 이번 판에서 다시 나오지 않게 한다', G.banishes > 0 || G.sealing, () => { G.sealing = !G.sealing; renderHand(); }, G.sealing ? 'btn primary' : 'btn');
   mk('건너뛰기', '체력 25 회복 · 엽전 10냥', true, () => { G.p.hp = Math.min(G.p.maxhp, G.p.hp + 25); G.gold += 10; G.pendingLv--; closeModal(); }, 'btn ghost');
+  mk(`스킬 트리 · 포인트 ${G.treePts}`, '레벨업마다 받는 포인트로 트리를 찍는다 (T)', true, () => openTree('levelup'), G.treePts > 0 ? 'btn primary' : 'btn');
   const hint = document.createElement('span'); hint.className = 'sub'; hint.textContent = `숫자 키 1~${opts.length} 선택 · R 다시 뽑기`; foot.appendChild(hint);
 }
 function rerollHand() {
@@ -1662,6 +1727,78 @@ function levelNova() {
   G.fx.push({ k: 'pillar', x: p.x, y: p.y, r: 38, t: 0, dur: 0.45 });
   for (const e of G.foes) { const dx = e.x - p.x, dy = e.y - p.y, d = Math.hypot(dx, dy) || 1; if (d < 150 && !e.boss) { e.kx += (dx / d) * 420; e.ky += (dy / d) * 420; } }
 }
+function openTree(back) {
+  G.treeBack = back; mode = 'levelup'; G.treeSel = G.treeSel || null;
+  show('tree'); drawTree(); treeInfo();
+}
+function closeTree() {
+  if (G.treeBack === 'levelup' && G.pendingLv > 0) { show('levelup'); renderHand(); return; }
+  mode = 'play'; show(null); last = performance.now();
+}
+const treeOpen = (id) => !G.tree.has(id) && TREE[id].links.some((l) => G.tree.has(l));
+function treeLayout() {
+  const cv = $('treeCv'), wrap = cv.parentElement, size = Math.min(wrap.clientWidth, 620), dpr = Math.min(2, window.devicePixelRatio || 1);
+  if (cv.width !== Math.round(size * dpr)) { cv.width = cv.height = Math.round(size * dpr); cv.style.width = cv.style.height = size + 'px'; }
+  return { size, dpr, u: size / 16.4, cx: size / 2, cy: size / 2 };
+}
+const nodePos = (n, L) => [L.cx + Math.cos(n.a) * n.r * L.u, L.cy + Math.sin(n.a) * n.r * L.u];
+const nodeRad = (n, L) => L.u * (n.kind === 'core' ? 0.62 : n.kind === 'key' ? 0.72 : n.kind === 'notable' ? 0.55 : 0.36);
+function drawTree() {
+  if ($('tree').hidden || !G) return;
+  const cv = $('treeCv'), L = treeLayout(), g = cv.getContext('2d'), t = performance.now() / 1000;
+  g.setTransform(L.dpr, 0, 0, L.dpr, 0, 0); g.clearRect(0, 0, L.size, L.size);
+  // spoke labels
+  g.font = `700 ${Math.round(L.u * 0.5)}px "Gowun Batang", serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  TREE_BRANCHES.forEach((b, i) => { const a = -Math.PI / 2 + (i * Math.PI) / 3; g.fillStyle = b.col; g.fillText(b.name, L.cx + Math.cos(a) * 7.45 * L.u, L.cy + Math.sin(a) * 7.45 * L.u); });
+  // edges
+  for (const n of Object.values(TREE)) for (const l of n.links) {
+    if (l < n.id) continue;
+    const [x1, y1] = nodePos(n, L), [x2, y2] = nodePos(TREE[l], L), on = G.tree.has(n.id) && G.tree.has(l);
+    g.strokeStyle = on ? '#ffcf7a' : 'rgba(233,215,168,0.18)'; g.lineWidth = on ? 3 : 1.5;
+    g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke();
+  }
+  // nodes
+  for (const n of Object.values(TREE)) {
+    const [x, y] = nodePos(n, L), r = nodeRad(n, L), have = G.tree.has(n.id), open = treeOpen(n.id);
+    const col = n.kind === 'core' ? '#ffcf7a' : n.hybrid ? '#c9c1d8' : TREE_BRANCHES[n.branch].col;
+    if (have) { const gr = g.createRadialGradient(x, y, r * 0.3, x, y, r * 2); gr.addColorStop(0, 'rgba(255,207,122,0.45)'); gr.addColorStop(1, 'rgba(255,207,122,0)'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, r * 2, 0, TAU); g.fill(); }
+    g.beginPath();
+    if (n.kind === 'key') { for (let k = 0; k < 6; k++) { const a = (k / 6) * TAU; g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } g.closePath(); }
+    else g.arc(x, y, r, 0, TAU);
+    g.fillStyle = have ? '#2a2016' : '#0e0b12'; g.fill();
+    g.lineWidth = n.kind === 'small' ? 2 : 3;
+    g.strokeStyle = have ? '#ffcf7a' : open ? `rgba(255,255,255,${0.55 + 0.45 * Math.sin(t * 5)})` : 'rgba(233,215,168,0.3)'; g.stroke();
+    if (n.kind !== 'small') { g.lineWidth = 1.5; g.strokeStyle = col; g.beginPath(); g.arc(x, y, r * 0.8, 0, TAU); g.stroke(); }
+    const ic = n.kind === 'core' ? 'sparkles' : n.kind === 'small' ? PASSIVES[Object.keys(n.p)[0]].icon : TREE_BRANCHES[n.branch].icon;
+    const im = icon(ic), s = r * 1.15;
+    if (im.complete && im.naturalWidth) { g.globalAlpha = have ? 1 : open ? 0.85 : 0.35; g.drawImage(im, x - s / 2, y - s / 2, s, s); g.globalAlpha = 1; }
+    if (G.treeSel === n.id) { g.strokeStyle = '#ffffff'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, r + 5, 0, TAU); g.stroke(); }
+  }
+}
+function treeInfo() {
+  $('treePts').textContent = G.treePts;
+  const n = G.treeSel && TREE[G.treeSel], take = $('treeTake');
+  if (!n) { $('treeInfo').innerHTML = '가운데 <b>각성</b>에서 이어진 칸부터 눌러서 고른다. 바깥 끝의 큰 육각형은 판을 바꾸는 <b>핵심 능력</b>이다.'; take.disabled = true; return; }
+  const kind = n.kind === 'key' ? '핵심 능력' : n.kind === 'notable' ? '주요 능력' : n.kind === 'core' ? '시작점' : '작은 능력';
+  const state = G.tree.has(n.id) ? '이미 찍었다' : treeOpen(n.id) ? (G.treePts > 0 ? '찍을 수 있다' : '포인트가 없다 · 레벨업하면 생긴다') : '찍은 칸과 이어진 칸부터 찍을 수 있다';
+  $('treeInfo').innerHTML = `<b>${n.name}</b> <span class="tk">${kind}</span><br>${n.kind === 'core' ? '모든 길이 여기서 시작된다' : nodeText(n)}<br><span class="ts">${state}</span>`;
+  take.disabled = !(treeOpen(n.id) && G.treePts > 0);
+}
+function treeClick(ev) {
+  const cv = $('treeCv'), rect = cv.getBoundingClientRect(), L = treeLayout(), mx = ev.clientX - rect.left, my = ev.clientY - rect.top;
+  let best = null, bd = 1e9;
+  for (const n of Object.values(TREE)) { const [x, y] = nodePos(n, L), d = Math.hypot(x - mx, y - my); if (d < bd && d < nodeRad(n, L) + 10) { bd = d; best = n.id; } }
+  if (best && best === G.treeSel && treeOpen(best) && G.treePts > 0) { takeNode(); return; } // tap twice to take
+  G.treeSel = best; drawTree(); treeInfo();
+}
+function takeNode() {
+  const id = G.treeSel;
+  if (!id || !treeOpen(id) || G.treePts <= 0) return;
+  G.tree.add(id); G.treePts--; recalc();
+  SND.level();
+  if (TREE[id].kind !== 'small') toast(`<small>${TREE[id].kind === 'key' ? '핵심 능력' : '주요 능력'}</small>${TREE[id].name}`);
+  drawTree(); treeInfo();
+}
 function closeModal() {
   if (G && G.slotRun) return; // let the reels finish first
   $('slot').hidden = true;
@@ -1713,7 +1850,7 @@ function buildTable(withDmg) {
   });
   for (const [id, lv] of Object.entries(G.passives)) {
     const d = PASSIVES[id];
-    rows.push(`<tr><td><img src="${ICON(d.icon)}" alt="">${d.name} <span style="color:var(--muted)">Lv.${lv}</span></td><td>${d.desc}</td></tr>`);
+    rows.push(`<tr><td><img src="${ICON(d.icon)}" alt="">${PASSIVE_UNIT[id][0]}</td><td>${nodeText({ p: { [id]: lv } })}</td></tr>`);
   }
   return rows.join('');
 }
@@ -2752,7 +2889,7 @@ function drawHUD() {
     x += sz + 3;
   }
   x = pad; y += sz + 4;
-  for (const [id, lv] of Object.entries(G.passives)) { slot(icon(PASSIVES[id].icon), x, y, sz * 0.8, 'rgba(233,215,168,0.25)', lv); x += sz * 0.8 + 3; }
+  for (const [id, lv] of Object.entries(G.passives)) { slot(icon(PASSIVES[id].icon), x, y, sz * 0.8, 'rgba(233,215,168,0.25)', Math.round(lv * 10) / 10); x += sz * 0.8 + 3; }
   // boss bar
   if (G.boss) {
     const b = G.boss, bw = Math.min(420, SW - 40), bx = (SW - bw) / 2, by = 62;
@@ -2907,12 +3044,18 @@ $('giveUp').onclick = () => { mode = 'play'; endRun(false); };
 $('again').onclick = startRun;
 $('toTitle').onclick = () => { G = null; mode = 'title'; SND.music(false); refreshTitle(); show('title'); };
 $('pauseBtn').onclick = pauseGame;
+$('treeBtn').onclick = () => { if (mode === 'play') openTree('play'); };
+$('treeCv').addEventListener('click', treeClick);
+$('treeTake').onclick = takeNode;
+$('treeClose').onclick = closeTree;
 $('slot').addEventListener('click', () => { if (G && G.slotRun) G.slotRun.skip = true; });
 $('dashBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); if (mode === 'play') G.wantDash = true; });
 
 // ---------------------------------------------------------------- input
 window.addEventListener('keydown', (e) => {
   keys[e.code] = true;
+  if (e.code === 'KeyT' && G) { if (mode === 'play') { openTree('play'); return; } if (!$('tree').hidden) { closeTree(); return; } }
+  if (!$('tree').hidden && e.code === 'Escape') { closeTree(); return; }
   if (e.code === 'Escape' || e.code === 'KeyP') { if (mode === 'play') pauseGame(); else if (mode === 'pause' && $('settings').hidden) $('resume').click(); }
   if (mode === 'levelup' && G && G.slotRun && (e.code === 'Space' || e.code === 'Enter')) { G.slotRun.skip = true; e.preventDefault(); return; }
   if (mode === 'levelup' && /^Digit[1-6]$/.test(e.code)) { const b = $('luCards').querySelectorAll('button.card')[+e.code.slice(5) - 1]; if (b) b.click(); }
@@ -2943,6 +3086,7 @@ function frame(now) {
   }
   render();
   animateHeroes();
+  drawTree();
   requestAnimationFrame(frame);
 }
 

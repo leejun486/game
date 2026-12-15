@@ -140,6 +140,19 @@ h2 { font-size: clamp(22px, 4vw, 30px); }
   position: fixed; z-index: 4; top: calc(26px + env(safe-area-inset-top, 0px)); right: calc(10px + env(safe-area-inset-right, 0px));
   width: 38px; height: 38px; border-radius: 3px; border: 1px solid var(--line); background: rgba(10, 8, 12, 0.6); color: var(--gold); font-size: 15px;
 }
+#treeBtn {
+  position: fixed; z-index: 4; top: calc(72px + env(safe-area-inset-top, 0px)); right: calc(10px + env(safe-area-inset-right, 0px));
+  min-width: 38px; height: 34px; padding: 0 8px; border-radius: 3px; border: 1px solid var(--line); background: rgba(10, 8, 12, 0.6); color: var(--gold); font-size: 13px;
+}
+#treeBtn.has { border-color: var(--corona); color: #1a120a; background: var(--corona); animation: treepulse 1s ease-in-out infinite; }
+@keyframes treepulse { 50% { box-shadow: 0 0 14px rgba(255, 207, 122, 0.9); } }
+.treewrap { display: flex; justify-content: center; }
+#treeCv { max-width: 100%; touch-action: manipulation; cursor: pointer; }
+.treeinfo { min-height: 4.2em; line-height: 1.6; color: var(--hanji); font-size: 14px; border-top: 1px solid var(--line); padding-top: 10px; }
+.treeinfo b { font-family: var(--f-display); color: var(--gold); font-size: 16px; }
+.treeinfo .tk { font-size: 11px; color: var(--gold-2); letter-spacing: 0.15em; margin-left: 6px; }
+.treeinfo .ts { font-size: 12px; color: var(--jade); }
+@media (prefers-reduced-motion: reduce) { #treeBtn.has { animation: none; } }
 #dashBtn {
   position: fixed; z-index: 4; right: calc(22px + env(safe-area-inset-right, 0px)); bottom: calc(28px + env(safe-area-inset-bottom, 0px));
   width: 74px; height: 74px; border-radius: 50%; border: 2px solid rgba(138, 212, 255, 0.6);
@@ -221,6 +234,7 @@ h2 { font-size: clamp(22px, 4vw, 30px); }
 <div id="toast" role="status"></div>
 <button id="pauseBtn" hidden aria-label="일시 정지">❚❚</button>
 <button id="dashBtn" hidden>회피</button>
+<button id="treeBtn" hidden aria-label="스킬 트리">트리</button>
 <div id="loading">불러오는 중</div>
 
 <section class="screen" id="title" hidden>
@@ -239,7 +253,7 @@ h2 { font-size: clamp(22px, 4vw, 30px); }
       <button class="btn ghost" id="sndBtn">소리 켜짐</button>
     </div>
     <div class="purse"><span>보유 엽전 <b id="tGold">0</b></span><span>최고 기록 <b id="tBest">—</b></span></div>
-    <div class="keys"><kbd>WASD</kbd>·<kbd>방향키</kbd> 이동 · <kbd>Space</kbd> 회피 · 공격은 자동 · <kbd>Esc</kbd> 일시 정지 · 휴대폰은 화면을 끌어서 이동, 오른쪽 아래 버튼으로 회피</div>
+    <div class="keys"><kbd>WASD</kbd>·<kbd>방향키</kbd> 이동 · <kbd>Space</kbd> 회피 · <kbd>T</kbd> 스킬 트리 · 공격은 자동 · <kbd>Esc</kbd> 일시 정지 · 휴대폰은 화면을 끌어서 이동, 오른쪽 아래 버튼으로 회피</div>
   </div>
 </section>
 
@@ -304,6 +318,22 @@ h2 { font-size: clamp(22px, 4vw, 30px); }
     <div class="row">
       <button class="btn primary" id="again">다시 출정</button>
       <button class="btn" id="toTitle">처음으로</button>
+    </div>
+  </div>
+</section>
+
+<section class="screen" id="tree" hidden>
+  <div class="sheet">
+    <div class="row" style="justify-content:space-between;align-items:end">
+      <div><div class="eyebrow">스킬 트리</div><h2>깨달음의 길</h2></div>
+      <div class="purse">남은 포인트 <b id="treePts">0</b></div>
+    </div>
+    <div class="treewrap"><canvas id="treeCv" aria-label="스킬 트리"></canvas></div>
+    <div class="treeinfo" id="treeInfo"></div>
+    <div class="row">
+      <button class="btn primary" id="treeTake" disabled>찍기</button>
+      <button class="btn" id="treeClose">닫기</button>
+      <span class="sub">칸을 누르면 설명이 나오고, 한 번 더 누르면 찍는다 · T 키로 열고 닫기</span>
     </div>
   </div>
 </section>
