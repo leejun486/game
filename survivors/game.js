@@ -546,7 +546,7 @@ function newRun(heroId) {
   const stage = stageOpen(stageOf(save.stage)) ? stageOf(save.stage) : STAGES[0];
   buildGround(stage);
   G = {
-    stage, startIdx: STAGES.indexOf(stage), floor: 1, total: 0, portal: null, descending: 0, carry: null,
+    stage, startIdx: STAGES.indexOf(stage), floor: 1, total: 0, portal: null, descending: 0, carry: null, hazards: [],
     hero, t: 0, kills: 0, gold: 0, lvl: 1, xp: 0, next: xpNeed(1), pendingLv: 0,
     p: { x: 0, y: 0, hp: 1, maxhp: 1, dir: 2, diag: -1, face: 1, moving: false, walkT: 0, inv: 0, hurtT: 0, ax: 1, ay: 0, act: null, queue: [], dashT: 0, dashCd: 0, ghostT: 0 },
     weapons: [], passives: {}, S: {},
@@ -994,6 +994,14 @@ function spawnFoe(id, x, y, opt = {}) {
     cast: null, chg: '', chgT: 0, chgCd: rand(1, 3),
   };
   if (d.prop) e.hp = 1;
+  if (opt.split) { e.hp *= 3; e.s *= 0.9; e.split = true; }
+  if (elite) { // 정예 변이: one twist, two from the third floor down
+    const n = G.floor >= 3 ? 2 : 1;
+    e.aff = [];
+    while (e.aff.length < n) { const a = pick(AFF_IDS); if (!e.aff.includes(a)) e.aff.push(a); }
+    if (e.aff.includes('shielded')) e.shield = e.shieldMax = e.hp * 0.6;
+    e.blinkT = rand(2.5, 4); e.fireT = 0;
+  }
   e.maxhp = e.hp;
   G.foes.push(e);
   if (e.boss) {
@@ -1003,6 +1011,63 @@ function spawnFoe(id, x, y, opt = {}) {
     G.zpunch = 0.12; G.shake = 12;
   }
   return e;
+}
+const AFF = {
+  burning: { name: '불타는', col: '#ff9a5a' },
+  splitting: { name: '분열하는', col: '#8affa0' },
+  shielded: { name: '보호막', col: '#9ee8ff' },
+  blink: { name: '순간이동', col: '#c8a0ff' },
+};
+const AFF_IDS = Object.keys(AFF);
+function eliteAffix(e, dt, dist) {
+  const p = G.p;
+  if (e.aff.includes('burning')) { // leaves burning ground behind it
+    e.fireT -= dt;
+    if (e.fireT <= 0 && e.moving) { e.fireT = 0.4; if (G.hazards.length < 90) G.hazards.push({ k: 'fire', x: e.x + rand(-5, 5), y: e.y + rand(-3, 3), r: 18 * e.s, t: 0, dur: 3.4, dmg: e.dmg * 0.5, seed: Math.random() * 10 }); }
+  }
+  if (e.aff.includes('blink')) { // marks a spot next to the hero, then steps through the dark onto it
+    e.blinkT -= dt;
+    if (e.blinkT <= 0 && !e.blinkTo && dist > 130) {
+      const a = Math.random() * TAU, r = rand(70, 105);
+      e.blinkTo = { x: p.x + Math.cos(a) * r, y: p.y + Math.sin(a) * r * 0.8, t: 0.75 };
+      G.fx.push({ k: 'warn', x: e.blinkTo.x, y: e.blinkTo.y, r: 24, t: 0, dur: 0.75, col: '170,110,255' });
+    }
+    if (e.blinkTo) {
+      e.blinkTo.t -= dt;
+      if (e.blinkTo.t <= 0) {
+        burst(e.x, e.y - 18, 14, '#b080ff', 180, 3);
+        e.x = e.blinkTo.x; e.y = e.blinkTo.y; e.blinkTo = null; e.blinkT = rand(4, 6); e.atkCd = 0.35;
+        burst(e.x, e.y - 18, 18, '#d8b8ff', 220, 3);
+        G.fx.push({ k: 'ring', x: e.x, y: e.y - 14, r: 40, t: 0, dur: 0.3, col: '190,140,255' });
+        SND.zap();
+      }
+    }
+  }
+}
+// the night itself turns on the hero: burning ground left by elites, bolts called down by raging lords
+function updateHazards(dt) {
+  const p = G.p;
+  for (let i = G.hazards.length - 1; i >= 0; i--) {
+    const h = G.hazards[i]; h.t += dt;
+    const inside = Math.hypot(p.x - h.x, (p.y - h.y) / 0.6) < h.r;
+    if (h.k === 'fire') { if (h.t > 0.25 && h.t < h.dur - 0.3 && inside) hurtPlayer(h.dmg); }
+    else if (h.k === 'strike' && !h.hit && h.t >= h.delay) {
+      h.hit = true;
+      G.fx.push({ k: 'boom', x: h.x, y: h.y - 8, r: h.r * 1.3, t: 0, dur: 0.35, col: '255,90,60' });
+      burst(h.x, h.y - 6, 12, '#ffb070', 240, 3);
+      G.shake = Math.max(G.shake, 6); SND.boom();
+      if (inside) hurtPlayer(h.dmg);
+    }
+    if (h.t >= h.dur) { G.hazards[i] = G.hazards[G.hazards.length - 1]; G.hazards.pop(); }
+  }
+}
+function bossStrikes(e) {
+  const p = G.p, n = 4 + (e.phase || 1);
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * TAU, r = i === 0 ? 0 : rand(50, 170);
+    const delay = 1.05 + i * 0.07;
+    G.hazards.push({ k: 'strike', x: p.x + Math.cos(a) * r + p.ax * 30 * (i === 0), y: p.y + Math.sin(a) * r * 0.8 + p.ay * 30 * (i === 0), r: 42, t: 0, delay, dur: delay + 0.25, dmg: e.dmg * 0.9 });
+  }
 }
 function edgePoint(pad = 60) {
   const p = G.p, side = Math.floor(Math.random() * 4), hw = VW / 2 + pad, hh = VH / 2 + pad;
@@ -1093,6 +1158,7 @@ function updateFoes(dt) {
     if (e.slow > 0) e.slow -= dt;
     let dx = p.x - e.x, dy = p.y - e.y;
     const dist = Math.hypot(dx, dy) || 1;
+    if (e.aff) eliteAffix(e, dt, dist);
     let spd = e.spd * (e.slow > 0 ? 1 - e.slowAmt : 1) * (G.blood > 0 ? 1.15 : 1);
     let mx, my;
     if (e.rush > 0) { e.rush -= dt; mx = e.vx; my = e.vy; }
@@ -1180,24 +1246,45 @@ function updateFoes(dt) {
 function bossAI(e, dt, nx, ny) {
   e.skillT -= dt;
   const kind = e.d.boss;
+  // below 60% the lord flies into a rage, below 30% it calls bolts down on the hero
+  const ph = e.hp < e.maxhp * 0.3 ? 3 : e.hp < e.maxhp * 0.6 ? 2 : 1;
+  if (ph > (e.phase || 1)) {
+    e.phase = ph; e.spd *= 1.2; e.skillT = Math.min(e.skillT, 0.8);
+    showBanner(`${e.d.name} ${ph === 2 ? '격노' : '광란'}`, ph === 2 ? '공격이 빨라지고 거세진다' : '하늘에서 벼락이 떨어진다 · 붉은 원을 피하라');
+    SND.horn(); G.shake = 12; G.zpunch = 0.1; hitstop(0.15);
+    G.fx.push({ k: 'ring', x: e.x, y: e.y - 20, r: 180, t: 0, dur: 0.5, col: '255,60,40' });
+    G.fx.push({ k: 'flash', t: 0, dur: 0.3, col: '255,60,40' });
+  }
+  const fast = (e.phase || 1) >= 2 ? 0.65 : 1;
+  if (e.phase >= 3) { e.strikeT = (e.strikeT ?? 1.2) - dt; if (e.strikeT <= 0) { e.strikeT = 2.8; bossStrikes(e); } }
   if (e.state === 'wind') {
     e.stT -= dt;
     if (e.stT <= 0) {
       if (kind === 'dash') { e.state = 'dash'; e.stT = 0.55; }
       else if (kind === 'stomp') {
         e.state = ''; G.fx.push({ k: 'shock', x: e.x, y: e.y, t: 0, dur: 0.9, R: 260, hitDone: false, dmg: e.dmg * 1.2 }); G.shake = 10; SND.boom();
+        if (e.phase >= 2) { const x = e.x, y = e.y; later(0.4, () => { G.fx.push({ k: 'shock', x, y, t: 0, dur: 1.1, R: 360, hitDone: false, dmg: e.dmg }); G.shake = 10; SND.boom(); }); }
       }
     }
     return { mx: 0, my: 0, spd: 0 };
   }
-  if (e.state === 'dash') { e.stT -= dt; if (e.stT <= 0) e.state = ''; return { mx: e.dx, my: e.dy, spd: 540 }; }
+  if (e.state === 'dash') {
+    e.stT -= dt;
+    if (e.stT <= 0) { // enraged: wheels round and charges again at once
+      if (e.phase >= 2 && !e.chained) { e.chained = true; e.state = 'wind'; e.stT = 0.35; e.dx = nx; e.dy = ny; G.fx.push({ k: 'dashLine', e, t: 0, dur: 0.35 }); }
+      else { e.state = ''; e.chained = false; }
+    }
+    return { mx: e.dx, my: e.dy, spd: e.phase >= 2 ? 620 : 540 };
+  }
   if (e.skillT <= 0) {
-    if (kind === 'dash') { e.skillT = 4; e.state = 'wind'; e.stT = 0.7; e.dx = nx; e.dy = ny; G.fx.push({ k: 'dashLine', e, t: 0, dur: 0.7 }); }
-    else if (kind === 'stomp') { e.skillT = 5; e.state = 'wind'; e.stT = 0.65; G.fx.push({ k: 'warn', x: e.x, y: e.y, r: 90, t: 0, dur: 0.65, follow: e }); }
+    if (kind === 'dash') { e.skillT = 4 * fast; e.state = 'wind'; e.stT = 0.7; e.dx = nx; e.dy = ny; G.fx.push({ k: 'dashLine', e, t: 0, dur: 0.7 }); }
+    else if (kind === 'stomp') { e.skillT = 5 * fast; e.state = 'wind'; e.stT = 0.65; G.fx.push({ k: 'warn', x: e.x, y: e.y, r: 90, t: 0, dur: 0.65, follow: e }); }
     else if (kind === 'nova') {
-      e.skillT = 3.2;
-      const n = 18, off = Math.random() * TAU;
-      for (let i = 0; i < n; i++) { const a = off + (i / n) * TAU; G.ebul.push({ x: e.x, y: e.y - 30, vx: Math.cos(a) * 150, vy: Math.sin(a) * 150, r: 9, dmg: e.dmg * 0.6, life: 5 }); }
+      e.skillT = 3.2 * fast;
+      const n = e.phase >= 2 ? 24 : 18, off = Math.random() * TAU;
+      const ring = (o, sp) => { for (let i = 0; i < n; i++) { const a = o + (i / n) * TAU; G.ebul.push({ x: e.x, y: e.y - 30, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: 9, dmg: e.dmg * 0.6, life: 5 }); } };
+      ring(off, 150);
+      if (e.phase >= 2) later(0.45, () => { if (!e.dead) ring(off + Math.PI / n, 120); });
       if (Math.random() < 0.5) for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU; spawnFoe('voidskel', e.x + Math.cos(a) * 90, e.y + Math.sin(a) * 90); }
       SND.zap();
     }
@@ -1210,6 +1297,18 @@ function hurt(e, dmg, wid, kx, ky, quiet) {
   if (e.d.prop) { killFoe(e, wid); return; }
   const crit = Math.random() < G.S.crit;
   const d = Math.max(1, Math.round(dmg * (crit ? 2 : 1) * rand(0.92, 1.08)));
+  if (e.shield > 0) { // the ward soaks everything until it shatters, then the elite reels
+    e.shield -= d; e.flash = 0.06;
+    if (G.nums.length < 110) G.nums.push({ x: e.x + rand(-6, 6), y: e.y - 30 * e.s, v: d, t: 0, shield: true, vx: rand(-20, 20) });
+    if (e.shield <= 0) {
+      e.shield = 0; e.stun = 1.4; e.atk = null;
+      burst(e.x, e.y - 20 * e.s, 22, '#bff0ff', 260, 3);
+      G.fx.push({ k: 'ring', x: e.x, y: e.y - 20 * e.s, r: 60, t: 0, dur: 0.35, col: '170,235,255' });
+      G.nums.push({ x: e.x, y: e.y - 56 * e.s, v: '보호막 파괴!', t: 0, label: true, col: '#9ee8ff' });
+      SND.zap(); hitstop(0.06);
+    }
+    return;
+  }
   e.hp -= d; e.flash = 0.12;
   if (!e.boss) { e.kx += kx * (e.elite ? 0.3 : 1); e.ky += ky * (e.elite ? 0.3 : 1); }
   G.dmgBy[wid] = (G.dmgBy[wid] || 0) + Math.min(d, e.hp + d);
@@ -1225,6 +1324,11 @@ function killFoe(e, wid) {
   e.dead = true;
   if (e.d.prop) { breakProp(e); return; }
   G.kills++;
+  if (e.aff && e.aff.includes('splitting')) { // bursts into three smaller copies
+    const id = e.id, x = e.x, y = e.y;
+    later(0.05, () => { for (let i = 0; i < 3; i++) { const a = (i / 3) * TAU + Math.random(), m = spawnFoe(id, x + Math.cos(a) * 14, y + Math.sin(a) * 10, { split: true }); m.kx = Math.cos(a) * 260; m.ky = Math.sin(a) * 200; } });
+    burst(x, y - 16, 18, '#8affa0', 220, 3);
+  }
   save.stats.kills++; save.dex[e.id] = (save.dex[e.id] || 0) + 1;
   if (e.boss) save.stats.bossKills[e.id] = (save.stats.bossKills[e.id] || 0) + 1;
   if (G.fx.length < 600) G.fx.push({ k: 'ring', x: e.x, y: e.y - 16 * e.s, r: 22 * e.s, t: 0, dur: 0.2, col: '255,245,225' });
@@ -2094,7 +2198,7 @@ function doDescend() {
   G.stage = floorStage(G.floor); buildGround(G.stage);
   G.t = 0; G.evIdx = 0; G.warned = {}; G.edgeWarn = null; G.eliteNext = 40; G.bloodIdx = 0; G.blood = 0;
   G.propT = 2; G.spawnAcc = 0; G.flashT = 0; G.freezeT = 0;
-  G.foes.length = 0; G.ebul.length = 0; G.gems.length = 0; G.zones.length = 0; G.decals.length = 0; G.nums.length = 0;
+  G.foes.length = 0; G.ebul.length = 0; G.gems.length = 0; G.hazards.length = 0; G.zones.length = 0; G.decals.length = 0; G.nums.length = 0;
   G.fx = G.fx.filter((f) => f.k === 'flash');
   G.boss = null; G.portal = null;
   const p = G.p; p.hp = Math.min(p.maxhp, p.hp + p.maxhp * 0.3); p.inv = 2;
@@ -2134,6 +2238,7 @@ function update(dt) {
   updateFx(dt);
   updateGems(dt);
   updatePortal(dt);
+  updateHazards(dt);
   for (let i = G.foes.length - 1; i >= 0; i--) if (G.foes[i].dead) { G.foes[i] = G.foes[G.foes.length - 1]; G.foes.pop(); }
 }
 
@@ -2171,6 +2276,7 @@ function render() {
   for (const d of G.decals) drawDecal(d);
   for (const z of G.zones) drawZone(z);
   drawPortal();
+  drawHazards();
   const frost = wget('frost');
   if (frost) {
     const st = wstats(frost), R = 52 * st.area;
@@ -2256,7 +2362,7 @@ function render() {
     ctx.font = `700 ${size}px "Gowun Dodum", sans-serif`;
     const txt = n.crit ? n.v + '!' : n.v;
     ctx.lineWidth = n.crit ? 4 : 3; ctx.strokeStyle = n.crit ? 'rgba(90,20,0,0.95)' : 'rgba(0,0,0,0.85)'; ctx.strokeText(txt, 0, 0);
-    ctx.fillStyle = n.mine ? '#ff5a4a' : n.heal ? '#7dffa8' : n.crit ? '#ffb43a' : n.big ? '#ffe9b8' : '#ffffff';
+    ctx.fillStyle = n.shield ? '#9ee8ff' : n.mine ? '#ff5a4a' : n.heal ? '#7dffa8' : n.crit ? '#ffb43a' : n.big ? '#ffe9b8' : '#ffffff';
     ctx.fillText(txt, 0, 0);
     ctx.restore();
   }
@@ -2362,6 +2468,38 @@ function drawDanger(px, py) {
   ctx.fillStyle = g; ctx.fillRect(0, 0, SW, SH);
 }
 // arrows on the screen edge for elites, bosses and chests out of view
+function drawHazards() {
+  for (const h of G.hazards) {
+    if (h.k === 'fire') {
+      const a = Math.min(1, h.t / 0.25, (h.dur - h.t) / 0.5), r = h.r * (0.8 + 0.2 * Math.min(1, h.t * 4));
+      const gr = ctx.createRadialGradient(h.x, h.y, 0, h.x, h.y, r);
+      gr.addColorStop(0, `rgba(255,170,60,${0.5 * a})`); gr.addColorStop(0.6, `rgba(220,60,20,${0.35 * a})`); gr.addColorStop(1, 'rgba(120,20,0,0)');
+      ctx.fillStyle = gr; ctx.beginPath(); ctx.ellipse(h.x, h.y, r, r * 0.6, 0, 0, TAU); ctx.fill();
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 3; i++) { // little licking flames
+        const fx = h.x + Math.cos(h.seed + i * 2.1) * r * 0.45, fy = h.y + Math.sin(h.seed + i * 2.1) * r * 0.25;
+        const fh = (8 + 6 * Math.sin(G.t * 12 + h.seed + i * 3)) * a;
+        const fg = ctx.createLinearGradient(fx, fy, fx, fy - fh);
+        fg.addColorStop(0, `rgba(255,120,40,${0.7 * a})`); fg.addColorStop(1, 'rgba(255,230,120,0)');
+        ctx.fillStyle = fg; ctx.beginPath(); ctx.ellipse(fx, fy - fh / 2, 3.5, fh / 2, 0, 0, TAU); ctx.fill();
+      }
+      ctx.globalCompositeOperation = 'source-over';
+    } else if (h.k === 'strike' && !h.hit) { // a red target filling in, and the bolt dropping out of the sky
+      const k = clamp(h.t / h.delay, 0, 1);
+      ctx.strokeStyle = `rgba(255,60,40,${0.5 + 0.4 * Math.sin(h.t * 26)})`; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.ellipse(h.x, h.y, h.r, h.r * 0.6, 0, 0, TAU); ctx.stroke();
+      ctx.fillStyle = `rgba(255,50,30,${0.28 * k})`; ctx.beginPath(); ctx.ellipse(h.x, h.y, h.r * k, h.r * 0.6 * k, 0, 0, TAU); ctx.fill();
+      if (k > 0.55) {
+        const f = (k - 0.55) / 0.45, top = h.y - 260 * (1 - f) - 30;
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.strokeStyle = `rgba(255,200,140,${0.8 * f})`; ctx.lineWidth = 6;
+        ctx.beginPath(); ctx.moveTo(h.x + 8, top - 60); ctx.lineTo(h.x, top); ctx.stroke();
+        ctx.fillStyle = `rgba(255,240,200,${f})`; ctx.beginPath(); ctx.arc(h.x, top, 6, 0, TAU); ctx.fill();
+        ctx.globalCompositeOperation = 'source-over';
+      }
+    }
+  }
+}
 function drawPortal() {
   const P = G.portal;
   if (!P) return;
@@ -2486,19 +2624,61 @@ function drawFoe(e) {
     ctx.globalCompositeOperation = 'source-over';
   }
   if (e.chg === 'wind') { e.x += rand(-1.2, 1.2); col = 0; }
+  if (e.aff) drawAffixUnder(e);
   if (e.elite || e.boss) {
     ctx.globalCompositeOperation = 'lighter';
-    const gr = ctx.createRadialGradient(e.x, e.y - 20 * e.s, 2, e.x, e.y - 20 * e.s, 34 * e.s);
-    gr.addColorStop(0, e.boss ? 'rgba(200,40,60,0.35)' : 'rgba(255,190,80,0.3)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(e.x, e.y - 20 * e.s, 34 * e.s, 0, TAU); ctx.fill();
+    const rage = e.boss && e.phase >= 2, R = 34 * e.s * (rage ? 1.25 + 0.1 * Math.sin(G.t * 10) : 1);
+    const gr = ctx.createRadialGradient(e.x, e.y - 20 * e.s, 2, e.x, e.y - 20 * e.s, R);
+    gr.addColorStop(0, rage ? 'rgba(255,40,30,0.55)' : e.boss ? 'rgba(200,40,60,0.35)' : 'rgba(255,190,80,0.3)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(e.x, e.y - 20 * e.s, R, 0, TAU); ctx.fill();
     ctx.globalCompositeOperation = 'source-over';
   }
   drawSprite(sh, e.x, e.y, e.s, row, col, img);
   if (e.flash > 0) { ctx.globalAlpha = Math.min(1, e.flash * 8) * 0.8; drawSprite(sh, e.x, e.y, e.s, row, col, variant(sh, 'rgba(255,255,255,1)')); ctx.globalAlpha = 1; }
+  if (e.aff) drawAffixOver(e);
   if (e.elite && e.hp < e.maxhp) {
     const w = 40; ctx.fillStyle = 'rgba(0,0,0,0.7)'; ctx.fillRect(e.x - w / 2, e.y + 6, w, 4);
     ctx.fillStyle = '#ffcf7a'; ctx.fillRect(e.x - w / 2, e.y + 6, w * clamp(e.hp / e.maxhp, 0, 1), 4);
   }
+}
+function drawAffixUnder(e) {
+  const x = e.x, y = e.y;
+  ctx.globalCompositeOperation = 'lighter';
+  if (e.aff.includes('burning')) for (let i = 0; i < 5; i++) {
+    const a = G.t * 2 + (i / 5) * TAU, fx = x + Math.cos(a) * e.r, fy = y - 2 + Math.sin(a) * e.r * 0.4, h = 14 + 8 * Math.sin(G.t * 13 + i * 2);
+    const g = ctx.createLinearGradient(fx, fy, fx, fy - h);
+    g.addColorStop(0, 'rgba(255,90,30,0.6)'); g.addColorStop(1, 'rgba(255,210,90,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(fx, fy - h / 2, 4, h / 2, 0, 0, TAU); ctx.fill();
+  }
+  if (e.aff.includes('splitting')) {
+    const k = (G.t * 1.4) % 1;
+    ctx.strokeStyle = `rgba(120,255,150,${0.6 * (1 - k)})`; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.ellipse(x, y, e.r * (1 + k * 1.2), e.r * (1 + k * 1.2) * 0.45, 0, 0, TAU); ctx.stroke();
+  }
+  if (e.aff.includes('blink')) {
+    ctx.fillStyle = 'rgba(170,110,255,0.5)';
+    for (let i = 0; i < 6; i++) { const a = -G.t * 3 + (i / 6) * TAU; ctx.beginPath(); ctx.arc(x + Math.cos(a) * e.r * 1.3, y - 16 * e.s + Math.sin(a) * e.r * 0.6, 2.2, 0, TAU); ctx.fill(); }
+  }
+  ctx.globalCompositeOperation = 'source-over';
+}
+function drawAffixOver(e) {
+  const x = e.x, top = e.y - 46 * e.s;
+  if (e.shield > 0) { // a hexagon ward, cracking as it wears down
+    const k = e.shield / e.shieldMax, R = 26 * e.s, cy = e.y - 20 * e.s;
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = `rgba(120,210,255,${0.08 + 0.1 * k})`; ctx.strokeStyle = `rgba(170,235,255,${0.35 + 0.4 * k})`; ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let i = 0; i <= 6; i++) { const a = (i / 6) * TAU + G.t * 0.5; const px = x + Math.cos(a) * R, py = cy + Math.sin(a) * R * 1.1; if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py); }
+    ctx.fill(); ctx.stroke();
+    ctx.globalCompositeOperation = 'source-over';
+    const w = 40; ctx.fillStyle = 'rgba(0,0,0,0.7)'; ctx.fillRect(x - w / 2, e.y + 12, w, 3);
+    ctx.fillStyle = '#9ee8ff'; ctx.fillRect(x - w / 2, e.y + 12, w * k, 3);
+  }
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '700 11px "Gowun Batang", serif'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+  const parts = e.aff.map((a) => AFF[a]);
+  let tw = 0; for (const p of parts) tw += ctx.measureText(p.name).width + 6;
+  let cx = x - tw / 2 + 3;
+  for (const p of parts) { const w = ctx.measureText(p.name).width; ctx.strokeText(p.name, cx + w / 2, top); ctx.fillStyle = p.col; ctx.fillText(p.name, cx + w / 2, top); cx += w + 6; }
 }
 function itemHalo(x, y, col, r) { // a pulsing glow with slowly turning rays so items read at a glance
   ctx.globalCompositeOperation = 'lighter';
@@ -3045,7 +3225,9 @@ function drawHUD() {
     ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.fillRect(bx - 2, by - 2, bw + 4, 12);
     ctx.fillStyle = '#c3272b'; ctx.fillRect(bx, by, bw * clamp(b.hp / b.maxhp, 0, 1), 8);
     ctx.font = '700 13px "Gowun Batang", serif'; ctx.textAlign = 'center';
-    ctx.strokeText(b.d.name, SW / 2, by + 22); ctx.fillStyle = '#ffd0c0'; ctx.fillText(b.d.name, SW / 2, by + 22);
+    const bn = b.d.name + (b.phase >= 3 ? ' · 광란' : b.phase >= 2 ? ' · 격노' : '');
+    ctx.strokeText(bn, SW / 2, by + 22); ctx.fillStyle = b.phase >= 2 ? '#ff8a6a' : '#ffd0c0'; ctx.fillText(bn, SW / 2, by + 22);
+    ctx.fillStyle = 'rgba(255,255,255,0.5)'; for (const m of [0.6, 0.3]) ctx.fillRect(bx + bw * m - 1, by - 2, 2, 12);
   }
 }
 function slot(im, x, y, s, border, lv) {
@@ -3252,6 +3434,6 @@ async function boot() {
   requestAnimationFrame(frame);
 }
 // local testing hook: ?debug exposes the run state
-if (/[?&]debug/.test(location.search)) window.__eclipse = { get G() { return G; }, setT(t) { G.t = t; G.evIdx = EVENTS.findIndex((e) => e.t >= t); if (G.evIdx < 0) G.evIdx = EVENTS.length; }, descend() { G.descending = 0.001; G.carry = null; }, killWarden() { const e = G.foes.find((f) => f.warden && !f.dead); if (e) killFoe(e, 'test'); return !!e; } };
+if (/[?&]debug/.test(location.search)) window.__eclipse = { get G() { return G; }, setT(t) { G.t = t; G.evIdx = EVENTS.findIndex((e) => e.t >= t); if (G.evIdx < 0) G.evIdx = EVENTS.length; }, descend() { G.descending = 0.001; G.carry = null; }, spawn(id, opt = {}, dx = 120, dy = 0, aff) { const e = spawnFoe(id, G.p.x + dx, G.p.y + dy, opt); if (aff) { e.aff = aff; e.shield = 0; if (aff.includes('shielded')) e.shield = e.shieldMax = e.hp * 0.6; } return e.hp; }, killWarden() { const e = G.foes.find((f) => f.warden && !f.dead); if (e) killFoe(e, 'test'); return !!e; } };
 boot();
 })();
