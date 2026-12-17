@@ -479,8 +479,65 @@ function buildGround(stage = STAGES[0]) {
     g.fillRect(x, y, 2, 2);
   }
   groundPat = ctx.createPattern(c, 'repeat');
+  terrainCache.clear();
 }
 const CHUNK = 320;
+// terrain: a bog that drags at the feet, boulders nobody walks through, bamboo groves that slow the horde
+// and swallow fireballs, ice on the snowfield that sends the hero sliding. Laid out once per chunk.
+const TERRAIN = { field: [['swamp', 3], ['rocks', 3], ['bamboo', 4]], grave: [['swamp', 4], ['rocks', 4], ['bamboo', 2]], snow: [['ice', 6], ['rocks', 3]], void: [['swamp', 4], ['rocks', 5]] };
+const TBIT = { swamp: 1, bamboo: 2, ice: 4 };
+const terrainCache = new Map();
+function terrainIn(cx, cy) {
+  if (!G || G.room) return [];
+  const key = (cx + 5000) * 10007 + cy + 5000;
+  let t = terrainCache.get(key);
+  if (t) return t;
+  t = [];
+  const sx = cx + G.floor * 7919;
+  if (!(cx === 0 && cy === 0) && hash(sx, cy, 91) < 0.42) {
+    const table = TERRAIN[G.stage.id] || TERRAIN.field, total = table.reduce((a, x) => a + x[1], 0);
+    let r = hash(sx, cy, 92) * total, kind = table[0][0];
+    for (const [k, w] of table) { r -= w; if (r <= 0) { kind = k; break; } }
+    const x = cx * CHUNK + 70 + hash(sx, cy, 93) * (CHUNK - 140), y = cy * CHUNK + 70 + hash(sx, cy, 94) * (CHUNK - 140);
+    if (kind === 'rocks') {
+      const n = 2 + Math.floor(hash(sx, cy, 95) * 3);
+      for (let i = 0; i < n; i++) t.push({ kind: 'rock', x: x + (hash(sx, cy, 100 + i) - 0.5) * 110, y: y + (hash(sx, cy, 110 + i) - 0.5) * 70, r: 15 + hash(sx, cy, 120 + i) * 17, seed: hash(sx, cy, 130 + i) * 100 });
+    } else {
+      const rx = 70 + hash(sx, cy, 96) * 60;
+      const a = { kind, x, y, rx, ry: rx * (0.5 + hash(sx, cy, 97) * 0.2), seed: hash(sx, cy, 98) * 100 };
+      if (kind === 'bamboo') { // the stalks, standing in the grove
+        a.stalks = [];
+        const n = 14 + Math.floor(hash(sx, cy, 99) * 10);
+        for (let i = 0; i < n; i++) {
+          const an = hash(sx, cy, 140 + i) * TAU, rr = Math.sqrt(hash(sx, cy, 170 + i)) * 0.9;
+          a.stalks.push({ x: x + Math.cos(an) * rx * rr, y: y + Math.sin(an) * a.ry * rr, h: 46 + hash(sx, cy, 200 + i) * 40, w: 2.5 + hash(sx, cy, 230 + i) * 1.5, ph: hash(sx, cy, 260 + i) * TAU });
+        }
+      }
+      t.push(a);
+    }
+  }
+  if (terrainCache.size > 3000) terrainCache.clear();
+  terrainCache.set(key, t);
+  return t;
+}
+// what ground the body stands on (bit mask), pushing it out of any boulder it walked into
+function terrainHit(o, r) {
+  const cx = Math.floor(o.x / CHUNK), cy = Math.floor(o.y / CHUNK);
+  let m = 0;
+  for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+    for (const a of terrainIn(cx + dx, cy + dy)) {
+      if (a.kind === 'rock') {
+        const ox = o.x - a.x, oy = (o.y - a.y) * 1.4, d = Math.hypot(ox, oy), rr = a.r + r;
+        if (d < rr) { const k = d > 0.01 ? (rr - d) / d : 1; o.x += ox * k; o.y += (oy * k) / 1.4; }
+      } else {
+        const ux = (o.x - a.x) / a.rx, uy = (o.y - a.y) / a.ry;
+        if (ux * ux + uy * uy < 1) m |= TBIT[a.kind];
+      }
+    }
+  }
+  return m;
+}
+function groundMask(x, y) { const o = { x, y }; return terrainHit(o, 0); }
 function drawProp(kind, x, y, r) {
   if (kind === 0) { // stones
     ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(x, y + 3, 10 * r, 4 * r, 0, 0, TAU); ctx.fill();
@@ -546,7 +603,7 @@ function newRun(heroId) {
   const stage = stageOpen(stageOf(save.stage)) ? stageOf(save.stage) : STAGES[0];
   buildGround(stage);
   G = {
-    stage, startIdx: STAGES.indexOf(stage), floor: 1, total: 0, portal: null, descending: 0, carry: null, hazards: [],
+    stage, startIdx: STAGES.indexOf(stage), floor: 1, total: 0, portal: null, descending: 0, carry: null, hazards: [], blessings: [], shrines: [], shrineT: 45, trial: null, arena: null, rift: null, riftT: rand(150, 380), room: null,
     hero, t: 0, kills: 0, gold: 0, lvl: 1, xp: 0, next: xpNeed(1), pendingLv: 0,
     p: { x: 0, y: 0, hp: 1, maxhp: 1, dir: 2, diag: -1, face: 1, moving: false, walkT: 0, inv: 0, hurtT: 0, ax: 1, ay: 0, act: null, queue: [], dashT: 0, dashCd: 0, ghostT: 0 },
     weapons: [], passives: {}, S: {},
@@ -565,7 +622,8 @@ function xpNeed(l) { return Math.floor(5 + (l - 1) * 8 + Math.pow(l - 1, 1.75));
 function recalc(first) {
   // tonic levels come from the allocated tree nodes; keystones add their trade-offs
   G.passives = {};
-  const mods = { hpMul: 1, takenMul: 1, speedMul: 1, cdMul: 1, dmgMul: 1 };
+  const mods = { hpMul: 1, takenMul: 1, speedMul: 1, cdMul: 1, dmgMul: 1, xpMul: 1, greedMul: 1, areaMul: 1, horde: 1, foeHp: 1 };
+  for (const b of G.blessings) for (const [k, v] of Object.entries(b.mods)) mods[k] *= v;
   for (const id of G.tree) {
     const n = TREE[id];
     for (const [k, v] of Object.entries(n.p)) G.passives[k] = (G.passives[k] || 0) + v;
@@ -587,6 +645,7 @@ function recalc(first) {
   S.dur = 1 + 0.12 * pv('dur');
   S.vel = 1 + 0.12 * pv('velocity');
   S.might *= mods.dmgMul; S.maxhp *= mods.hpMul; S.speed *= mods.speedMul; S.cd *= mods.cdMul; S.takenMul = mods.takenMul;
+  S.growth *= mods.xpMul; S.greed *= mods.greedMul; S.area *= mods.areaMul; S.horde = mods.horde; S.foeHp = mods.foeHp;
   if (!first && S.maxhp > oldMax) G.p.hp += S.maxhp - oldMax;
   G.p.maxhp = S.maxhp;
 }
@@ -985,7 +1044,7 @@ function nearFoes(x, y, r) {
 }
 
 function spawnFoe(id, x, y, opt = {}) {
-  const d = FOES[id], T = depthT(), mult = (d.prop ? 0 : d.boss ? 1 + (G.floor - 1) * 0.7 : 1 + T / 200) * G.stage.hp;
+  const d = FOES[id], T = depthT(), mult = (d.prop ? 0 : d.boss ? 1 + (G.floor - 1) * 0.7 : (1 + T / 200) * (G.S.foeHp || 1)) * G.stage.hp;
   const elite = !!opt.elite;
   const e = {
     id, d, x, y, hp: d.hp * mult * (elite ? 14 : 1), maxhp: 0, spd: d.spd * (d.boss ? 1.05 : Math.min(1.6, 1.05 + T / 2200)) * (elite ? 1.1 : 1) * (opt.spdMul || 1), dmg: d.dmg * (1 + T / 600) * (elite ? 1.5 : 1),
@@ -1004,6 +1063,12 @@ function spawnFoe(id, x, y, opt = {}) {
   }
   e.maxhp = e.hp;
   G.foes.push(e);
+  if (e.warden && !G.room) later(2.2, () => {
+    if (e.dead || G.arena) return;
+    G.arena = { x: G.p.x, y: G.p.y, R: 560, t: 0 };
+    if (G.rift) { burst(G.rift.x, G.rift.y - 30, 14, '#ffe6a0', 160, 2); G.rift = null; }
+    showBanner('결계가 닫힌다', '수문장을 쓰러뜨리기 전엔 빠져나갈 수 없다 · 결계는 점점 좁아진다'); SND.horn();
+  });
   if (e.boss) {
     G.boss = e;
     showBanner(d.name, e.warden ? `지하 ${G.floor}층의 수문장 · 쓰러뜨리면 아래로 가는 문이 열린다` : '강대한 기운이 다가온다');
@@ -1070,6 +1135,7 @@ function bossStrikes(e) {
   }
 }
 function edgePoint(pad = 60) {
+  if (G.arena) { const A = G.arena, a = Math.random() * TAU; return { x: A.x + Math.cos(a) * (A.R - 16), y: A.y + Math.sin(a) * (A.R - 16) }; }
   const p = G.p, side = Math.floor(Math.random() * 4), hw = VW / 2 + pad, hh = VH / 2 + pad;
   if (side === 0) return { x: p.x + rand(-hw, hw), y: p.y - hh };
   if (side === 1) return { x: p.x + rand(-hw, hw), y: p.y + hh };
@@ -1088,7 +1154,7 @@ function updateSpawns(dt) {
   const deep = G.floor - 1, wardenUp = G.foes.some((e) => e.warden && !e.dead);
   // with the warden down the floor goes quiet; while it lives the crowd thins so the duel can breathe
   const cap = G.portal ? 50 : wardenUp ? 200 : 330 + deep * 10;
-  const target = Math.min(45 + t * 0.42 + deep * 30, cap) * (blood ? 1.25 : 1);
+  const target = Math.min(45 + t * 0.42 + deep * 30, cap) * (blood ? 1.25 : 1) * (G.S.horde || 1) * (G.trial ? 1.2 : 1);
   const rate = (3 + t / 26 + deep * 1.5) * (blood ? 1.7 : 1) * (G.portal ? 0.3 : 1);
   G.spawnAcc += dt * rate;
   while (G.spawnAcc >= 1) {
@@ -1159,7 +1225,7 @@ function updateFoes(dt) {
     let dx = p.x - e.x, dy = p.y - e.y;
     const dist = Math.hypot(dx, dy) || 1;
     if (e.aff) eliteAffix(e, dt, dist);
-    let spd = e.spd * (e.slow > 0 ? 1 - e.slowAmt : 1) * (G.blood > 0 ? 1.15 : 1);
+    let spd = e.spd * (e.slow > 0 ? 1 - e.slowAmt : 1) * (G.blood > 0 ? 1.15 : 1) * (e.gm & 1 ? 0.65 : e.gm & 2 ? 0.55 : 1);
     let mx, my;
     if (e.rush > 0) { e.rush -= dt; mx = e.vx; my = e.vy; }
     else { mx = dx / dist; my = dy / dist; }
@@ -1230,6 +1296,8 @@ function updateFoes(dt) {
     e.x += (mx * spd + sx * 60 + e.kx) * dt;
     e.y += (my * spd + sy * 60 + e.ky) * dt;
     const kd = Math.pow(0.0005, dt); e.kx *= kd; e.ky *= kd;
+    e.gm = terrainHit(e, e.r * 0.7);
+    if (G.arena) clampArena(e, e.r);
     const moving = Math.abs(mx) > 0.01 || Math.abs(my) > 0.01;
     if (moving) { e.dir = dir4(mx, my); e.walkT += (dt * spd) / (7 * e.s); } // stride: ~7px of ground per frame
     e.moving = moving;
@@ -1367,6 +1435,7 @@ function killFoe(e, wid) {
     G.shake = 16; hitstop(0.4); G.zpunch = 0.15;
     G.fx.push({ k: 'flash', t: 0, dur: 0.4, col: '255,240,210' });
     if (e.warden) {
+      if (G.arena) { const A = G.arena; G.fx.push({ k: 'ring', x: A.x, y: A.y, r: A.R, t: 0, dur: 0.6, col: '255,120,90' }); G.arena = null; }
       save.stats.clears[G.stage.id] = (save.stats.clears[G.stage.id] || 0) + 1; checkAch();
       openDescent(e.x, e.y);
     }
@@ -1524,9 +1593,12 @@ function updatePlayer(dt) {
     if (p.ghostT <= 0) { p.ghostT = 0.03; G.fx.push({ k: 'ghost', x: p.x, y: p.y, t: 0, dur: 0.28, ...playerFrame() }); }
   }
   p.moving = l > 0.05 || p.dashT > 0;
+  const ground = terrainHit(p, 10);
+  p.ground = ground;
+  let vx = 0, vy = 0;
   if (p.moving) {
-    const slow = (p.dashT > 0 ? 3.4 : p.act ? 0.7 : 1) * (G.frenzy > 0 ? 1.2 : 1); // dash burst / planting the feet for a swing or a shot
-    p.x += mx * G.S.speed * slow * dt; p.y += my * G.S.speed * slow * dt;
+    const slow = (p.dashT > 0 ? 3.4 : p.act ? 0.7 : 1) * (G.frenzy > 0 ? 1.2 : 1) * (ground & 1 && p.dashT <= 0 ? 0.6 : 1); // dash burst / planting the feet / wading through the bog
+    vx = mx * G.S.speed * slow; vy = my * G.S.speed * slow;
     const n = Math.hypot(mx, my); p.ax = mx / n; p.ay = my / n;
     if (!p.act) {
       if (Math.abs(mx) > 0.2) p.face = mx < 0 ? -1 : 1;
@@ -1534,6 +1606,13 @@ function updatePlayer(dt) {
     }
     p.walkT += dt * (G.S.speed / 125) * (p.dashT > 0 ? 2 : 1);
   }
+  if (ground & 4 && p.dashT <= 0) { // ice: the hero keeps sliding and turns slowly
+    const k = 1 - Math.exp(-2.2 * dt);
+    p.ivx = (p.ivx || 0) + (vx - (p.ivx || 0)) * k; p.ivy = (p.ivy || 0) + (vy - (p.ivy || 0)) * k;
+  } else { p.ivx = vx; p.ivy = vy; }
+  p.x += p.ivx * dt; p.y += p.ivy * dt;
+  if (G.arena) clampArena(p, 14);
+  if (G.trial) { const T = G.trial; if (Math.hypot(p.x - T.x, (p.y - T.y) / 0.7) > T.R) failTrial(); }
   updateAct(dt);
   p.inv = Math.max(0, p.inv - dt); p.hurtT = Math.max(0, p.hurtT - dt);
   if (G.S.regen) p.hp = Math.min(p.maxhp, p.hp + G.S.regen * dt);
@@ -2089,6 +2168,7 @@ function updateShots(dt) {
     const b = G.ebul[i];
     b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
     const p = G.p;
+    if (groundMask(b.x, b.y + 24) & 2) { b.life = 0; burst(b.x, b.y, 5, '#9ccf6a', 120, 2); }
     if (Math.hypot(p.x - b.x, p.y - 20 - b.y) < b.r + 10) { hurtPlayer(b.dmg); b.life = 0; }
     if (b.life <= 0) { G.ebul[i] = G.ebul[G.ebul.length - 1]; G.ebul.pop(); }
   }
@@ -2161,6 +2241,345 @@ function updateFx(dt) {
 }
 
 // ---------------------------------------------------------------- update
+// ---------------------------------------------------------------- shrines, trials, the barrier and the rift
+const BLESSINGS = [
+  { name: '패도의 축복', icon: 'sword', bless: '공격력 +30%', curse: '받는 피해 +25%', mods: { dmgMul: 1.3, takenMul: 1.25 } },
+  { name: '질풍의 축복', icon: 'sprint', bless: '이동 속도 +20% · 재사용 -10%', curse: '최대 체력 -20%', mods: { speedMul: 1.2, cdMul: 0.9, hpMul: 0.8 } },
+  { name: '현자의 축복', icon: 'spellbook', bless: '경험치 +40%', curse: '요괴 수 +25%', mods: { xpMul: 1.4, horde: 1.25 } },
+  { name: '황금의 축복', icon: 'gold', bless: '엽전 +60%', curse: '요괴 체력 +20%', mods: { greedMul: 1.6, foeHp: 1.2 } },
+  { name: '만상의 축복', icon: 'aura', bless: '범위 +25%', curse: '공격력 -10%', mods: { areaMul: 1.25, dmgMul: 0.9 } },
+  { name: '철벽의 축복', icon: 'scroll-armor', bless: '받는 피해 -25%', curse: '이동 속도 -12%', mods: { takenMul: 0.75, speedMul: 0.88 } },
+  { name: '흡혼의 축복', icon: 'hourglass', bless: '재사용 -18%', curse: '요괴 체력 +25%', mods: { cdMul: 0.82, foeHp: 1.25 } },
+];
+const SHRINE = {
+  bless: { name: '축복의 신당', hint: '축복과 저주를 함께 받는다', col: '255,215,130' },
+  trial: { name: '시련의 제단', hint: '결계 안에서 20초를 버티면 보물', col: '255,90,70' },
+  offer: { name: '서낭당', hint: '엽전을 바치면 회복과 선물', col: '150,230,170' },
+};
+const offerCost = () => 40 + G.floor * 30;
+function updateWorld(dt) {
+  const p = G.p;
+  // a shrine turns up now and then, somewhere off to the side
+  if (!G.room && !G.arena && !G.portal) {
+    G.shrineT -= dt;
+    if (G.shrineT <= 0 && G.shrines.length < 2) {
+      G.shrineT = rand(60, 85);
+      const a = Math.random() * TAU, d = rand(360, 520), r = Math.random();
+      const sh = { kind: r < 0.4 ? 'bless' : r < 0.7 ? 'trial' : 'offer', x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d, hold: 0, t: 0, life: 100, used: false, cool: 0 };
+      terrainHit(sh, 40); G.shrines.push(sh);
+      toast(`<small>${SHRINE[sh.kind].name}</small>${SHRINE[sh.kind].hint} · 화면 가장자리 표시를 따라가라`);
+    }
+  }
+  for (let i = G.shrines.length - 1; i >= 0; i--) {
+    const sh = G.shrines[i]; sh.t += dt; sh.cool = Math.max(0, sh.cool - dt);
+    if (G.room) continue;
+    const near = Math.hypot(p.x - sh.x, (p.y - sh.y) / 0.7) < 46;
+    if (!sh.used && near && !sh.cool && !G.trial) {
+      sh.hold += dt;
+      if (sh.hold >= 1.1) { sh.hold = 0; useShrine(sh); }
+    } else sh.hold = Math.max(0, sh.hold - dt * 2);
+    if ((sh.used && sh.t > sh.goneAt) || (!sh.used && sh.t > sh.life && !near)) { G.shrines[i] = G.shrines[G.shrines.length - 1]; G.shrines.pop(); }
+  }
+  // the trial: hold out inside the ring while the horde pours in from its edge
+  if (G.trial) {
+    const T = G.trial; T.t -= dt; T.waveT -= dt;
+    if (T.waveT <= 0) {
+      T.waveT = 2.4;
+      const n = 8 + G.floor * 2, pool = wavePool();
+      for (let i = 0; i < n; i++) { const a = (i / n) * TAU + Math.random(); spawnFoe(swapFoe(pick(pool)), T.x + Math.cos(a) * (T.R + 40), T.y + Math.sin(a) * (T.R + 40) * 0.7); }
+    }
+    if (T.t <= 0) {
+      G.trial = null;
+      G.gems.push(pickup('chest', T.x, T.y, 2));
+      showBanner('시련 통과', '제단 위에 보물 상자가 내려앉았다'); SND.jackpot();
+      G.fx.push({ k: 'ring', x: T.x, y: T.y, r: T.R, t: 0, dur: 0.6, col: '255,215,130' });
+    }
+  }
+  // the barrier around the warden closes in
+  if (G.arena) { const A = G.arena; A.t += dt; A.R = Math.max(250, 560 - A.t * 7); }
+  // a hidden rift opens once a floor
+  if (!G.rift && !G.room && !G.arena && !G.portal && G.t >= G.riftT) {
+    G.riftT = 1e9;
+    const a = Math.random() * TAU, d = rand(300, 440);
+    G.rift = { x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d, t: 0, life: 45, hold: 0 };
+    terrainHit(G.rift, 30);
+    showBanner('숨겨진 균열', '어딘가에 금빛 틈이 벌어졌다 · 45초 안에 들어가라'); SND.chest();
+  }
+  if (G.rift && !G.room && !G.arena) {
+    const R = G.rift; R.t += dt;
+    if (Math.hypot(p.x - R.x, (p.y - R.y) / 0.7) < 34) { R.hold += dt; if (R.hold >= 0.8) enterRoom(); }
+    else R.hold = Math.max(0, R.hold - dt * 2);
+    if (G.rift && R.t > R.life) { burst(R.x, R.y - 30, 14, '#ffe6a0', 160, 2); G.rift = null; }
+  }
+  if (G.room) updateRoom(dt);
+}
+function useShrine(sh) {
+  const p = G.p;
+  if (sh.kind === 'offer') {
+    const cost = offerCost();
+    if (G.gold < cost) { sh.cool = 3; toast(`<small>서낭당</small>엽전이 모자란다 · ${cost}냥 필요 (지금 ${Math.floor(G.gold)}냥)`); SND.glass(); return; }
+    G.gold -= cost; sh.used = true; sh.goneAt = sh.t + 2.5;
+    p.hp = Math.min(p.maxhp, p.hp + p.maxhp * 0.5); G.treePts++;
+    for (let i = 0; i < 2; i++) { const [k, , v] = rollItem(); toss(k, sh.x, sh.y - 10, v); }
+    G.nums.push({ x: p.x, y: p.y - 50, v: '+' + Math.round(p.maxhp * 0.5), t: 0, heal: true });
+    burst(sh.x, sh.y - 30, 26, '#a8ffc0', 220, 3); SND.chest(); show(null);
+    showBanner('서낭신이 응답했다', `엽전 ${cost}냥 · 체력 회복 · 트리 포인트 +1 · 선물 둘`);
+  } else if (sh.kind === 'trial') {
+    sh.used = true; sh.goneAt = sh.t + 22;
+    G.trial = { x: sh.x, y: sh.y, R: 170, t: 20, waveT: 0.6, sh };
+    showBanner('시련의 제단', '붉은 결계 밖으로 나가면 실패한다 · 20초를 버텨라'); SND.horn();
+  } else openBlessing(sh);
+}
+function failTrial() {
+  const T = G.trial; G.trial = null;
+  if (T.sh) T.sh.goneAt = T.sh.t + 1;
+  showBanner('시련 실패', '결계를 벗어났다'); SND.glass();
+  G.fx.push({ k: 'ring', x: T.x, y: T.y, r: T.R, t: 0, dur: 0.5, col: '120,120,120' });
+}
+function openBlessing(sh) {
+  mode = 'levelup'; G.shrineOpen = true; SND.level();
+  $('slot').hidden = true;
+  $('luEyebrow').textContent = '축복의 신당';
+  $('luTitle').textContent = '축복 하나를 받는다 · 저주도 함께 온다';
+  const box = $('luCards'); box.innerHTML = ''; box.classList.remove('sealing');
+  const offers = shuffle(BLESSINGS.filter((b) => !G.blessings.includes(b))).slice(0, 3);
+  const done = () => { G.shrineOpen = false; closeModal(); };
+  offers.forEach((b, i) => {
+    const el = document.createElement('button'); el.className = 'card';
+    el.innerHTML = `<img src="${ICON(b.icon)}" alt=""><div class="nm">${b.name}</div><div class="ds"><span style="color:#8fe0a0">${b.bless}</span><br><span style="color:#ff8a7a">저주 · ${b.curse}</span></div>`;
+    el.onclick = () => {
+      G.blessings.push(b); recalc(); sh.used = true; sh.goneAt = sh.t + 2;
+      burst(sh.x, sh.y - 30, 26, '#ffe08a', 220, 3); SND.jackpot();
+      done(); showBanner(b.name, `${b.bless} · 저주 ${b.curse}`);
+    };
+    box.appendChild(el);
+    if (i === 0) setTimeout(() => el.focus(), 30);
+  });
+  const foot = $('luFoot'); foot.innerHTML = '';
+  const skip = document.createElement('button'); skip.className = 'btn ghost'; skip.textContent = '그냥 지나친다';
+  skip.onclick = () => { sh.cool = 6; done(); };
+  foot.appendChild(skip);
+  show('levelup');
+}
+function clampArena(o, r) {
+  const A = G.arena, dx = o.x - A.x, dy = o.y - A.y, d = Math.hypot(dx, dy), lim = A.R - r;
+  if (d > lim) { o.x = A.x + (dx / d) * lim; o.y = A.y + (dy / d) * lim; }
+}
+// ---- the bonus room behind the rift
+const ROOM_GROUND = { base: '#2a2216', blob: ['rgba(90,70,30,0.35)', 'rgba(20,14,6,0.35)'], grass: ['rgba(200,170,90,0.35)', 'rgba(150,120,60,0.35)'], dots: ['rgba(255,220,120,0.8)', 'rgba(255,250,210,0.6)'] };
+const ROOMS = {
+  treasure: { name: '보물 동굴', sub: '옹기와 석등을 모조리 깨라', t: 25 },
+  hunt: { name: '정예 사냥터', sub: '정예 요괴를 사냥해 상자를 챙겨라', t: 30 },
+  goldrain: { name: '엽전 비', sub: '하늘에서 엽전이 쏟아진다', t: 20 },
+};
+function enterRoom() {
+  const p = G.p, kind = pick(Object.keys(ROOMS)), R = ROOMS[kind];
+  G.room = { kind, t: R.t, rainT: 0, back: { x: p.x, y: p.y, foes: G.foes, ebul: G.ebul, hazards: G.hazards, gems: G.gems, zones: G.zones, decals: G.decals } };
+  G.foes = []; G.ebul = []; G.hazards = []; G.gems = []; G.zones = []; G.decals = [];
+  G.rift = null;
+  p.x = 60000 + G.floor * 3000; p.y = 60000; G.cam.x = p.x; G.cam.y = p.y; p.inv = 1;
+  buildGround({ ground: ROOM_GROUND });
+  G.fx = G.fx.filter((f) => f.k === 'flash');
+  G.fx.push({ k: 'flash', t: 0, dur: 0.5, col: '255,235,180' });
+  if (kind === 'treasure') {
+    for (let i = 0; i < 14; i++) { const a = (i / 14) * TAU, r = rand(90, 240); spawnFoe(i % 4 ? 'jar' : 'lantern', p.x + Math.cos(a) * r, p.y + Math.sin(a) * r * 0.8); }
+    for (let i = 0; i < 2; i++) G.gems.push(pickup('chest', p.x + (i ? 120 : -120), p.y - 90, 1));
+  } else if (kind === 'hunt') {
+    const pool = wavePool();
+    for (let i = 0; i < 4; i++) { const a = (i / 4) * TAU + 0.4; spawnFoe(swapFoe(pick(pool)), p.x + Math.cos(a) * 240, p.y + Math.sin(a) * 180, { elite: true }); }
+    for (let i = 0; i < 16; i++) { const a = Math.random() * TAU; spawnFoe(swapFoe(pick(pool)), p.x + Math.cos(a) * 300, p.y + Math.sin(a) * 220); }
+  }
+  showBanner(`균열 · ${R.name}`, `${R.sub} · ${R.t}초`); SND.jackpot();
+}
+function updateRoom(dt) {
+  const Rm = G.room, p = G.p;
+  Rm.t -= dt;
+  if (Rm.kind === 'goldrain') {
+    Rm.rainT -= dt;
+    while (Rm.rainT <= 0) {
+      Rm.rainT += 0.07;
+      const g = pickup(Math.random() < 0.06 ? 'goldbag' : 'gold', p.x + rand(-260, 260), p.y + rand(-200, 200), 0);
+      g.v = g.kind === 'goldbag' ? 20 : randi(2, 5); g.z = rand(160, 260); g.vz = -60; G.gems.push(g);
+    }
+  }
+  if (Rm.t <= 0) leaveRoom();
+}
+function leaveRoom() {
+  const Rm = G.room, b = Rm.back, p = G.p;
+  for (const g of G.gems) { // leftovers are swept up on the way out
+    if (g.kind === 'xp') gainXp(g.v);
+    else if (g.kind === 'gold' || g.kind === 'goldbag') G.gold += g.v * G.S.greed;
+    else if (g.kind === 'chest') b.gems.push(pickup('chest', b.x + rand(-40, 40), b.y + 50, g.v));
+  }
+  G.room = null;
+  G.foes = b.foes; G.ebul = b.ebul; G.hazards = b.hazards; G.gems = b.gems; G.zones = b.zones; G.decals = b.decals;
+  p.x = b.x; p.y = b.y; G.cam.x = p.x; G.cam.y = p.y; p.inv = 1.5;
+  buildGround(G.stage);
+  G.fx = G.fx.filter((f) => f.k === 'flash');
+  G.fx.push({ k: 'flash', t: 0, dur: 0.5, col: '255,235,180' });
+  burst(p.x, p.y - 16, 24, '#ffe6a0', 240, 3);
+  showBanner('균열이 닫혔다', '원래 자리로 돌아왔다');
+}
+// ---- drawing
+function drawTerrainGround(list) {
+  const st = G.stage.id;
+  for (const a of list) {
+    if (a.kind === 'swamp') {
+      const c = st === 'grave' ? ['60,48,76', '130,110,150'] : st === 'void' ? ['40,16,70', '150,90,230'] : ['46,62,42', '100,120,74'];
+      ctx.fillStyle = `rgba(${c[1]},0.35)`; ctx.beginPath(); ctx.ellipse(a.x, a.y, a.rx + 6, a.ry + 5, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = `rgba(${c[0]},0.9)`; ctx.beginPath(); ctx.ellipse(a.x, a.y, a.rx, a.ry, 0, 0, TAU); ctx.fill();
+      ctx.strokeStyle = `rgba(${c[1]},0.4)`; ctx.lineWidth = 1.5;
+      for (let i = 0; i < 3; i++) { // slow ripples
+        const k = ((G.t * 0.35 + i / 3 + a.seed) % 1), rx = a.rx * 0.2 + a.rx * 0.5 * k;
+        ctx.globalAlpha = 1 - k; ctx.beginPath(); ctx.ellipse(a.x + Math.cos(a.seed + i * 2) * a.rx * 0.3, a.y + Math.sin(a.seed + i * 2) * a.ry * 0.3, rx * 0.4, rx * 0.2, 0, 0, TAU); ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = st === 'void' ? 'rgba(200,140,255,0.5)' : 'rgba(110,150,80,0.85)';
+      for (let i = 0; i < 4; i++) { const an = a.seed * 3 + i * 1.7, r = 0.55 + 0.3 * hash(i, a.seed, 3); ctx.beginPath(); ctx.ellipse(a.x + Math.cos(an) * a.rx * r, a.y + Math.sin(an) * a.ry * r, 6, 3.5, 0, 0.3, TAU - 0.3); ctx.lineTo(a.x + Math.cos(an) * a.rx * r, a.y + Math.sin(an) * a.ry * r); ctx.fill(); }
+      const bub = (G.t * 1.3 + a.seed) % 1;
+      ctx.strokeStyle = `rgba(${c[1]},${0.7 * (1 - bub)})`; ctx.beginPath(); ctx.arc(a.x + Math.sin(a.seed * 5 + Math.floor(G.t * 1.3)) * a.rx * 0.5, a.y + Math.cos(a.seed * 7 + Math.floor(G.t * 1.3)) * a.ry * 0.4, 2 + bub * 4, 0, TAU); ctx.stroke();
+    } else if (a.kind === 'ice') {
+      const gr = ctx.createLinearGradient(a.x - a.rx, a.y - a.ry, a.x + a.rx, a.y + a.ry);
+      gr.addColorStop(0, 'rgba(200,235,255,0.85)'); gr.addColorStop(0.5, 'rgba(160,210,245,0.8)'); gr.addColorStop(1, 'rgba(215,240,255,0.85)');
+      ctx.fillStyle = gr; ctx.beginPath(); ctx.ellipse(a.x, a.y, a.rx, a.ry, 0, 0, TAU); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.strokeStyle = 'rgba(110,160,200,0.5)'; ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let i = 0; i < 5; i++) { const an = a.seed + i * 1.3; ctx.moveTo(a.x, a.y); ctx.lineTo(a.x + Math.cos(an) * a.rx * 0.7, a.y + Math.sin(an) * a.ry * 0.7); ctx.lineTo(a.x + Math.cos(an + 0.3) * a.rx * 0.9, a.y + Math.sin(an + 0.3) * a.ry * 0.9); }
+      ctx.stroke();
+      const sh = ((G.t * 0.25 + a.seed) % 1.6) - 0.3; // a glint sliding across
+      if (sh > 0 && sh < 1) { ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(a.x - a.rx * 0.8 + sh * a.rx * 1.6, a.y - a.ry * 0.5); ctx.lineTo(a.x - a.rx * 0.95 + sh * a.rx * 1.6, a.y + a.ry * 0.5); ctx.stroke(); }
+    } else if (a.kind === 'bamboo') {
+      ctx.fillStyle = st === 'grave' ? 'rgba(40,46,36,0.75)' : 'rgba(30,52,28,0.7)';
+      ctx.beginPath(); ctx.ellipse(a.x, a.y, a.rx, a.ry, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = 'rgba(150,170,90,0.35)';
+      for (let i = 0; i < 10; i++) ctx.fillRect(a.x + (hash(i, a.seed, 5) - 0.5) * a.rx * 1.6, a.y + (hash(i, a.seed, 6) - 0.5) * a.ry * 1.4, 4, 1.5);
+    }
+  }
+}
+function drawRock(a) {
+  const st = G.stage.id, r = a.r, x = a.x, y = a.y;
+  ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(x, y + 2, r * 1.1, r * 0.45, 0, 0, TAU); ctx.fill();
+  const base = st === 'void' ? ['#2a1d3a', '#4a3466', '#120a1c'] : st === 'snow' ? ['#6f7f90', '#98a8b8', '#4a5462'] : st === 'grave' ? ['#4a4652', '#6e6a78', '#2c2a32'] : ['#56584e', '#7c7e70', '#34352e'];
+  ctx.beginPath();
+  const n = 8;
+  for (let i = 0; i <= n; i++) { const an = Math.PI + (i / n) * Math.PI, rr = r * (0.82 + 0.25 * hash(i, a.seed, 9)); const px = x + Math.cos(an) * rr, py = y - 2 + Math.sin(an) * rr * 1.15; if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py); }
+  ctx.quadraticCurveTo(x, y + r * 0.35, x - r * 0.85, y - 2);
+  ctx.fillStyle = base[0]; ctx.fill();
+  ctx.strokeStyle = base[2]; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.fillStyle = base[1]; ctx.beginPath(); ctx.ellipse(x - r * 0.25, y - r * 0.7, r * 0.42, r * 0.22, -0.3, 0, TAU); ctx.fill();
+  ctx.strokeStyle = base[2]; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x + r * 0.1, y - r * 0.9); ctx.lineTo(x + r * 0.25, y - r * 0.45); ctx.lineTo(x + r * 0.1, y - r * 0.1); ctx.stroke();
+  if (st === 'snow') { ctx.fillStyle = 'rgba(250,252,255,0.95)'; ctx.beginPath(); ctx.ellipse(x - r * 0.1, y - r * 0.92, r * 0.62, r * 0.22, 0, Math.PI, TAU); ctx.fill(); }
+  if (st === 'void') { ctx.strokeStyle = `rgba(190,120,255,${0.5 + 0.3 * Math.sin(G.t * 3 + a.seed)})`; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x - r * 0.4, y - r * 0.2); ctx.lineTo(x - r * 0.1, y - r * 0.6); ctx.lineTo(x + r * 0.3, y - r * 0.5); ctx.stroke(); }
+  if (st === 'field' || st === 'grave') { ctx.fillStyle = st === 'grave' ? 'rgba(110,130,100,0.7)' : 'rgba(90,130,70,0.75)'; ctx.beginPath(); ctx.ellipse(x + r * 0.35, y - r * 0.25, r * 0.3, r * 0.14, 0.4, 0, TAU); ctx.fill(); }
+}
+function drawStalk(sk) {
+  const sway = Math.sin(G.t * 1.6 + sk.ph) * 3, top = sk.y - sk.h, grave = G.stage.id === 'grave';
+  const P = G.p, near = sk.y > P.y - 4 && Math.abs(sk.x - P.x) < 34 && sk.y - P.y < sk.h + 10; // see-through when the hero is behind it
+  if (near) ctx.globalAlpha = 0.35;
+  ctx.strokeStyle = grave ? '#6d7a5a' : '#5f9a3e'; ctx.lineWidth = sk.w;
+  ctx.beginPath(); ctx.moveTo(sk.x, sk.y); ctx.quadraticCurveTo(sk.x, sk.y - sk.h * 0.5, sk.x + sway, top); ctx.stroke();
+  ctx.strokeStyle = grave ? '#46503a' : '#3d6a28'; ctx.lineWidth = sk.w + 1;
+  for (let k = 1; k < 4; k++) { const f = k / 4, nx = sk.x + sway * f * f, ny = sk.y - sk.h * f; ctx.beginPath(); ctx.moveTo(nx - sk.w * 0.7, ny); ctx.lineTo(nx + sk.w * 0.7, ny); ctx.stroke(); }
+  ctx.fillStyle = grave ? 'rgba(120,130,90,0.9)' : 'rgba(110,170,70,0.9)';
+  for (let k = 0; k < 3; k++) { const an = sk.ph + k * 2.1, lx = sk.x + sway, ly = top + 4 + k * 5; ctx.save(); ctx.translate(lx, ly); ctx.rotate(Math.cos(an) * 0.9 + Math.sin(G.t * 2 + sk.ph) * 0.1); ctx.beginPath(); ctx.ellipse(8, 0, 9, 2.2, 0, 0, TAU); ctx.fill(); ctx.restore(); }
+  ctx.globalAlpha = 1;
+}
+function drawShrine(sh) {
+  const x = sh.x, y = sh.y, S = SHRINE[sh.kind], fade = sh.used ? Math.max(0, 1 - (sh.t - (sh.goneAt - 2)) / 2) : 1;
+  ctx.globalAlpha = fade;
+  // glow on the ground
+  ctx.globalCompositeOperation = 'lighter';
+  const gr = ctx.createRadialGradient(x, y, 0, x, y, 70);
+  gr.addColorStop(0, `rgba(${S.col},${sh.used ? 0.1 : 0.28 + 0.08 * Math.sin(G.t * 3)})`); gr.addColorStop(1, `rgba(${S.col},0)`);
+  ctx.fillStyle = gr; ctx.beginPath(); ctx.ellipse(x, y, 70, 42, 0, 0, TAU); ctx.fill();
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(x, y + 2, 30, 10, 0, 0, TAU); ctx.fill();
+  if (sh.kind === 'bless') { // a little shrine house: stone steps, red posts, a tiled roof with upturned eaves
+    ctx.fillStyle = '#6a6458'; ctx.fillRect(x - 24, y - 6, 48, 8); ctx.fillStyle = '#857e70'; ctx.fillRect(x - 20, y - 12, 40, 7);
+    ctx.fillStyle = '#9a2b22'; ctx.fillRect(x - 17, y - 46, 5, 34); ctx.fillRect(x + 12, y - 46, 5, 34);
+    ctx.fillStyle = '#2a1a14'; ctx.fillRect(x - 12, y - 42, 24, 30);
+    ctx.fillStyle = `rgba(255,220,140,${0.6 + 0.3 * Math.sin(G.t * 4)})`; ctx.beginPath(); ctx.arc(x, y - 26, 6, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#2c3036';
+    ctx.beginPath(); ctx.moveTo(x - 32, y - 44); ctx.quadraticCurveTo(x - 20, y - 48, x - 14, y - 60); ctx.lineTo(x + 14, y - 60); ctx.quadraticCurveTo(x + 20, y - 48, x + 32, y - 44); ctx.lineTo(x + 26, y - 50); ctx.lineTo(x - 26, y - 50); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#4a5058'; ctx.fillRect(x - 15, y - 63, 30, 4);
+    ctx.fillStyle = '#d8b25a'; ctx.fillRect(x - 3, y - 70, 6, 7);
+  } else if (sh.kind === 'trial') { // a blood-red altar slab between two fire bowls
+    ctx.fillStyle = '#3a3438'; ctx.beginPath(); ctx.moveTo(x - 26, y); ctx.lineTo(x - 20, y - 18); ctx.lineTo(x + 20, y - 18); ctx.lineTo(x + 26, y); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#58504f'; ctx.fillRect(x - 22, y - 24, 44, 7);
+    ctx.strokeStyle = `rgba(255,70,50,${0.6 + 0.4 * Math.sin(G.t * 5)})`; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(x - 10, y - 12); ctx.lineTo(x, y - 6); ctx.lineTo(x + 10, y - 12); ctx.moveTo(x, y - 6); ctx.lineTo(x, y - 15); ctx.stroke();
+    for (const bx of [x - 34, x + 34]) {
+      ctx.fillStyle = '#4a4040'; ctx.fillRect(bx - 2, y - 22, 4, 22); ctx.fillStyle = '#5c5250'; ctx.beginPath(); ctx.ellipse(bx, y - 22, 8, 3, 0, 0, TAU); ctx.fill();
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 3; i++) { const h = 10 + 5 * Math.sin(G.t * 12 + i * 2 + bx); const fg = ctx.createLinearGradient(bx, y - 22, bx, y - 22 - h); fg.addColorStop(0, 'rgba(255,90,40,0.8)'); fg.addColorStop(1, 'rgba(255,220,120,0)'); ctx.fillStyle = fg; ctx.beginPath(); ctx.ellipse(bx + (i - 1) * 3, y - 22 - h / 2, 3, h / 2, 0, 0, TAU); ctx.fill(); }
+      ctx.globalCompositeOperation = 'source-over';
+    }
+  } else { // 서낭당: a cairn of stones, a pole and a rope hung with five-colour cloth
+    const stones = [[-14, 0, 10], [2, 0, 11], [16, 0, 8], [-6, -10, 9], [8, -10, 8], [1, -19, 7]];
+    for (const [sx, sy, r] of stones) { ctx.fillStyle = '#6a6a62'; ctx.beginPath(); ctx.ellipse(x + sx, y + sy - r * 0.6, r, r * 0.7, 0, 0, TAU); ctx.fill(); ctx.fillStyle = '#85857a'; ctx.beginPath(); ctx.ellipse(x + sx - 2, y + sy - r, r * 0.5, r * 0.3, 0, 0, TAU); ctx.fill(); }
+    ctx.fillStyle = '#5a3e26'; ctx.fillRect(x + 22, y - 62, 4, 62);
+    ctx.strokeStyle = '#c8b48a'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x + 24, y - 56); ctx.quadraticCurveTo(x, y - 40, x - 22, y - 30); ctx.stroke();
+    const cols = ['#d23a2a', '#2a6ad2', '#e8c83a', '#f0f0f0', '#2a9a4a'];
+    for (let i = 0; i < 7; i++) { const f = (i + 0.5) / 7, cx = x + 24 - f * 46, cy = y - 56 + f * 22 + Math.sin(f * Math.PI) * 6; ctx.fillStyle = cols[i % 5]; ctx.save(); ctx.translate(cx, cy); ctx.rotate(Math.sin(G.t * 3 + i) * 0.25); ctx.fillRect(-2, 0, 4, 12 + (i % 3) * 3); ctx.restore(); }
+  }
+  ctx.globalAlpha = 1;
+  if (!sh.used) {
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '700 12px "Gowun Batang", serif'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+    const lab = sh.kind === 'offer' ? `${S.name} · ${offerCost()}냥` : S.name;
+    ctx.strokeText(lab, x, y - 84); ctx.fillStyle = `rgb(${S.col})`; ctx.fillText(lab, x, y - 84);
+    if (sh.hold > 0) { ctx.strokeStyle = 'rgba(255,245,215,0.95)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(x, y, 46, 30, 0, -Math.PI / 2, -Math.PI / 2 + TAU * Math.min(1, sh.hold / 1.1)); ctx.stroke(); }
+  }
+}
+function drawTrial() {
+  const T = G.trial; if (!T) return;
+  const pulse = 0.55 + 0.3 * Math.sin(G.t * 6);
+  ctx.strokeStyle = `rgba(255,70,50,${pulse})`; ctx.lineWidth = 3; ctx.setLineDash([10, 8]); ctx.lineDashOffset = -G.t * 30;
+  ctx.beginPath(); ctx.ellipse(T.x, T.y, T.R, T.R * 0.7, 0, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle = 'rgba(255,60,40,0.06)'; ctx.fill();
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '700 20px "Gowun Batang", serif'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,0.8)';
+  const tx = `시련 ${Math.ceil(T.t)}`; ctx.strokeText(tx, T.x, T.y - T.R * 0.7 - 14); ctx.fillStyle = '#ff9a7a'; ctx.fillText(tx, T.x, T.y - T.R * 0.7 - 14);
+}
+function drawArena() { // the warden's barrier: a wall of light with talisman posts, the outside sunk in red dark
+  const A = G.arena; if (!A) return;
+  ctx.save();
+  ctx.fillStyle = 'rgba(30,0,10,0.45)';
+  ctx.beginPath(); ctx.rect(A.x - 4000, A.y - 4000, 8000, 8000); ctx.arc(A.x, A.y, A.R, 0, TAU, true); ctx.fill();
+  ctx.globalCompositeOperation = 'lighter';
+  const gr = ctx.createRadialGradient(A.x, A.y, A.R - 30, A.x, A.y, A.R + 6);
+  gr.addColorStop(0, 'rgba(255,60,60,0)'); gr.addColorStop(0.8, `rgba(255,70,60,${0.25 + 0.1 * Math.sin(G.t * 4)})`); gr.addColorStop(1, 'rgba(255,200,160,0.6)');
+  ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(A.x, A.y, A.R + 6, 0, TAU); ctx.arc(A.x, A.y, A.R - 30, 0, TAU, true); ctx.fill();
+  ctx.globalCompositeOperation = 'source-over';
+  const n = Math.floor((A.R * TAU) / 70);
+  for (let i = 0; i < n; i++) {
+    const an = (i / n) * TAU + A.t * 0.05, px = A.x + Math.cos(an) * A.R, py = A.y + Math.sin(an) * A.R;
+    if (Math.abs(px - G.cam.x) > VW * 0.7 || Math.abs(py - G.cam.y) > VH * 0.7) continue;
+    ctx.fillStyle = '#3a2418'; ctx.fillRect(px - 1.5, py - 26, 3, 26);
+    ctx.fillStyle = '#f0d880'; ctx.fillRect(px - 5, py - 34, 10, 16);
+    ctx.fillStyle = '#c0281e'; ctx.fillRect(px - 3, py - 31, 6, 2); ctx.fillRect(px - 1, py - 28, 2, 8);
+    ctx.fillStyle = `rgba(255,120,90,${0.5 + 0.4 * Math.sin(G.t * 6 + i)})`; ctx.beginPath(); ctx.arc(px, py - 38, 2.5, 0, TAU); ctx.fill();
+  }
+  ctx.restore();
+}
+function drawRift() {
+  const R = G.rift; if (!R) return;
+  const k = Math.min(1, R.t / 0.6), x = R.x, y = R.y, h = 70 * k, w = 9 + 3 * Math.sin(G.t * 6);
+  const left = R.life - R.t;
+  ctx.globalCompositeOperation = 'lighter';
+  const gr = ctx.createRadialGradient(x, y - h / 2, 0, x, y - h / 2, 70);
+  gr.addColorStop(0, 'rgba(255,230,160,0.5)'); gr.addColorStop(1, 'rgba(255,200,100,0)');
+  ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(x, y - h / 2, 70, 0, TAU); ctx.fill();
+  ctx.fillStyle = `rgba(255,245,210,${0.9 * (left < 8 ? 0.5 + 0.5 * Math.sin(G.t * 14) : 1)})`;
+  ctx.beginPath(); ctx.moveTo(x, y);
+  for (let i = 1; i <= 6; i++) { const f = i / 6; ctx.lineTo(x + (i % 2 ? w : w * 0.4) * Math.sin(f * Math.PI), y - h * f); }
+  for (let i = 5; i >= 0; i--) { const f = i / 6; ctx.lineTo(x - (i % 2 ? w * 0.4 : w) * Math.sin(f * Math.PI), y - h * f); }
+  ctx.fill();
+  for (let i = 0; i < 6; i++) { const a = G.t * 2 + i, r = 18 + 10 * Math.sin(G.t * 3 + i); ctx.fillStyle = 'rgba(255,225,150,0.7)'; ctx.fillRect(x + Math.cos(a) * r, y - h / 2 + Math.sin(a) * r * 1.4, 2, 2); }
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '700 12px "Gowun Batang", serif'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+  const lab = `숨겨진 균열 · ${Math.ceil(left)}초`; ctx.strokeText(lab, x, y - h - 14); ctx.fillStyle = '#ffe6a0'; ctx.fillText(lab, x, y - h - 14);
+  if (R.hold > 0) { ctx.strokeStyle = 'rgba(255,245,215,0.95)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(x, y, 34, 22, 0, -Math.PI / 2, -Math.PI / 2 + TAU * Math.min(1, R.hold / 0.8)); ctx.stroke(); }
+}
 // ---------------------------------------------------------------- descent
 function openDescent(x, y) {
   const p = G.p, a = Math.atan2(y - p.y, x - p.x) || 0, d = clamp(Math.hypot(x - p.x, y - p.y), 140, 220);
@@ -2200,7 +2619,7 @@ function doDescend() {
   G.propT = 2; G.spawnAcc = 0; G.flashT = 0; G.freezeT = 0;
   G.foes.length = 0; G.ebul.length = 0; G.gems.length = 0; G.hazards.length = 0; G.zones.length = 0; G.decals.length = 0; G.nums.length = 0;
   G.fx = G.fx.filter((f) => f.k === 'flash');
-  G.boss = null; G.portal = null;
+  G.boss = null; G.portal = null; G.arena = null; G.trial = null; G.rift = null; G.shrines.length = 0; G.shrineT = 45; G.riftT = rand(150, 380);
   const p = G.p; p.hp = Math.min(p.maxhp, p.hp + p.maxhp * 0.3); p.inv = 2;
   G.cam.x = p.x; G.cam.y = p.y;
   persist();
@@ -2223,7 +2642,8 @@ function update(dt) {
     updateFx(dt);
     return;
   }
-  G.t += dt; G.total += dt;
+  if (!G.room) G.t += dt;
+  G.total += dt;
   G.popBudget = 10;
   G.achT = (G.achT || 0) + dt;
   if (G.achT >= 2) { G.achT = 0; checkAch(); }
@@ -2231,7 +2651,8 @@ function update(dt) {
   if (G.freezeT > 0) G.freezeT -= dt;
   updatePlayer(dt);
   buildGrid();
-  updateSpawns(dt);
+  if (!G.room) updateSpawns(dt);
+  updateWorld(dt);
   updateWeapons(dt);
   updateShots(dt);
   updateFoes(dt);
@@ -2271,11 +2692,15 @@ function render() {
   const c0x = Math.floor(camX / CHUNK) - 1, c1x = Math.floor((camX + vw) / CHUNK) + 1, c0y = Math.floor(camY / CHUNK) - 1, c1y = Math.floor((camY + vh) / CHUNK) + 1;
   const props = [];
   for (let cx = c0x; cx <= c1x; cx++) for (let cy = c0y; cy <= c1y; cy++) for (const pr of propsIn(cx, cy)) props.push(pr);
+  const terr = [];
+  for (let cx = c0x; cx <= c1x; cx++) for (let cy = c0y; cy <= c1y; cy++) for (const a of terrainIn(cx, cy)) terr.push(a);
+  drawTerrainGround(terr);
   for (const pr of props) if (GROUND_PROPS.has(pr.kind)) drawProp(pr.kind, pr.x, pr.y, pr.s);
   // ground effects
   for (const d of G.decals) drawDecal(d);
   for (const z of G.zones) drawZone(z);
   drawPortal();
+  drawTrial();
   drawHazards();
   const frost = wget('frost');
   if (frost) {
@@ -2303,12 +2728,19 @@ function render() {
   // y-sorted bodies
   const bodies = [];
   for (const pr of props) if (!GROUND_PROPS.has(pr.kind)) bodies.push({ y: pr.y, pr });
+  for (const a of terr) { if (a.kind === 'rock') bodies.push({ y: a.y, rock: a }); else if (a.stalks) for (const sk of a.stalks) bodies.push({ y: sk.y, stalk: sk }); }
+  for (const sh of G.shrines) bodies.push({ y: sh.y, shrine: sh });
+  if (G.rift) bodies.push({ y: G.rift.y, rift: true });
   for (const e of G.foes) bodies.push({ y: e.y, e });
   for (const f of G.fx) if (f.k === 'corpse' || f.k === 'ghost') bodies.push({ y: f.y - 1, c: f });
   bodies.push({ y: p.y, me: true });
   bodies.sort((a, b) => a.y - b.y);
   for (const b of bodies) {
     if (b.pr) drawProp(b.pr.kind, b.pr.x, b.pr.y, b.pr.s);
+    else if (b.rock) drawRock(b.rock);
+    else if (b.stalk) drawStalk(b.stalk);
+    else if (b.shrine) drawShrine(b.shrine);
+    else if (b.rift) drawRift();
     else if (b.e) drawFoe(b.e);
     else if (b.c && b.c.k === 'ghost') { // dash afterimage
       const c = b.c; ctx.globalAlpha = 0.45 * (1 - c.t / c.dur);
@@ -2324,6 +2756,7 @@ function render() {
       ctx.restore(); ctx.globalAlpha = 1;
     } else drawPlayer();
   }
+  drawArena();
   // projectiles & air effects
   ctx.globalCompositeOperation = 'lighter';
   for (const f of G.fx) if (f.k === 'ember') {
@@ -2547,6 +2980,8 @@ function drawPortal() {
 function drawOffscreen(camX, camY, Z) {
   const marks = [];
   if (G.portal) marks.push([G.portal.x, G.portal.y, '#c8a0ff', 15]);
+  if (G.rift) marks.push([G.rift.x, G.rift.y - 30, '#fff0b0', 13]);
+  for (const sh of G.shrines) if (!sh.used) marks.push([sh.x, sh.y - 30, `rgb(${SHRINE[sh.kind].col})`, 11]);
   for (const e of G.foes) if (e.elite || e.boss) marks.push([e.x, e.y - 20, e.boss ? '#ff4a3a' : '#ffcf7a', e.boss ? 13 : 9]);
   for (const g of G.gems) if (g.kind === 'chest') marks.push([g.x, g.y, '#7fe0ff', 9]);
   for (const [x, y, col, size] of marks) {
@@ -3203,6 +3638,7 @@ function drawHUD() {
   }
   { // timed effects under the clock
     const tags = [];
+    if (G.room) tags.push([`균열 · ${ROOMS[G.room.kind].name} ${Math.ceil(G.room.t)}초`, '#ffe6a0']);
     if (G.blood > 0) tags.push([`혈월 ${Math.ceil(G.blood)}초`, '#ff6a6a']);
     if (G.frenzy > 0) tags.push([`광폭 ${Math.ceil(G.frenzy)}초`, '#ff9a5a']);
     if (G.freezeT > 0) tags.push([`정지 ${Math.ceil(G.freezeT)}초`, '#9ee0ff']);
@@ -3388,7 +3824,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Escape' || e.code === 'KeyP') { if (mode === 'play') pauseGame(); else if (mode === 'pause' && $('settings').hidden) $('resume').click(); }
   if (mode === 'levelup' && G && G.slotRun && (e.code === 'Space' || e.code === 'Enter')) { G.slotRun.skip = true; e.preventDefault(); return; }
   if (mode === 'levelup' && /^Digit[1-6]$/.test(e.code)) { const b = $('luCards').querySelectorAll('button.card')[+e.code.slice(5) - 1]; if (b) b.click(); }
-  if (mode === 'levelup' && e.code === 'KeyR' && G && G.hand && $('luTitle').textContent !== '상자 속 비급 하나를 고른다') rerollHand();
+  if (mode === 'levelup' && e.code === 'KeyR' && G && G.hand && !G.shrineOpen && $('luTitle').textContent !== '상자 속 비급 하나를 고른다') rerollHand();
   if (mode === 'play' && e.code.startsWith('Arrow')) e.preventDefault();
   if (mode === 'play' && (e.code === 'Space' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') && !e.repeat) { G.wantDash = true; e.preventDefault(); }
 });
@@ -3434,6 +3870,6 @@ async function boot() {
   requestAnimationFrame(frame);
 }
 // local testing hook: ?debug exposes the run state
-if (/[?&]debug/.test(location.search)) window.__eclipse = { get G() { return G; }, setT(t) { G.t = t; G.evIdx = EVENTS.findIndex((e) => e.t >= t); if (G.evIdx < 0) G.evIdx = EVENTS.length; }, descend() { G.descending = 0.001; G.carry = null; }, spawn(id, opt = {}, dx = 120, dy = 0, aff) { const e = spawnFoe(id, G.p.x + dx, G.p.y + dy, opt); if (aff) { e.aff = aff; e.shield = 0; if (aff.includes('shielded')) e.shield = e.shieldMax = e.hp * 0.6; } return e.hp; }, killWarden() { const e = G.foes.find((f) => f.warden && !f.dead); if (e) killFoe(e, 'test'); return !!e; } };
+if (/[?&]debug/.test(location.search)) window.__eclipse = { get G() { return G; }, setT(t) { G.t = t; G.evIdx = EVENTS.findIndex((e) => e.t >= t); if (G.evIdx < 0) G.evIdx = EVENTS.length; }, descend() { G.descending = 0.001; G.carry = null; }, spawn(id, opt = {}, dx = 120, dy = 0, aff) { const e = spawnFoe(id, G.p.x + dx, G.p.y + dy, opt); if (aff) { e.aff = aff; e.shield = 0; if (aff.includes('shielded')) e.shield = e.shieldMax = e.hp * 0.6; } return e.hp; }, terrain(cx, cy) { return terrainIn(cx, cy); }, killWarden() { const e = G.foes.find((f) => f.warden && !f.dead); if (e) killFoe(e, 'test'); return !!e; } };
 boot();
 })();
