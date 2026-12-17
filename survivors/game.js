@@ -603,7 +603,7 @@ function newRun(heroId) {
   const stage = stageOpen(stageOf(save.stage)) ? stageOf(save.stage) : STAGES[0];
   buildGround(stage);
   G = {
-    stage, startIdx: STAGES.indexOf(stage), floor: 1, total: 0, portal: null, descending: 0, carry: null, hazards: [], blessings: [], shrines: [], shrineT: 45, trial: null, arena: null, rift: null, riftT: rand(150, 380), room: null,
+    stage, startIdx: STAGES.indexOf(stage), floor: 1, total: 0, portal: null, descending: 0, carry: null, hazards: [], blessings: [], shrines: [], shrineT: 45, trial: null, arena: null, rift: null, riftT: rand(150, 380), room: null, pet: null, petShots: [], fusions: [], ffx: [],
     hero, t: 0, kills: 0, gold: 0, lvl: 1, xp: 0, next: xpNeed(1), pendingLv: 0,
     p: { x: 0, y: 0, hp: 1, maxhp: 1, dir: 2, diag: -1, face: 1, moving: false, walkT: 0, inv: 0, hurtT: 0, ax: 1, ay: 0, act: null, queue: [], dashT: 0, dashCd: 0, ghostT: 0 },
     weapons: [], passives: {}, S: {},
@@ -654,7 +654,7 @@ function recalc(first) {
 function addWeapon(id) { G.weapons.push({ id, lv: 1, cd: 0.3, evo: false, t: 0, on: 0, ang: 0 }); }
 const wget = (id) => G.weapons.find((w) => w.id === id);
 function wstats(w) {
-  const L = w.lv, S = G.S, m = S.might;
+  const L = w.lv, S = G.S, m = S.might * fusionBoost(w.id);
   switch (w.id) {
     case 'sword': return { dmg: [12, 14, 14, 17, 17, 21, 25, 30][L - 1] * m * (w.evo ? 1.6 : 1), cd: (L >= 5 ? 1.1 : 1.2) * S.cd * (w.evo ? 0.85 : 1),
       area: S.area * (1 + (L >= 4 ? 0.1 : 0) + (L >= 6 ? 0.1 : 0) + (L >= 8 ? 0.1 : 0)) * (w.evo ? 1.25 : 1), amount: (L >= 3 ? 2 : 1) + S.amount };
@@ -1710,6 +1710,7 @@ function dealChoices(n) {
   take((o) => o.type === 'w' && !o.isNew);
   take((o) => o.type === 'w' && o.isNew);
   take((o) => o.type === 'p');
+  if (G.lvl >= 3 && Math.random() < (G.pet ? 0.3 : 0.45)) take((o) => o.type === 'pet');
   while (hand.length < n && pool.length) hand.push(pool.shift());
   return shuffle(hand.slice(0, n));
 }
@@ -1724,6 +1725,8 @@ function upgradeOptions() {
   const full = G.weapons.length >= SLOT_W;
   for (const w of G.weapons) if (w.lv < W_MAX) opts.push({ type: 'w', id: w.id });
   if (!full) for (const id of Object.keys(WEAPONS)) if (!wget(id)) opts.push({ type: 'w', id, isNew: true });
+  if (!G.pet) opts.push({ type: 'pet', id: pick(Object.keys(PETS)), isNew: true });
+  else if (G.pet.lv < PET_MAX) opts.push({ type: 'pet', id: G.pet.id });
   return opts; // tonics now live in the skill tree
 }
 function applyOption(o) {
@@ -1740,6 +1743,12 @@ function applyOption(o) {
     for (let i = 0; i < 24; i++) G.fx.push({ k: 'mote', x: P.x + rand(-50, 50), y: P.y - rand(0, 40), t: 0, dur: rand(0.6, 1.2) });
     SND.evolve();
   }
+  else if (o.type === 'pet') {
+    if (G.pet) { G.pet.lv++; showBanner(`${PETS[G.pet.id].name} Lv.${G.pet.lv}`, PETS[G.pet.id].desc[G.pet.lv - 1]); }
+    else { G.pet = { id: o.id, lv: 1, x: G.p.x - 30, y: G.p.y + 6, cd: 1, t: 0, face: 1, z: 0, vz: 0, moving: false, tgt: null }; showBanner(`${PETS[o.id].name}`, '새 동료가 따라나선다'); }
+    burst(G.pet.x, G.pet.y - 12, 20, '#ffe6a0', 200, 3);
+  }
+  else if (o.type === 'fuse') applyFusion(FUSIONS[o.id]);
   else if (o.type === 'heal') G.p.hp = Math.min(G.p.maxhp, G.p.hp + 40);
   else if (o.type === 'gold') G.gold += 25;
   recalc();
@@ -1756,6 +1765,8 @@ function optionView(o) {
     return { icon: d.icon, name: d.name, lv: `Lv.${lv}`, isNew: lv === 1, desc: d.desc + (lv === 1 && pairs ? ` <span class="pair">진화 짝: ${pairs}</span>` : ''), evoHint: evoHint(o) };
   }
   if (o.type === 'evo') { const d = WEAPONS[o.id]; return { icon: d.evoIcon, name: d.evoName, lv: '진화', evo: true, desc: d.evoDesc }; }
+  if (o.type === 'pet') { const d = PETS[o.id], lv = G.pet ? G.pet.lv + 1 : 1; return { src: petIcon(o.id), name: d.name, lv: `Lv.${lv}`, isNew: !G.pet, desc: d.desc[lv - 1] + (lv === 1 ? ' <span class="pair">동료는 한 마리만 · 레벨업으로 성장</span>' : '') }; }
+  if (o.type === 'fuse') { const f = FUSIONS[o.id]; return { src: fusionIcon(f), name: f.name, lv: '', evo: true, fuse: true, desc: f.desc }; }
   if (o.type === 'heal') return { icon: 'hp-potion', name: '약과', lv: '', desc: '체력 40 회복' };
   return { icon: 'gold', name: '엽전 꾸러미', lv: '', desc: '엽전 25냥' };
 }
@@ -1772,8 +1783,8 @@ function show(id) {
 }
 
 function cardHTML(v) {
-  const tag = v.evo ? '<span class="new evo">진화</span>' : v.evoHint ? '<span class="new evo">진화 가능</span>' : v.isNew ? '<span class="new">새로움</span>' : '';
-  return `<img src="${ICON(v.icon)}" alt=""><div class="nm">${v.name} <span class="lv">${v.lv}</span>${tag}</div><div class="ds">${v.desc}</div>`;
+  const tag = v.fuse ? '<span class="new evo">합체</span>' : v.evo ? '<span class="new evo">진화</span>' : v.evoHint ? '<span class="new evo">진화 가능</span>' : v.isNew ? '<span class="new">새로움</span>' : '';
+  return `<img src="${v.src || ICON(v.icon)}" alt=""><div class="nm">${v.name} <span class="lv">${v.lv}</span>${tag}</div><div class="ds">${v.desc}</div>`;
 }
 function openLevelUp() {
   mode = 'levelup';
@@ -1823,12 +1834,13 @@ function rerollHand() {
 function openChest(n) {
   mode = 'levelup';
   SND.chest();
-  const evo = evoReady();
+  const evo = evoReady(), fu = fuseReady();
   const r = Math.random(), jack = n > 1 ? 0.35 : 0.14, pair = n > 1 ? 0.75 : 0.52;
   let match = r < jack ? 3 : r < pair ? 2 : 1;
   const sym = pick(REEL_SYMBOLS), other = shuffle(REEL_SYMBOLS.filter((x) => x !== sym));
   let res = match === 3 ? [sym, sym, sym] : match === 2 ? shuffle([sym, sym, other[0]]) : [sym, other[0], other[1]];
   if (evo.length) { res = [sym, sym, WEAPONS[evo[0].id].evoIcon]; match = Math.max(match === 3 ? 2 : match, 2); } // the last reel lands on the evolution
+  if (fu.length) { res = [WEAPONS[fu[0].a].evoIcon, sym, WEAPONS[fu[0].b].evoIcon]; match = 2; evo.push(fu[0]); } // two evolved weapons fuse
   $('luEyebrow').textContent = n > 1 ? '보스의 보물 상자' : '보물 상자';
   $('luTitle').textContent = '운명의 릴이 돈다';
   $('luCards').innerHTML = ''; $('luCards').classList.remove('sealing');
@@ -1872,7 +1884,7 @@ function finishChest(n, match, evo) {
     G.fx.push({ k: 'flash', t: 0, dur: 0.5, col: '255,215,120' });
     for (let i = 0; i < 10; i++) toss('gold', G.p.x, G.p.y - 10, randi(2, 4));
   } else if (match === 2) { slot.classList.add('pair'); SND.gold(); }
-  $('slotMsg').textContent = evo ? '진화의 릴이 멈췄다' : match === 3 ? '대박! 같은 그림 셋 · 보상 하나 더, 엽전 3배, 체력 모두 회복' : match === 2 ? '같은 그림 둘 · 엽전 2배' : '그림은 엇갈렸지만 상자는 열렸다';
+  $('slotMsg').textContent = evo && fuseReady().length ? '합체의 릴이 멈췄다' : evo ? '진화의 릴이 멈췄다' : match === 3 ? '대박! 같은 그림 셋 · 보상 하나 더, 엽전 3배, 체력 모두 회복' : match === 2 ? '같은 그림 둘 · 엽전 2배' : '그림은 엇갈렸지만 상자는 열렸다';
   const coins = Math.round(randi(10, 25) * n * G.S.greed * mul);
   G.gold += coins;
   if (n === 1 && !evo) { // pick from three of what you carry (twice on a jackpot)
@@ -1902,9 +1914,10 @@ function finishChest(n, match, evo) {
 function autoChest(count, coins) {
   const got = [];
   for (let i = 0; i < count; i++) {
-    const evo = evoReady();
+    const evo = evoReady(), fu = fuseReady();
     let o;
-    if (evo.length && i === 0) o = { type: 'evo', id: evo[0].id };
+    if (fu.length && i === 0) o = { type: 'fuse', id: FUSIONS.indexOf(fu[0]) };
+    else if (evo.length && i === 0) o = { type: 'evo', id: evo[0].id };
     else {
       const owned = upgradeOptions().filter((x) => !x.isNew);
       o = owned.length ? pick(owned) : { type: 'gold' };
@@ -1913,7 +1926,7 @@ function autoChest(count, coins) {
     applyOption(o);
   }
   $('luEyebrow').textContent = '보물 상자';
-  $('luTitle').textContent = got.some((g) => g.evo) ? '무기가 진화했다' : '상자를 열었다';
+  $('luTitle').textContent = got.some((g) => g.fuse) ? '두 무기가 하나로 합쳐졌다' : got.some((g) => g.evo) ? '무기가 진화했다' : '상자를 열었다';
   $('luCards').innerHTML = got.map((v) => `<div class="card">${cardHTML(v)}</div>`).join('') +
     `<div class="card"><img src="${ICON('gold')}" alt=""><div class="nm">엽전 ${coins}냥</div><div class="ds">상자 바닥에서 엽전을 찾았다.</div></div>`;
   $('luFoot').innerHTML = '';
@@ -2041,6 +2054,8 @@ function buildTable(withDmg) {
     const d = WEAPONS[w.id];
     return `<tr><td><img src="${ICON(w.evo ? d.evoIcon : d.icon)}" alt="">${w.evo ? d.evoName : d.name} <span style="color:var(--muted)">Lv.${w.lv}</span></td><td>${withDmg ? fmt(G.dmgBy[w.id] || 0) + ' 피해' : ''}</td></tr>`;
   });
+  for (const f of G.fusions) rows.push(`<tr><td><img src="${fusionIcon(f)}" alt="">${f.name} <span style="color:var(--gold)">합체</span></td><td>${withDmg ? fmt(G.dmgBy['fuse_' + f.id] || 0) + ' 피해' : ''}</td></tr>`);
+  if (G.pet) rows.push(`<tr><td><img src="${petIcon(G.pet.id)}" alt="">${PETS[G.pet.id].name} <span style="color:var(--muted)">Lv.${G.pet.lv}</span></td><td>${withDmg ? fmt(G.dmgBy.pet || 0) + ' 피해' : ''}</td></tr>`);
   for (const [id, lv] of Object.entries(G.passives)) {
     const d = PASSIVES[id];
     rows.push(`<tr><td><img src="${ICON(d.icon)}" alt="">${PASSIVE_UNIT[id][0]}</td><td>${nodeText({ p: { [id]: lv } })}</td></tr>`);
@@ -2241,6 +2256,316 @@ function updateFx(dt) {
 }
 
 // ---------------------------------------------------------------- update
+// ---------------------------------------------------------------- companions
+const PET_MAX = 5;
+const PETS = {
+  fox: { name: '꼬마 여우', desc: ['요괴에게 달려들어 문다.', '무는 피해 +40%', '더 빨리 달리고 더 자주 문다', '물 때마다 여우불이 주위로 튄다', '두 번씩 물고 피해 +60%'] },
+  bird: { name: '아기 불사조', desc: ['어깨 위를 날며 불덩이를 쏜다.', '불덩이 +1', '폭발 범위 +30%', '불덩이 +1, 피해 +40%', '불덩이가 더 빠르고 크게 터진다'] },
+  haetae: { name: '아기 해치', desc: ['곁을 따라 걷다가 땅을 굴러 충격파로 요괴를 기절시킨다.', '충격파 범위 +15%', '더 자주 구른다', '충격파 피해 +60%', '충격파가 두 번 퍼진다'] },
+};
+const drawnCache = {};
+function drawnImg(key, make) { // a code-drawn picture as an <img>, made once
+  let im = drawnCache[key];
+  if (!im) { im = new Image(); im.src = make(); drawnCache[key] = im; }
+  return im;
+}
+const petIconCache = {};
+function petIcon(id) {
+  if (petIconCache[id]) return petIconCache[id];
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d');
+  const gr = g.createRadialGradient(32, 34, 2, 32, 34, 30); gr.addColorStop(0, 'rgba(255,230,160,0.35)'); gr.addColorStop(1, 'rgba(255,230,160,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  g.translate(30, id === 'bird' ? 68 : 50); g.scale(2, 2);
+  drawPetBody(g, id, 0, 0, 1, 0.4, false);
+  return (petIconCache[id] = c.toDataURL());
+}
+function drawPetBody(g, id, x, y, face, t, moving) {
+  g.save(); g.translate(x, y); g.scale(face, 1);
+  const run = moving ? Math.sin(t * 18) : 0;
+  if (id === 'fox') {
+    g.fillStyle = 'rgba(0,0,0,0.3)'; g.beginPath(); g.ellipse(0, 0, 11, 3.5, 0, 0, TAU); g.fill();
+    g.save(); g.translate(-9, -9); g.rotate(-0.6 + Math.sin(t * 6) * 0.25); // bushy tail
+    g.fillStyle = '#e07a26'; g.beginPath(); g.ellipse(-6, 0, 8, 4.5, 0, 0, TAU); g.fill();
+    g.fillStyle = '#fff4e0'; g.beginPath(); g.ellipse(-12, 0, 3.5, 3, 0, 0, TAU); g.fill(); g.restore();
+    g.fillStyle = '#5a3420'; for (const [lx, ph] of [[-6, 0], [-3, Math.PI], [4, Math.PI], [7, 0]]) g.fillRect(lx - 1, -5, 2.2, 5 + Math.sin(ph) * run * 1.5);
+    g.fillStyle = '#ea8a32'; g.beginPath(); g.ellipse(0, -8 - Math.abs(run) * 0.8, 9, 5, 0, 0, TAU); g.fill();
+    g.fillStyle = '#fff0d8'; g.beginPath(); g.ellipse(2, -6.5, 5, 2.5, 0, 0, TAU); g.fill();
+    const hy = -13 - Math.abs(run) * 0.8;
+    g.fillStyle = '#ea8a32'; g.beginPath(); g.arc(8, hy, 5, 0, TAU); g.fill();
+    g.beginPath(); g.moveTo(11, hy - 1); g.lineTo(17, hy + 1.5); g.lineTo(11, hy + 3); g.fill();
+    g.fillStyle = '#fff0d8'; g.beginPath(); g.moveTo(10, hy + 1); g.lineTo(16, hy + 2); g.lineTo(10, hy + 3.5); g.fill();
+    g.fillStyle = '#c85a1a'; g.beginPath(); g.moveTo(4, hy - 3); g.lineTo(5, hy - 10); g.lineTo(8.5, hy - 4); g.fill(); g.beginPath(); g.moveTo(8, hy - 4); g.lineTo(10.5, hy - 10.5); g.lineTo(12, hy - 3); g.fill();
+    g.fillStyle = '#1a1010'; g.fillRect(9, hy - 1.5, 1.6, 1.6); g.fillRect(16.4, hy + 0.8, 1.4, 1.4);
+  } else if (id === 'bird') {
+    const flap = Math.sin(t * 16);
+    g.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 3; i++) { const fx = -6 - i * 4, fy = -2 + Math.sin(t * 10 + i) * 1.5; g.fillStyle = `rgba(255,${150 - i * 30},40,${0.55 - i * 0.12})`; g.beginPath(); g.ellipse(fx, fy, 4 - i * 0.6, 2.2, 0, 0, TAU); g.fill(); }
+    const gr = g.createRadialGradient(0, 0, 0, 0, 0, 14); gr.addColorStop(0, 'rgba(255,170,60,0.45)'); gr.addColorStop(1, 'rgba(255,90,20,0)');
+    g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 14, 0, TAU); g.fill();
+    g.globalCompositeOperation = 'source-over';
+    g.fillStyle = '#ff7a2a'; g.save(); g.rotate(-0.5 - flap * 0.6); g.beginPath(); g.ellipse(-2, -5, 3, 8, -0.3, 0, TAU); g.fill(); g.restore();
+    g.fillStyle = '#e8401c'; g.beginPath(); g.ellipse(0, 0, 6, 4.5, 0, 0, TAU); g.fill();
+    g.fillStyle = '#ffd25a'; g.beginPath(); g.ellipse(1, 1, 3.5, 2.2, 0, 0, TAU); g.fill();
+    g.fillStyle = '#ff5a24'; g.beginPath(); g.arc(5, -3.5, 3.4, 0, TAU); g.fill();
+    g.fillStyle = '#ffd040'; g.beginPath(); g.moveTo(7.5, -4); g.lineTo(11, -3); g.lineTo(7.5, -2); g.fill();
+    g.fillStyle = '#ffe680'; g.beginPath(); g.moveTo(4, -6.5); g.lineTo(3, -10); g.lineTo(6, -6.8); g.fill();
+    g.fillStyle = '#1a0808'; g.fillRect(5.5, -4.6, 1.3, 1.3);
+    g.fillStyle = '#ff9a3a'; g.save(); g.rotate(0.4 + flap * 0.7); g.beginPath(); g.ellipse(-1, -6, 3, 8, 0.2, 0, TAU); g.fill(); g.restore();
+  } else { // 해치: a stocky little lion-dog with a curly mane and one horn
+    g.fillStyle = 'rgba(0,0,0,0.3)'; g.beginPath(); g.ellipse(0, 0, 13, 4, 0, 0, TAU); g.fill();
+    g.fillStyle = '#3f6e6a'; for (const [lx, ph] of [[-8, 0], [-4, Math.PI], [5, Math.PI], [9, 0]]) g.fillRect(lx - 1.8, -6, 3.6, 6 + Math.sin(ph) * run * 1.5);
+    g.fillStyle = '#2c4a6e'; g.beginPath(); g.arc(-12, -12, 3, 0, TAU); g.arc(-14, -15, 2.4, 0, TAU); g.fill();
+    g.fillStyle = '#6fb0a8'; g.beginPath(); g.ellipse(0, -10 - Math.abs(run), 12, 7, 0, 0, TAU); g.fill();
+    g.fillStyle = '#a8dcd0'; g.beginPath(); g.ellipse(1, -7, 7, 3, 0, 0, TAU); g.fill();
+    const hy = -17 - Math.abs(run);
+    g.fillStyle = '#2c4a6e'; for (let i = 0; i < 7; i++) { const a = -Math.PI * 0.95 + i * 0.42; g.beginPath(); g.arc(9 + Math.cos(a) * 6.5, hy + Math.sin(a) * 6.5, 2.8, 0, TAU); g.fill(); }
+    g.fillStyle = '#7cc0b6'; g.beginPath(); g.arc(10, hy, 5.8, 0, TAU); g.fill();
+    g.fillStyle = '#e8c860'; g.beginPath(); g.moveTo(9, hy - 5); g.lineTo(10.5, hy - 11); g.lineTo(12, hy - 5); g.fill();
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(12, hy - 1, 1.8, 0, TAU); g.fill(); g.fillStyle = '#1a1a1a'; g.fillRect(12.3, hy - 1.6, 1.2, 1.4);
+    g.fillStyle = '#d8f0ea'; g.beginPath(); g.ellipse(14.5, hy + 2, 2.6, 1.8, 0, 0, TAU); g.fill();
+    g.fillStyle = '#1a1a1a'; g.fillRect(16, hy + 1.2, 1.2, 1);
+  }
+  g.restore();
+}
+function drawPet(P) {
+  if (!P) return;
+  if (P.id === 'bird') { ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.beginPath(); ctx.ellipse(P.x, P.y, 6, 2.2, 0, 0, TAU); ctx.fill(); }
+  drawPetBody(ctx, P.id, P.x, P.y - (P.id === 'bird' ? 34 + Math.sin(G.t * 3) * 3 : P.z), P.face, G.t, P.moving);
+  if (P.flash > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = `rgba(255,240,200,${P.flash * 2})`; ctx.beginPath(); ctx.arc(P.x, P.y - 12, 14, 0, TAU); ctx.fill(); ctx.globalCompositeOperation = 'source-over'; }
+}
+function updatePet(dt) {
+  const P = G.pet; if (!P) return;
+  const p = G.p, m = G.S.might, L = P.lv;
+  P.t += dt; P.cd -= dt; P.flash = Math.max(0, (P.flash || 0) - dt);
+  if (Math.hypot(P.x - p.x, P.y - p.y) > 600) { P.x = p.x - 30; P.y = p.y + 6; P.tgt = null; }
+  const follow = (ox, oy, sp) => {
+    const tx = p.x + ox, ty = p.y + oy, dx = tx - P.x, dy = ty - P.y, d = Math.hypot(dx, dy);
+    P.moving = d > 6;
+    if (d > 4) { const v = Math.min(d * 4, sp); P.x += (dx / d) * v * dt; P.y += (dy / d) * v * dt; if (Math.abs(dx) > 2) P.face = dx < 0 ? -1 : 1; }
+  };
+  if (P.id === 'fox') {
+    const range = 280, cd = Math.max(0.35, 0.9 - L * 0.09), dmg = (14 + 8 * L) * m * (L >= 2 ? 1.4 : 1) * (L >= 5 ? 1.6 : 1);
+    if (!P.tgt || P.tgt.dead || Math.hypot(P.tgt.x - p.x, P.tgt.y - p.y) > range) P.tgt = nearestFoes(P.x, P.y, 1, range).find((e) => !e.d.prop) || null;
+    if (P.tgt) {
+      const e = P.tgt, dx = e.x - P.x, dy = e.y - P.y, d = Math.hypot(dx, dy) || 1, sp = 240 + L * 20;
+      P.moving = d > e.r + 6; P.face = dx < 0 ? -1 : 1;
+      if (P.moving) { P.x += (dx / d) * sp * dt; P.y += (dy / d) * sp * dt; }
+      else if (P.cd <= 0) {
+        P.cd = cd; P.flash = 0.15;
+        const bites = L >= 5 ? 2 : 1;
+        for (let i = 0; i < bites; i++) later(i * 0.12, () => { if (!e.dead) hurt(e, dmg, 'pet', (dx / d) * 120, (dy / d) * 120); });
+        G.fx.push({ k: 'claw', x: e.x, y: e.y - 14, a: Math.atan2(dy, dx), s: 0.8, t: 0, dur: 0.16 });
+        if (L >= 4) { burst(e.x, e.y - 12, 8, '#ff9a4a', 160, 2); hitArea(e.x, e.y - 12, 44, dmg * 0.5, 'pet', 60); }
+      }
+    } else follow(-26 * p.face, 8, G.S.speed * 1.3);
+  } else if (P.id === 'bird') {
+    follow(-18 * p.face, -4, G.S.speed * 1.6);
+    if (P.cd <= 0) {
+      const n = 1 + (L >= 2 ? 1 : 0) + (L >= 4 ? 1 : 0), tg = nearestFoes(P.x, P.y, n, 320).filter((e) => !e.d.prop);
+      if (tg.length) {
+        P.cd = Math.max(0.5, 1.25 - L * 0.07);
+        tg.forEach((e, i) => later(i * 0.1, () => {
+          const sx = P.x + 4 * P.face, sy = P.y - 38, a = Math.atan2(e.y - 16 - sy, e.x - sx), sp = L >= 5 ? 420 : 320;
+          G.petShots.push({ x: sx, y: sy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1.4, dmg: (16 + 7 * L) * m * (L >= 4 ? 1.4 : 1), R: 34 * G.S.area * (L >= 3 ? 1.3 : 1) * (L >= 5 ? 1.2 : 1) });
+        }));
+        P.face = tg[0].x < P.x ? -1 : 1;
+      }
+    }
+  } else {
+    const R = (85 + L * 12) * G.S.area * (L >= 2 ? 1.15 : 1), dmg = (24 + 12 * L) * m * (L >= 4 ? 1.6 : 1);
+    if (P.z > 0 || P.vz) { // the roll-and-slam
+      P.vz -= 900 * dt; P.z += P.vz * dt;
+      if (P.z <= 0) {
+        P.z = 0; P.vz = 0;
+        const x = P.x, y = P.y;
+        const wave = (r, k) => { G.fx.push({ k: 'ring', x, y: y - 6, r, t: 0, dur: 0.35, col: '140,230,210' }); hitArea(x, y - 6, r, dmg * k, 'pet', 200); for (const e of nearFoes(x, y, r + 20)) if (!e.boss && !e.d.prop) e.stun = Math.max(e.stun || 0, 0.7); };
+        wave(R, 1); burst(x, y - 6, 14, '#bff0e6', 200, 3); G.shake = Math.max(G.shake, 4); SND.boom();
+        if (L >= 5) later(0.3, () => wave(R * 1.5, 0.6));
+      }
+    } else {
+      follow(30 * p.face, 14, G.S.speed * 1.15);
+      if (P.cd <= 0 && nearFoes(P.x, P.y, R).some((e) => !e.d.prop)) { P.cd = Math.max(1.6, 4.2 - L * 0.45); P.vz = 260; P.z = 0.01; }
+    }
+  }
+  for (let i = G.petShots.length - 1; i >= 0; i--) {
+    const b = G.petShots[i];
+    b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
+    let hit = b.life <= 0;
+    if (!hit) for (const e of nearFoes(b.x, b.y + 16, 22)) if (!e.dead && !e.d.prop) { hit = true; break; }
+    if (hit) {
+      hitArea(b.x, b.y + 12, b.R, b.dmg, 'pet', 120);
+      G.fx.push({ k: 'boom', x: b.x, y: b.y, r: b.R, t: 0, dur: 0.25, col: '255,140,50' });
+      burst(b.x, b.y, 6, '#ffb060', 160, 2);
+      G.petShots[i] = G.petShots[G.petShots.length - 1]; G.petShots.pop();
+    }
+  }
+}
+function drawPetShots() {
+  ctx.globalCompositeOperation = 'lighter';
+  for (const b of G.petShots) {
+    const gr = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, 10);
+    gr.addColorStop(0, '#fff2c0'); gr.addColorStop(0.4, 'rgba(255,140,40,0.9)'); gr.addColorStop(1, 'rgba(255,60,0,0)');
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(b.x, b.y, 10, 0, TAU); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,120,40,0.4)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - b.vx * 0.05, b.y - b.vy * 0.05); ctx.stroke();
+  }
+  ctx.globalCompositeOperation = 'source-over';
+}
+// ---------------------------------------------------------------- fusion: two evolved weapons become one more
+const FUSIONS = [
+  { id: 'thunder', a: 'sword', b: 'lightning', name: '뇌명검', desc: '번개를 두른 거대한 검기가 X자로 화면을 가른다. 검기·뇌전 피해 +25%.', cd: 2.6 },
+  { id: 'solar', a: 'foxfire', b: 'meteor', name: '태양 낙하', desc: '작은 태양이 요괴가 가장 많은 곳에 떨어져 크게 폭발한다. 여우불·유성 피해 +25%.', cd: 4 },
+  { id: 'blades', a: 'arrow', b: 'flysword', name: '만궁만검', desc: '하늘에서 검과 화살이 비처럼 쏟아진다. 신궁·비검 피해 +25%.', cd: 3 },
+  { id: 'zero', a: 'frost', b: 'frozenorb', name: '절대영도', desc: '주위를 한순간에 얼려 붙잡고 얼음째 부순다. 서리 결계·빙결 구슬 피해 +25%.', cd: 6 },
+];
+function fuseReady() {
+  return FUSIONS.filter((f) => !G.fusions.includes(f) && wget(f.a) && wget(f.a).evo && wget(f.b) && wget(f.b).evo);
+}
+const fusionIconCache = {};
+function fusionIcon(f) {
+  if (fusionIconCache[f.id]) return fusionIconCache[f.id];
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d'), A = icon(WEAPONS[f.a].evoIcon), B = icon(WEAPONS[f.b].evoIcon);
+  const gr = g.createRadialGradient(32, 32, 4, 32, 32, 32); gr.addColorStop(0, 'rgba(255,200,120,0.9)'); gr.addColorStop(1, 'rgba(255,90,40,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  try {
+    g.save(); g.beginPath(); g.moveTo(0, 0); g.lineTo(64, 0); g.lineTo(0, 64); g.closePath(); g.clip(); g.drawImage(A, 4, 4, 56, 56); g.restore();
+    g.save(); g.beginPath(); g.moveTo(64, 0); g.lineTo(64, 64); g.lineTo(0, 64); g.closePath(); g.clip(); g.drawImage(B, 4, 4, 56, 56); g.restore();
+  } catch (e) { /* icons not loaded yet */ }
+  g.strokeStyle = '#fff0c0'; g.lineWidth = 3; g.beginPath(); g.moveTo(60, 4); g.lineTo(4, 60); g.stroke();
+  g.strokeStyle = '#ffcf7a'; g.lineWidth = 2; g.strokeRect(2, 2, 60, 60);
+  const url = c.toDataURL();
+  if (A.complete && B.complete) fusionIconCache[f.id] = url;
+  return url;
+}
+function applyFusion(f) {
+  if (G.fusions.includes(f)) return;
+  G.fusions.push(f); f.t = 0.5;
+  const P = G.p;
+  showBanner(f.name, `${WEAPONS[f.a].evoName} + ${WEAPONS[f.b].evoName} · 합체`);
+  hitstop(0.5); G.zpunch = 0.22; G.shake = 12;
+  G.fx.push({ k: 'flash', t: 0, dur: 0.6, col: '255,190,120' });
+  G.fx.push({ k: 'pillar', x: P.x, y: P.y, r: 90, t: 0, dur: 1 });
+  [0, 0.1, 0.2, 0.3].forEach((d, i) => later(d, () => G.fx.push({ k: 'ring', x: G.p.x, y: G.p.y - 14, r: 120 + i * 100, t: 0, dur: 0.6, col: i % 2 ? '255,150,80' : '255,230,160' })));
+  burst(P.x, P.y - 20, 50, '#ffb070', 380, 3);
+  SND.evolve();
+}
+const fusionBoost = (id) => { for (const f of G.fusions) if (f.a === id || f.b === id) return 1.25; return 1; };
+function updateFusions(dt) {
+  const p = G.p, m = G.S.might;
+  for (const f of G.fusions) {
+    f.t -= dt;
+    if (f.t > 0) continue;
+    f.t = f.cd * G.S.cd / 0.88;
+    const wid = 'fuse_' + f.id;
+    if (f.id === 'thunder') {
+      const a0 = Math.random() * Math.PI, L = 320 * G.S.area;
+      for (const a of [a0 + Math.PI / 4, a0 - Math.PI / 4]) {
+        G.ffx.push({ k: 'xslash', x: p.x, y: p.y - 16, a, L, t: 0, dur: 0.4 });
+        const ux = Math.cos(a), uy = Math.sin(a);
+        for (const e of G.foes) {
+          if (e.d.prop || e.dead) continue;
+          const dx = e.x - p.x, dy = e.y - 16 - p.y, along = dx * ux + dy * uy, off = Math.abs(dx * uy - dy * ux);
+          if (Math.abs(along) < L && off < 34 + e.r) hurt(e, 70 * m, wid, ux * Math.sign(along) * 200, uy * Math.sign(along) * 200, true);
+        }
+      }
+      G.shake = Math.max(G.shake, 7); hitstop(0.05); SND.zap();
+    } else if (f.id === 'solar') {
+      const cands = G.foes.filter((e) => !e.d.prop && Math.hypot(e.x - p.x, e.y - p.y) < 420);
+      if (!cands.length) { f.t = 0.5; continue; }
+      let best = cands[0], bn = -1;
+      for (let i = 0; i < 8; i++) { const e = pick(cands), n = nearFoes(e.x, e.y, 120).length; if (n > bn) { bn = n; best = e; } }
+      const x = best.x, y = best.y, R = 150 * G.S.area;
+      G.ffx.push({ k: 'sun', x, y, R, t: 0, dur: 0.55 });
+      later(0.5, () => {
+        hitArea(x, y - 10, R, 140 * m, wid, 320);
+        G.fx.push({ k: 'boom', x, y: y - 10, r: R, t: 0, dur: 0.45, col: '255,170,60' });
+        G.fx.push({ k: 'ring', x, y: y - 10, r: R * 1.2, t: 0, dur: 0.45, col: '255,220,140' });
+        G.fx.push({ k: 'flash', t: 0, dur: 0.2, col: '255,190,100' });
+        burst(x, y - 10, 30, '#ffcf70', 340, 3);
+        G.shake = Math.max(G.shake, 12); G.zpunch = 0.08; SND.boom();
+      });
+    } else if (f.id === 'blades') {
+      const n = 22;
+      for (let i = 0; i < n; i++) {
+        const a = Math.random() * TAU, r = rand(60, 280) * G.S.area, x = p.x + Math.cos(a) * r, y = p.y + Math.sin(a) * r * 0.8, d = i * 0.035;
+        G.ffx.push({ k: 'blade', x, y, t: -d, dur: 0.32, sword: i % 2 === 0 });
+        later(d + 0.22, () => { hitArea(x, y - 8, 30, 40 * m, wid, 90); burst(x, y - 6, 4, '#e8f0ff', 140, 2); });
+      }
+      later(0.3, () => SND.zap());
+    } else if (f.id === 'zero') {
+      const R = 240 * G.S.area;
+      G.ffx.push({ k: 'zero', x: p.x, y: p.y, R, t: 0, dur: 0.7 });
+      for (const e of G.foes) if (!e.d.prop && Math.hypot(e.x - p.x, (e.y - p.y) / 0.8) < R) { e.frozen = Math.max(e.frozen || 0, e.boss ? 0.8 : 2.4); e.atk = null; e.cast = null; }
+      later(0.35, () => { hitArea(p.x, p.y - 10, R, 60 * m, wid, 60); SND.freeze(); });
+      G.fx.push({ k: 'flash', t: 0, dur: 0.3, col: '170,225,255' });
+      G.shake = Math.max(G.shake, 6);
+    }
+  }
+  for (let i = G.ffx.length - 1; i >= 0; i--) { const e = G.ffx[i]; e.t += dt; if (e.t >= e.dur) { G.ffx[i] = G.ffx[G.ffx.length - 1]; G.ffx.pop(); } }
+}
+function drawFusionFx() {
+  for (const f of G.ffx) {
+    if (f.t < 0) continue;
+    const k = f.t / f.dur;
+    if (f.k === 'xslash') { // a huge blade of light with lightning crawling along it
+      const ux = Math.cos(f.a), uy = Math.sin(f.a), L = f.L * Math.min(1, k * 4), a = 1 - k;
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = `rgba(140,200,255,${0.5 * a})`; ctx.lineWidth = 34 * (1 - k * 0.6); ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(f.x - ux * L, f.y - uy * L); ctx.lineTo(f.x + ux * L, f.y + uy * L); ctx.stroke();
+      ctx.strokeStyle = `rgba(255,255,255,${0.9 * a})`; ctx.lineWidth = 8 * (1 - k * 0.5);
+      ctx.beginPath(); ctx.moveTo(f.x - ux * L, f.y - uy * L); ctx.lineTo(f.x + ux * L, f.y + uy * L); ctx.stroke();
+      ctx.strokeStyle = `rgba(200,230,255,${a})`; ctx.lineWidth = 2;
+      for (const side of [-1, 1]) {
+        ctx.beginPath();
+        for (let s = 0; s <= 16; s++) { const t = -1 + s / 8, px = f.x + ux * L * t + uy * side * rand(4, 22), py = f.y + uy * L * t - ux * side * rand(4, 22); if (s) ctx.lineTo(px, py); else ctx.moveTo(px, py); }
+        ctx.stroke();
+      }
+      ctx.globalCompositeOperation = 'source-over';
+    } else if (f.k === 'sun') { // a little sun dropping out of the sky with a burning tail
+      const h = 320 * (1 - Math.min(1, k / 0.9)), x = f.x - h * 0.4, y = f.y - 10 - h;
+      ctx.strokeStyle = `rgba(255,80,40,${0.35 + 0.3 * k})`; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.ellipse(f.x, f.y, f.R, f.R * 0.6, 0, 0, TAU); ctx.stroke();
+      ctx.fillStyle = `rgba(255,90,40,${0.15 * k})`; ctx.fill();
+      ctx.globalCompositeOperation = 'lighter';
+      const tail = ctx.createLinearGradient(x, y, x - 80 * 0.4 - 40, y - 120);
+      tail.addColorStop(0, 'rgba(255,200,100,0.8)'); tail.addColorStop(1, 'rgba(255,90,30,0)');
+      ctx.strokeStyle = tail; ctx.lineWidth = 26; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 48, y - 120); ctx.stroke();
+      const gr = ctx.createRadialGradient(x, y, 0, x, y, 40);
+      gr.addColorStop(0, '#fffbe0'); gr.addColorStop(0.35, 'rgba(255,200,80,0.95)'); gr.addColorStop(1, 'rgba(255,80,20,0)');
+      ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(x, y, 40, 0, TAU); ctx.fill();
+      ctx.globalCompositeOperation = 'source-over';
+    } else if (f.k === 'blade') { // a sword or an arrow dropping point-first
+      const fall = Math.min(1, k / 0.7), top = f.y - 8 - 220 * (1 - fall);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = `rgba(200,220,255,${0.3 * fall})`; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(f.x, top - 70); ctx.lineTo(f.x, top); ctx.stroke();
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.save(); ctx.translate(f.x, top);
+      if (f.sword) {
+        ctx.fillStyle = '#e8eef8'; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-3, -6); ctx.lineTo(-3, -28); ctx.lineTo(3, -28); ctx.lineTo(3, -6); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#c8a040'; ctx.fillRect(-7, -31, 14, 3); ctx.fillStyle = '#5a3a20'; ctx.fillRect(-1.5, -40, 3, 9);
+      } else {
+        ctx.strokeStyle = '#d8c090'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, -4); ctx.lineTo(0, -30); ctx.stroke();
+        ctx.fillStyle = '#e8eef8'; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-3.5, -7); ctx.lineTo(3.5, -7); ctx.fill();
+        ctx.fillStyle = '#e04a3a'; ctx.beginPath(); ctx.moveTo(0, -24); ctx.lineTo(-4, -32); ctx.lineTo(0, -29); ctx.lineTo(4, -32); ctx.fill();
+      }
+      ctx.restore();
+      if (k > 0.7) { ctx.strokeStyle = `rgba(230,240,255,${(1 - k) * 3})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(f.x, f.y, 26 * k, 26 * k * 0.5, 0, 0, TAU); ctx.stroke(); }
+    } else if (f.k === 'zero') { // the cold spreads in a ring and leaves ice crystals standing
+      const r = f.R * Math.min(1, k * 2.2), a = 1 - k;
+      ctx.globalCompositeOperation = 'lighter';
+      const gr = ctx.createRadialGradient(f.x, f.y, r * 0.6, f.x, f.y, r);
+      gr.addColorStop(0, 'rgba(150,210,255,0)'); gr.addColorStop(1, `rgba(190,235,255,${0.55 * a})`);
+      ctx.fillStyle = gr; ctx.beginPath(); ctx.ellipse(f.x, f.y, r, r * 0.8, 0, 0, TAU); ctx.fill();
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.fillStyle = `rgba(225,245,255,${0.85 * a})`;
+      for (let i = 0; i < 16; i++) {
+        const an = (i / 16) * TAU, cx = f.x + Math.cos(an) * r * 0.85, cy = f.y + Math.sin(an) * r * 0.68, h = 10 + (i % 3) * 6;
+        ctx.beginPath(); ctx.moveTo(cx - 4, cy); ctx.lineTo(cx, cy - h); ctx.lineTo(cx + 4, cy); ctx.closePath(); ctx.fill();
+      }
+    }
+  }
+}
 // ---------------------------------------------------------------- shrines, trials, the barrier and the rift
 const BLESSINGS = [
   { name: '패도의 축복', icon: 'sword', bless: '공격력 +30%', curse: '받는 피해 +25%', mods: { dmgMul: 1.3, takenMul: 1.25 } },
@@ -2617,7 +2942,7 @@ function doDescend() {
   G.stage = floorStage(G.floor); buildGround(G.stage);
   G.t = 0; G.evIdx = 0; G.warned = {}; G.edgeWarn = null; G.eliteNext = 40; G.bloodIdx = 0; G.blood = 0;
   G.propT = 2; G.spawnAcc = 0; G.flashT = 0; G.freezeT = 0;
-  G.foes.length = 0; G.ebul.length = 0; G.gems.length = 0; G.hazards.length = 0; G.zones.length = 0; G.decals.length = 0; G.nums.length = 0;
+  G.foes.length = 0; G.ebul.length = 0; G.gems.length = 0; G.hazards.length = 0; G.petShots.length = 0; G.ffx.length = 0; G.zones.length = 0; G.decals.length = 0; G.nums.length = 0;
   G.fx = G.fx.filter((f) => f.k === 'flash');
   G.boss = null; G.portal = null; G.arena = null; G.trial = null; G.rift = null; G.shrines.length = 0; G.shrineT = 45; G.riftT = rand(150, 380);
   const p = G.p; p.hp = Math.min(p.maxhp, p.hp + p.maxhp * 0.3); p.inv = 2;
@@ -2654,6 +2979,8 @@ function update(dt) {
   if (!G.room) updateSpawns(dt);
   updateWorld(dt);
   updateWeapons(dt);
+  updatePet(dt);
+  updateFusions(dt);
   updateShots(dt);
   updateFoes(dt);
   updateFx(dt);
@@ -2731,6 +3058,7 @@ function render() {
   for (const a of terr) { if (a.kind === 'rock') bodies.push({ y: a.y, rock: a }); else if (a.stalks) for (const sk of a.stalks) bodies.push({ y: sk.y, stalk: sk }); }
   for (const sh of G.shrines) bodies.push({ y: sh.y, shrine: sh });
   if (G.rift) bodies.push({ y: G.rift.y, rift: true });
+  if (G.pet) bodies.push({ y: G.pet.y, pet: true });
   for (const e of G.foes) bodies.push({ y: e.y, e });
   for (const f of G.fx) if (f.k === 'corpse' || f.k === 'ghost') bodies.push({ y: f.y - 1, c: f });
   bodies.push({ y: p.y, me: true });
@@ -2741,6 +3069,7 @@ function render() {
     else if (b.stalk) drawStalk(b.stalk);
     else if (b.shrine) drawShrine(b.shrine);
     else if (b.rift) drawRift();
+    else if (b.pet) drawPet(G.pet);
     else if (b.e) drawFoe(b.e);
     else if (b.c && b.c.k === 'ghost') { // dash afterimage
       const c = b.c; ctx.globalAlpha = 0.45 * (1 - c.t / c.dur);
@@ -2765,6 +3094,8 @@ function render() {
   }
   ctx.globalCompositeOperation = 'source-over';
   for (const s of G.shots) drawShot(s);
+  drawPetShots();
+  drawFusionFx();
   drawTalismans();
   for (const f of G.fx) drawFx(f);
   ctx.globalCompositeOperation = 'lighter';
@@ -3653,6 +3984,8 @@ function drawHUD() {
     slot(icon(w.evo ? d.evoIcon : d.icon), x, y, sz, w.evo ? '#ffcf7a' : 'rgba(233,215,168,0.4)', w.lv);
     x += sz + 3;
   }
+  for (const f of G.fusions) { slot(drawnImg('fu_' + f.id, () => fusionIcon(f)), x, y, sz, '#ff9a5a', ''); x += sz + 3; }
+  if (G.pet) { slot(drawnImg('pet_' + G.pet.id, () => petIcon(G.pet.id)), x, y, sz, '#8affc4', G.pet.lv); x += sz + 3; }
   x = pad; y += sz + 4;
   for (const [id, lv] of Object.entries(G.passives)) { slot(icon(PASSIVES[id].icon), x, y, sz * 0.8, 'rgba(233,215,168,0.25)', Math.round(lv * 10) / 10); x += sz * 0.8 + 3; }
   // boss bar
@@ -3870,6 +4203,6 @@ async function boot() {
   requestAnimationFrame(frame);
 }
 // local testing hook: ?debug exposes the run state
-if (/[?&]debug/.test(location.search)) window.__eclipse = { get G() { return G; }, setT(t) { G.t = t; G.evIdx = EVENTS.findIndex((e) => e.t >= t); if (G.evIdx < 0) G.evIdx = EVENTS.length; }, descend() { G.descending = 0.001; G.carry = null; }, spawn(id, opt = {}, dx = 120, dy = 0, aff) { const e = spawnFoe(id, G.p.x + dx, G.p.y + dy, opt); if (aff) { e.aff = aff; e.shield = 0; if (aff.includes('shielded')) e.shield = e.shieldMax = e.hp * 0.6; } return e.hp; }, terrain(cx, cy) { return terrainIn(cx, cy); }, killWarden() { const e = G.foes.find((f) => f.warden && !f.dead); if (e) killFoe(e, 'test'); return !!e; } };
+if (/[?&]debug/.test(location.search)) window.__eclipse = { get G() { return G; }, setT(t) { G.t = t; G.evIdx = EVENTS.findIndex((e) => e.t >= t); if (G.evIdx < 0) G.evIdx = EVENTS.length; }, descend() { G.descending = 0.001; G.carry = null; }, spawn(id, opt = {}, dx = 120, dy = 0, aff) { const e = spawnFoe(id, G.p.x + dx, G.p.y + dy, opt); if (aff) { e.aff = aff; e.shield = 0; if (aff.includes('shielded')) e.shield = e.shieldMax = e.hp * 0.6; } return e.hp; }, drawPet(g, id) { drawPetBody(g, id, 0, 0, 1, 0.4, true); }, apply(o) { applyOption(o); }, chest(n) { openChest(n); }, addW(id, lv, evo) { if (!wget(id)) addWeapon(id); const w = wget(id); w.lv = lv; w.evo = !!evo; recalc(); }, terrain(cx, cy) { return terrainIn(cx, cy); }, killWarden() { const e = G.foes.find((f) => f.warden && !f.dead); if (e) killFoe(e, 'test'); return !!e; } };
 boot();
 })();
