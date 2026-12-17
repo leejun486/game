@@ -212,7 +212,8 @@ const FOES = {
   lantern: { name: '석등', prop: 'lantern', hp: 1, spd: 0, dmg: 0, xp: 0, r: 12, s: 1 },
   boss1: { name: '저승차사 강림', sheet: 'jeoseung', hp: 2600, spd: 56, dmg: 22, xp: 80, r: 24, s: 1.9, boss: 'dash' },
   boss2: { name: '우두귀왕', sheet: 'minotaur', hp: 9000, spd: 50, dmg: 30, xp: 150, r: 28, s: 2.2, boss: 'stomp' },
-  boss3: { name: '어둠의 군주 어둑시니', sheet: 'vampire', tint: 'rgba(90,40,200,0.5)', soul: '170,120,255', hp: 30000, spd: 54, dmg: 36, xp: 0, r: 30, s: 2.5, boss: 'nova', final: true },
+  boss3: { name: '어둠의 군주 어둑시니', sheet: 'vampire', tint: 'rgba(90,40,200,0.5)', soul: '170,120,255', hp: 24000, spd: 54, dmg: 36, xp: 220, r: 30, s: 2.5, boss: 'nova', final: true },
+  boss5: { name: '묘지기 백골왕', sheet: 'skeleton', tint: 'rgba(235,230,210,0.45)', soul: '220,230,255', hp: 14000, spd: 52, dmg: 30, xp: 180, r: 26, s: 2.3, boss: 'nova' },
 };
 const WAVES = [
   [0, ['imp']], [1, ['imp', 'wolf', 'imp']], [2, ['wolf', 'gangsi', 'caster']], [3, ['gangsi', 'skel', 'caster']], [4, ['skel', 'boar', 'caster']],
@@ -221,38 +222,43 @@ const WAVES = [
   [12, ['voidskel', 'big', 'liz', 'voidcaster']], [13, ['wraith', 'voidskel', 'big', 'frostwolf']], [14, ['voidskel', 'big', 'frostwolf', 'wraith', 'voidcaster']],
 ];
 // 혈월: a blood moon rises between the bosses; the horde rages for a while and pays out more
-const BLOOD_MOONS = [150, 450, 750];
+const BLOOD_MOONS = [150, 420];
 const BLOOD_LEN = 25;
 const CAST = { row: 0, frames: 7, ft: 0.09, hit: 5 }; // LPC spellcast
+// one floor of the descent: ten minutes, a lesser lord midway, the floor's warden at 9:00, then the way down opens
+const FLOOR_LEN = 600;
 const EVENTS = [
-  { t: 90, type: 'swarm', foe: 'wolf', n: 22 },
-  { t: 180, type: 'ring', foe: 'gangsi', n: 32 },
-  { t: 300, type: 'boss', foe: 'boss1' },
-  { t: 400, type: 'swarm', foe: 'boar', n: 30 },
-  { t: 480, type: 'ring', foe: 'skel', n: 46 },
-  { t: 600, type: 'boss', foe: 'boss2' },
-  { t: 690, type: 'swarm', foe: 'frostwolf', n: 40 },
-  { t: 780, type: 'ring', foe: 'wraith', n: 54 },
-  { t: 900, type: 'boss', foe: 'boss3' },
+  { t: 80, type: 'swarm', foe: 'wolf', n: 22 },
+  { t: 170, type: 'ring', foe: 'gangsi', n: 30 },
+  { t: 270, type: 'boss', foe: 'mid' },
+  { t: 360, type: 'swarm', foe: 'boar', n: 30 },
+  { t: 450, type: 'ring', foe: 'skel', n: 44 },
+  { t: 540, type: 'boss', foe: 'warden' },
 ];
-const RUN_LEN = 900;
+const RUN_LEN = FLOOR_LEN;
 // three nights: ground, props, waves and the foes events swap in are per stage
 const STAGES = [
   { id: 'field', name: '갈대 들녘', sub: '첫째 밤', desc: '도깨비와 승냥이가 갈대밭을 헤치고 몰려온다.', diff: 1, hp: 1, gold: 1,
     ground: { base: '#1c2620', blob: ['rgba(40,58,44,0.35)', 'rgba(16,22,20,0.35)'], grass: ['rgba(78,104,74,0.55)', 'rgba(110,130,88,0.45)'], dots: ['rgba(220,120,140,0.6)', 'rgba(230,220,160,0.55)'] },
-    props: [[0, 35], [4, 20], [1, 17], [2, 16], [3, 12]], waves: WAVES, swap: {} },
+    props: [[0, 35], [4, 20], [1, 17], [2, 16], [3, 12]], waves: WAVES, swap: {}, mid: 'boss1', warden: 'boss2' },
   { id: 'grave', name: '북망산 무덤골', sub: '둘째 밤', desc: '안개 낀 비석 사이로 강시와 달걀귀신이 떠돈다.', diff: 2, hp: 1.25, gold: 1.35, unlock: { stage: 'field', t: 600, text: '갈대 들녘에서 10분 버티기' },
     ground: { base: '#1f1d26', blob: ['rgba(52,46,64,0.4)', 'rgba(14,12,18,0.4)'], grass: ['rgba(90,84,100,0.45)', 'rgba(70,90,70,0.4)'], dots: ['rgba(200,190,230,0.4)', 'rgba(150,150,170,0.4)'] },
     props: [[1, 38], [2, 22], [0, 18], [3, 14], [4, 8]], fog: true,
     waves: [[0, ['gangsi', 'imp']], [1, ['gangsi', 'skel']], [2, ['skel', 'dalgyal', 'caster']], [3, ['dalgyal', 'gangsi', 'skel']], [4, ['dalgyal', 'skel', 'caster']], [5, ['wraith', 'skel', 'dalgyal']],
       [6, ['wraith', 'dalgyal', 'voidcaster']], [8, ['wraith', 'voidskel', 'dalgyal']], [10, ['wraith', 'voidskel', 'voidcaster']], [12, ['voidskel', 'wraith', 'big']], [14, ['voidskel', 'wraith', 'voidcaster', 'big']]],
-    swap: { wolf: 'dalgyal', boar: 'skel', frostwolf: 'voidskel' } },
+    swap: { wolf: 'dalgyal', boar: 'skel', frostwolf: 'voidskel' }, mid: 'boss1', warden: 'boss5' },
   { id: 'snow', name: '한빙 설원', sub: '셋째 밤', desc: '눈보라 속, 얼음 동굴에서 동장군이 깨어난다.', diff: 3, hp: 1.5, gold: 1.7, unlock: { stage: 'grave', t: 600, text: '북망산 무덤골에서 10분 버티기' },
     ground: { base: '#b9c8d8', blob: ['rgba(235,244,252,0.5)', 'rgba(150,170,195,0.35)'], grass: ['rgba(120,140,160,0.35)', 'rgba(250,252,255,0.6)'], dots: ['rgba(255,255,255,0.8)', 'rgba(170,200,230,0.6)'] },
     props: [[5, 30], [6, 30], [7, 22], [0, 10], [3, 8]], snow: true,
     waves: [[0, ['snowimp']], [1, ['snowimp', 'frostwolf']], [2, ['frostwolf', 'snowimp', 'caster']], [3, ['frostwolf', 'skel', 'snowimp']], [4, ['frostwolf', 'boar', 'snowimp']], [6, ['frostwolf', 'dok', 'voidskel']],
       [8, ['big', 'frostwolf', 'liz']], [10, ['big', 'voidskel', 'frostwolf']], [12, ['big', 'voidskel', 'voidcaster']], [14, ['big', 'voidskel', 'frostwolf', 'voidcaster']]],
-    swap: { wolf: 'frostwolf', gangsi: 'snowimp', boar: 'frostwolf', skel: 'voidskel', wraith: 'voidskel', boss2: 'boss4' } },
+    swap: { wolf: 'frostwolf', gangsi: 'snowimp', boar: 'frostwolf', skel: 'voidskel', wraith: 'voidskel', boss2: 'boss4' }, mid: 'boss2', warden: 'boss4' },
+  { id: 'void', name: '어둑시니의 궁', sub: '넷째 밤', desc: '빛이 닿지 않는 그림자 궁궐. 원귀와 그림자 귀병이 들끓는다.', diff: 4, hp: 1.8, gold: 2.1, unlock: { floor: 4, text: '하강으로 지하 4층까지 내려가기' },
+    ground: { base: '#16111f', blob: ['rgba(70,36,110,0.35)', 'rgba(6,4,10,0.5)'], grass: ['rgba(120,80,170,0.35)', 'rgba(70,46,100,0.4)'], dots: ['rgba(200,150,255,0.6)', 'rgba(255,120,200,0.45)'] },
+    props: [[1, 32], [2, 26], [3, 20], [0, 10], [4, 6]], voidsky: true,
+    waves: [[0, ['imp', 'gangsi']], [1, ['gangsi', 'skel', 'caster']], [2, ['skel', 'voidcaster', 'gangsi']], [3, ['wraith', 'skel', 'voidcaster']], [5, ['wraith', 'voidskel', 'voidcaster']],
+      [7, ['voidskel', 'wraith', 'big']], [10, ['voidskel', 'wraith', 'voidcaster', 'big']]],
+    swap: { wolf: 'voidskel', boar: 'wraith', frostwolf: 'voidskel' }, mid: 'boss4', warden: 'boss3' },
 ];
 const stageOf = (id) => STAGES.find((st) => st.id === id) || STAGES[0];
 const GROUND_PROPS = new Set([0, 4, 5, 7]); // flat props drawn under everyone; the rest are y-sorted with the bodies
@@ -267,18 +273,26 @@ const ITEM_LABEL = { goldbag: '엽전 꾸러미', bomb: '벽력탄!', freeze: '�
 // ---------------------------------------------------------------- save
 const SAVE_KEY = 'eclipse_survivor_v1';
 let save = { gold: 0, up: {}, best: null, sound: true, hero: 'knight', stage: 'field', owned: {}, ach: {}, dex: {},
-  stats: { kills: 0, bossKills: {}, bestCombo: 0, evolves: 0, bombs: 0, props: 0, clears: {}, best: {}, endlessBest: 0 },
+  stats: { kills: 0, bossKills: {}, bestCombo: 0, evolves: 0, bombs: 0, props: 0, clears: {}, best: {}, endlessBest: 0, bestFloor: 1 },
   opt: { shake: true, nums: true, mvol: 0.7, svol: 0.8 } };
 try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s) save = Object.assign(save, s); } catch (e) { /* storage unavailable: play without saving */ }
 function fixSave() { // older saves lack the newer sections
   const d = { owned: {}, ach: {}, dex: {}, stage: 'field', stats: {}, opt: {} };
   for (const k in d) if (save[k] === undefined) save[k] = d[k];
-  save.stats = Object.assign({ kills: 0, bossKills: {}, bestCombo: 0, evolves: 0, bombs: 0, props: 0, clears: {}, best: {}, endlessBest: 0 }, save.stats);
+  save.stats = Object.assign({ kills: 0, bossKills: {}, bestCombo: 0, evolves: 0, bombs: 0, props: 0, clears: {}, best: {}, endlessBest: 0, bestFloor: 1 }, save.stats);
   save.opt = Object.assign({ shake: true, nums: true, mvol: 0.7, svol: 0.8 }, save.opt);
 }
 fixSave();
 const heroOwned = (h) => !h.price || save.owned[h.id];
-function stageOpen(st) { return !st.unlock || (save.stats.best[st.unlock.stage] || 0) >= st.unlock.t || save.stats.clears[st.unlock.stage]; }
+function stageOpen(st) {
+  if (!st.unlock) return true;
+  if (st.unlock.floor) return (save.stats.bestFloor || 1) >= st.unlock.floor;
+  return (save.stats.best[st.unlock.stage] || 0) >= st.unlock.t || save.stats.clears[st.unlock.stage];
+}
+// floors cycle through the lands, starting from the one picked before setting out
+const floorStage = (n) => STAGES[(G.startIdx + n - 1) % STAGES.length];
+// how deep into the night it feels: floor time plus five minutes for every floor already cleared
+const depthT = () => G.t + (G.floor - 1) * 300;
 function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* ignore */ } }
 const mlv = (k) => save.up[k] || 0;
 
@@ -532,7 +546,7 @@ function newRun(heroId) {
   const stage = stageOpen(stageOf(save.stage)) ? stageOf(save.stage) : STAGES[0];
   buildGround(stage);
   G = {
-    stage, endless: false, endlessNext: 0, endlessLoop: 0,
+    stage, startIdx: STAGES.indexOf(stage), floor: 1, total: 0, portal: null, descending: 0, carry: null,
     hero, t: 0, kills: 0, gold: 0, lvl: 1, xp: 0, next: xpNeed(1), pendingLv: 0,
     p: { x: 0, y: 0, hp: 1, maxhp: 1, dir: 2, diag: -1, face: 1, moving: false, walkT: 0, inv: 0, hurtT: 0, ax: 1, ay: 0, act: null, queue: [], dashT: 0, dashCd: 0, ghostT: 0 },
     weapons: [], passives: {}, S: {},
@@ -971,12 +985,12 @@ function nearFoes(x, y, r) {
 }
 
 function spawnFoe(id, x, y, opt = {}) {
-  const d = FOES[id], mult = (d.prop ? 0 : d.boss ? 1 + (opt.loop || 0) * 0.6 : 1 + G.t / 200) * G.stage.hp;
+  const d = FOES[id], T = depthT(), mult = (d.prop ? 0 : d.boss ? 1 + (G.floor - 1) * 0.7 : 1 + T / 200) * G.stage.hp;
   const elite = !!opt.elite;
   const e = {
-    id, d, x, y, hp: d.hp * mult * (elite ? 14 : 1), maxhp: 0, spd: d.spd * (d.boss ? 1.05 : 1.05 + G.t / 2200) * (elite ? 1.1 : 1) * (opt.spdMul || 1), dmg: d.dmg * (1 + G.t / 600) * (elite ? 1.5 : 1),
+    id, d, x, y, hp: d.hp * mult * (elite ? 14 : 1), maxhp: 0, spd: d.spd * (d.boss ? 1.05 : Math.min(1.6, 1.05 + T / 2200)) * (elite ? 1.1 : 1) * (opt.spdMul || 1), dmg: d.dmg * (1 + T / 600) * (elite ? 1.5 : 1),
     r: d.r * (elite ? 1.35 : 1), s: d.s * (elite ? 1.4 : 1), dir: 2, walkT: Math.random() * 10, flash: 0, kx: 0, ky: 0, slow: 0, slowAmt: 0, frozen: 0,
-    elite, boss: !!d.boss, dead: false, vx: opt.vx || 0, vy: opt.vy || 0, rush: opt.rush || 0, skillT: 3, state: '', stT: 0, atk: null, atkCd: Math.random() * 0.5,
+    elite, boss: !!d.boss, warden: !!opt.warden, dead: false, vx: opt.vx || 0, vy: opt.vy || 0, rush: opt.rush || 0, skillT: 3, state: '', stT: 0, atk: null, atkCd: Math.random() * 0.5,
     cast: null, chg: '', chgT: 0, chgCd: rand(1, 3),
   };
   if (d.prop) e.hp = 1;
@@ -984,7 +998,7 @@ function spawnFoe(id, x, y, opt = {}) {
   G.foes.push(e);
   if (e.boss) {
     G.boss = e;
-    showBanner(d.name, d.final ? '일식이 완성되었다' : '강대한 기운이 다가온다');
+    showBanner(d.name, e.warden ? `지하 ${G.floor}층의 수문장 · 쓰러뜨리면 아래로 가는 문이 열린다` : '강대한 기운이 다가온다');
     SND.boss();
     G.zpunch = 0.12; G.shake = 12;
   }
@@ -998,7 +1012,7 @@ function edgePoint(pad = 60) {
   return { x: p.x + hw, y: p.y + rand(-hh, hh) };
 }
 function wavePool() {
-  const m = Math.floor(G.t / 60), waves = G.stage.waves;
+  const m = Math.floor(G.t / 60) + Math.min(5, G.floor - 1), waves = G.stage.waves;
   let pool = waves[0][1];
   for (const [min, pl] of waves) if (m >= min) pool = pl;
   return pool;
@@ -1006,12 +1020,11 @@ function wavePool() {
 const swapFoe = (id) => G.stage.swap[id] || id;
 function updateSpawns(dt) {
   const t = G.t, blood = G.blood > 0;
-  const target = Math.min(45 + t * 0.42, G.endless ? 360 : t >= RUN_LEN ? 140 : 330) * (blood ? 1.25 : 1);
-  if (G.endless && t >= G.endlessNext) { // the endless night sends its lords back, stronger every round
-    G.endlessNext = t + 120; G.endlessLoop++;
-    const pt = edgePoint(40); spawnFoe(pick(['boss1', 'boss2', 'boss3'].map(swapFoe)), pt.x, pt.y, { loop: G.endlessLoop });
-  }
-  const rate = (3 + t / 26) * (blood ? 1.7 : 1);
+  const deep = G.floor - 1, wardenUp = G.foes.some((e) => e.warden && !e.dead);
+  // with the warden down the floor goes quiet; while it lives the crowd thins so the duel can breathe
+  const cap = G.portal ? 50 : wardenUp ? 200 : 330 + deep * 10;
+  const target = Math.min(45 + t * 0.42 + deep * 30, cap) * (blood ? 1.25 : 1);
+  const rate = (3 + t / 26 + deep * 1.5) * (blood ? 1.7 : 1) * (G.portal ? 0.3 : 1);
   G.spawnAcc += dt * rate;
   while (G.spawnAcc >= 1) {
     G.spawnAcc -= 1;
@@ -1051,16 +1064,17 @@ function updateSpawns(dt) {
   }
   while (G.evIdx < EVENTS.length && t >= EVENTS[G.evIdx].t) {
     const ev = EVENTS[G.evIdx++], p = G.p;
-    if (ev.type === 'boss') { const pt = edgePoint(40); spawnFoe(swapFoe(ev.foe), pt.x, pt.y); }
+    const n = Math.round((ev.n || 0) * (1 + deep * 0.15));
+    if (ev.type === 'boss') { const pt = edgePoint(40); spawnFoe(G.stage[ev.foe], pt.x, pt.y, { warden: ev.foe === 'warden' }); }
     else if (ev.type === 'ring') {
       const R = Math.hypot(VW, VH) / 2 + 30;
-      for (let i = 0; i < ev.n; i++) { const a = (i / ev.n) * TAU; spawnFoe(swapFoe(ev.foe), p.x + Math.cos(a) * R, p.y + Math.sin(a) * R); }
+      for (let i = 0; i < n; i++) { const a = (i / n) * TAU; spawnFoe(swapFoe(ev.foe), p.x + Math.cos(a) * R, p.y + Math.sin(a) * R); }
       G.shake = Math.max(G.shake, 5);
     } else if (ev.type === 'swarm') {
       const a = G.warned[G.evIdx - 1] ?? Math.random() * TAU, R = Math.hypot(VW, VH) / 2 + 40;
       const sx = p.x + Math.cos(a) * R, sy = p.y + Math.sin(a) * R, vx = -Math.cos(a), vy = -Math.sin(a);
-      for (let i = 0; i < ev.n; i++) {
-        const off = (i - ev.n / 2) * 22;
+      for (let i = 0; i < n; i++) {
+        const off = (i - n / 2) * 22;
         spawnFoe(swapFoe(ev.foe), sx + -vy * off + rand(-20, 20), sy + vx * off + rand(-30, 30), { vx, vy, rush: 9, spdMul: 1.7 });
       }
       G.shake = Math.max(G.shake, 6); SND.boss();
@@ -1220,7 +1234,7 @@ function killFoe(e, wid) {
     later(0.06, () => {
       G.fx.push({ k: 'boom', x, y, r: 36, t: 0, dur: 0.28, col: pick(['255,150,60', '255,90,60', '255,200,90']) });
       burst(x, y, 6, '#ffb060', 200, 3);
-      hitArea(x, y, 42, (6 + G.t * 0.03) * G.S.might, 'pop', 120);
+      hitArea(x, y, 42, (6 + depthT() * 0.03) * G.S.might, 'pop', 120);
       SND.pop();
     });
   }
@@ -1248,9 +1262,9 @@ function killFoe(e, wid) {
     if (G.boss === e) G.boss = null;
     G.shake = 16; hitstop(0.4); G.zpunch = 0.15;
     G.fx.push({ k: 'flash', t: 0, dur: 0.4, col: '255,240,210' });
-    if (e.d.final && !G.endless) {
-      G.won = true; save.stats.clears[G.stage.id] = (save.stats.clears[G.stage.id] || 0) + 1; checkAch();
-      later(1.6, openVictory); showBanner('일식이 걷힌다', '어둠의 군주를 쓰러뜨렸다');
+    if (e.warden) {
+      save.stats.clears[G.stage.id] = (save.stats.clears[G.stage.id] || 0) + 1; checkAch();
+      openDescent(e.x, e.y);
     }
   }
 }
@@ -1288,7 +1302,7 @@ function bombBlast() { // 벽력탄: everything on screen takes a thunderclap
   decal('scorch', p.x, p.y, 170, 5); decal('crack', p.x, p.y, 150, 4);
   for (const e of onScreenFoes()) {
     const dx = e.x - p.x, dy = e.y - p.y, d = Math.hypot(dx, dy) || 1;
-    hurt(e, e.boss ? 150 + G.t * 0.4 : 400 + G.t * 1.2, 'bomb', (dx / d) * 500, (dy / d) * 500, true);
+    hurt(e, e.boss ? 150 + depthT() * 0.4 : 400 + depthT() * 1.2, 'bomb', (dx / d) * 500, (dy / d) * 500, true);
   }
   SND.bomb();
 }
@@ -1300,9 +1314,15 @@ const ACHS = [
   ['kill20000', '만귀를 벤 자', '요괴 20,000마리 처치', (s) => [s.kills, 20000], 1000],
   ['t5', '다섯 번째 종', '한 판에서 5분 버티기', (s) => [Math.max(0, ...Object.values(s.best), 0), 300], 60],
   ['t10', '열 번째 종', '한 판에서 10분 버티기', (s) => [Math.max(0, ...Object.values(s.best), 0), 600], 150],
-  ['clear_field', '갈대 들녘 정복', '갈대 들녘에서 어둑시니 처치', (s) => [s.clears.field ? 1 : 0, 1], 300],
-  ['clear_grave', '무덤골 정복', '북망산 무덤골에서 어둑시니 처치', (s) => [s.clears.grave ? 1 : 0, 1], 500],
-  ['clear_snow', '설원 정복', '한빙 설원에서 어둑시니 처치', (s) => [s.clears.snow ? 1 : 0, 1], 800],
+  ['clear_field', '갈대 들녘 정복', '갈대 들녘 층의 수문장 처치', (s) => [s.clears.field ? 1 : 0, 1], 300],
+  ['clear_grave', '무덤골 정복', '무덤골 층의 수문장 처치', (s) => [s.clears.grave ? 1 : 0, 1], 500],
+  ['clear_snow', '설원 정복', '설원 층의 수문장 처치', (s) => [s.clears.snow ? 1 : 0, 1], 800],
+  ['clear_void', '궁궐 정복', '어둑시니의 궁 층에서 어둑시니 처치', (s) => [s.clears.void ? 1 : 0, 1], 1200],
+  ['floor3', '깊은 곳으로', '지하 3층 도달', (s) => [s.bestFloor || 1, 3], 200],
+  ['floor6', '심연의 문턱', '지하 6층 도달', (s) => [s.bestFloor || 1, 6], 500],
+  ['floor10', '끝없는 하강', '지하 10층 도달', (s) => [s.bestFloor || 1, 10], 1000],
+  ['boss5', '백골왕 격파', '묘지기 백골왕 처치', (s) => [s.bossKills.boss5 || 0, 1], 200],
+  ['boss3', '어둑시니 격파', '어둠의 군주 어둑시니 처치', (s) => [s.bossKills.boss3 || 0, 1], 400],
   ['boss1', '저승차사 격파', '저승차사 강림 처치', (s) => [s.bossKills.boss1 || 0, 1], 100],
   ['boss2', '우두귀왕 격파', '우두귀왕 처치', (s) => [s.bossKills.boss2 || 0, 1], 150],
   ['boss4', '동장군 격파', '동장군 처치', (s) => [s.bossKills.boss4 || 0, 1], 250],
@@ -1312,7 +1332,6 @@ const ACHS = [
   ['evo10', '진화의 대가', '무기 진화 10회', (s) => [s.evolves, 10], 300],
   ['bomb10', '벽력탄 장인', '벽력탄 10번 터뜨리기', (s) => [s.bombs, 10], 120],
   ['props100', '옹기장이의 원수', '옹기·석등 100개 깨기', (s) => [s.props, 100], 120],
-  ['endless20', '끝없는 밤', '무한 모드에서 20분까지 버티기', (s) => [s.endlessBest, 1200], 600],
   ['dex', '요괴 도감 완성', '모든 요괴를 한 번씩 처치', () => [dexFoes().filter((id) => save.dex[id]).length, dexFoes().length], 500],
 ];
 const dexFoes = () => Object.keys(FOES).filter((id) => !FOES[id].prop);
@@ -1323,7 +1342,7 @@ function toast(html) {
 }
 function checkAch() {
   const s = save.stats;
-  if (G) { s.bestCombo = Math.max(s.bestCombo, G.comboBest); const sid = G.stage.id; s.best[sid] = Math.max(s.best[sid] || 0, Math.floor(G.t)); if (G.endless) s.endlessBest = Math.max(s.endlessBest, Math.floor(G.t)); }
+  if (G) { s.bestCombo = Math.max(s.bestCombo, G.comboBest); const sid = G.stage.id; s.best[sid] = Math.max(s.best[sid] || 0, Math.floor(G.t)); s.bestFloor = Math.max(s.bestFloor || 1, G.floor); }
   for (const [id, name, , prog, reward] of ACHS) {
     if (save.ach[id]) continue;
     const [cur, goal] = prog(s);
@@ -1342,7 +1361,7 @@ function comboBurst() {
   showBanner(`${G.comboNext - 100} 연격`, '연격 폭발');
   G.fx.push({ k: 'ring', x: p.x, y: p.y - 14, r: R, t: 0, dur: 0.5, col: '255,207,122' });
   G.fx.push({ k: 'pillar', x: p.x, y: p.y, r: 46, t: 0, dur: 0.5 });
-  hitArea(p.x, p.y - 14, R, 40 * G.S.might + G.t * 0.08, 'combo', 260);
+  hitArea(p.x, p.y - 14, R, 40 * G.S.might + depthT() * 0.08, 'combo', 260);
   G.gold += 10 * G.S.greed; hitstop(0.08); G.shake = Math.max(G.shake, 8); SND.chest();
 }
 function pickup(kind, x, y, v) { return { kind, x, y, v, mag: false, vx: 0, vy: 0, bob: Math.random() * TAU }; }
@@ -1357,7 +1376,7 @@ function dropGem(x, y, v) {
 // ---------------------------------------------------------------- player
 function hurtPlayer(dmg) {
   const p = G.p;
-  if (p.inv > 0 || G.won) return;
+  if (p.inv > 0 || G.won || G.descending) return;
   const d = Math.max(1, Math.round((dmg - G.S.armor) * (G.S.takenMul || 1)));
   p.hp -= d; p.inv = 0.6; p.hurtT = 0.25;
   G.shake = Math.max(G.shake, 6); hitstop(0.05);
@@ -1561,7 +1580,7 @@ function evoReady() {
   return G.weapons.filter((w) => !w.evo && w.lv >= W_MAX && (G.passives[WEAPONS[w.id].pair] || 0) > 0);
 }
 
-const screens = ['title', 'select', 'shop', 'levelup', 'pause', 'result', 'ach', 'dex', 'settings', 'victory', 'tree'];
+const screens = ['title', 'select', 'shop', 'levelup', 'pause', 'result', 'ach', 'dex', 'settings', 'tree'];
 function show(id) {
   for (const s of screens) $(s).hidden = s !== id;
   $('pauseBtn').hidden = $('dashBtn').hidden = $('treeBtn').hidden = !(id === null && mode === 'play');
@@ -1811,34 +1830,25 @@ function startRun() {
   SND.init(); SND.music(true);
   newRun(save.hero);
   mode = 'play'; show(null);
-  showBanner(G.stage.name, `${G.stage.sub} · 15분을 버텨라`);
+  showBanner(`지하 1층 · ${G.stage.name}`, '9분에 수문장이 나타난다 · 쓰러뜨리고 더 깊이 내려가라');
   last = performance.now();
-}
-function openVictory() {
-  if (mode === 'result') return;
-  mode = 'levelup';
-  show('victory');
-  setTimeout(() => $('vEndless').focus(), 30);
-}
-function goEndless() {
-  G.endless = true; G.won = false; G.endlessNext = G.t + 60; G.endlessLoop = 0;
-  mode = 'play'; show(null); last = performance.now();
-  showBanner('무한의 밤', '어둠의 군주들이 더 강해져 돌아온다');
 }
 function endRun(won) {
   if (mode === 'result') return;
   mode = 'result';
   checkAch();
-  const cleared = won || G.endless;
-  const coins = Math.floor((G.gold + G.kills * 0.05 + (cleared ? 200 : 0) + (G.endless ? (G.t - RUN_LEN) * 0.5 : 0)) * G.stage.gold);
+  const depth = G.floor, total = G.total;
+  const coins = Math.floor((G.gold + G.kills * 0.05 + (depth - 1) * 90) * G.stage.gold);
   save.gold += coins;
-  const rec = { t: Math.floor(G.t), kills: G.kills, won };
-  if (!save.best || rec.t > save.best.t || (won && !save.best.won)) save.best = rec;
+  save.stats.bestFloor = Math.max(save.stats.bestFloor || 1, depth);
+  const rec = { t: Math.floor(total), kills: G.kills, floor: depth };
+  const bf = (save.best && save.best.floor) || 1;
+  if (!save.best || depth > bf || (depth === bf && rec.t > save.best.t)) save.best = rec;
   persist();
-  $('rEyebrow').textContent = `${G.stage.name} · ${G.endless ? '무한의 밤' : won ? '승리' : '결과'}`;
-  $('rTitle').textContent = G.endless ? '끝없는 밤의 끝' : won ? '일식을 걷어냈다' : '어둠에 삼켜졌다';
-  $('rSub').textContent = G.endless ? `${G.hero.name}이(가) 일식을 걷어낸 뒤에도 ${fmtTime(G.t)}까지 싸웠다.` : won ? `${G.hero.name}이(가) 어둠의 군주 어둑시니를 쓰러뜨리고 아침을 되찾았다.` : `${G.hero.name}이(가) ${fmtTime(G.t)} 동안 버티다 쓰러졌다.`;
-  $('rStats').innerHTML = [['버틴 시간', fmtTime(G.t)], ['처치', fmt(G.kills)], ['레벨', G.lvl], ['얻은 엽전', fmt(coins)]]
+  $('rEyebrow').textContent = `${G.stage.name} · 지하 ${depth}층`;
+  $('rTitle').textContent = depth > 1 ? `지하 ${depth}층에서 쓰러졌다` : '어둠에 삼켜졌다';
+  $('rSub').textContent = depth > 1 ? `${G.hero.name}이(가) ${fmtTime(total)} 동안 ${depth - 1}개 층의 수문장을 쓰러뜨리며 내려갔다.` : `${G.hero.name}이(가) ${fmtTime(total)} 동안 버티다 쓰러졌다.`;
+  $('rStats').innerHTML = [['도달한 층', `지하 ${depth}층`], ['버틴 시간', fmtTime(total)], ['처치', fmt(G.kills)], ['레벨', G.lvl], ['얻은 엽전', fmt(coins)]]
     .map(([k, v]) => `<div class="stat"><span>${k}</span><b>${v}</b></div>`).join('');
   $('rDmg').innerHTML = buildTable(true);
   show('result');
@@ -2047,8 +2057,69 @@ function updateFx(dt) {
 }
 
 // ---------------------------------------------------------------- update
+// ---------------------------------------------------------------- descent
+function openDescent(x, y) {
+  const p = G.p, a = Math.atan2(y - p.y, x - p.x) || 0, d = clamp(Math.hypot(x - p.x, y - p.y), 140, 220);
+  G.portal = { x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d, t: 0, hold: 0 };
+  for (const g of G.gems) if (g.kind === 'xp' || g.kind === 'gold') g.mag = true;
+  later(1.5, () => { showBanner('하강의 문이 열렸다', `문 위에 잠시 서 있으면 지하 ${G.floor + 1}층으로 내려간다`); SND.horn(); });
+}
+const PORTAL_R = 44, PORTAL_HOLD = 1.1;
+function updatePortal(dt) {
+  const P = G.portal;
+  if (!P) return;
+  P.t += dt;
+  const d = Math.hypot(G.p.x - P.x, (G.p.y - P.y) / 0.6);
+  if (d < PORTAL_R && P.t > 1.2) {
+    P.hold += dt;
+    if (P.hold >= PORTAL_HOLD) { G.descending = 0.001; G.carry = null; SND.boom(); G.zpunch = 0.2; G.shake = 8; }
+  } else P.hold = Math.max(0, P.hold - dt * 2);
+  // embers spiral into the pit
+  if (G.fx.length < 520 && Math.random() < dt * 30) {
+    const a = Math.random() * TAU, r = PORTAL_R * rand(1.6, 2.4);
+    G.fx.push({ k: 'spark', x: P.x + Math.cos(a) * r, y: P.y + Math.sin(a) * r * 0.55, vx: -Math.cos(a) * r * 1.6 - Math.sin(a) * 60, vy: (-Math.sin(a) * r * 1.6 + Math.cos(a) * 60) * 0.55, t: 0, dur: 0.6, col: pick(['#c8a0ff', '#ffd88a', '#8a5aff']), sz: 3 });
+  }
+}
+function doDescend() {
+  // whatever is still lying around comes along: experience and coins now, chests on the next floor
+  const carry = { xp: 0, chests: [] };
+  for (const g of G.gems) {
+    if (g.kind === 'xp') carry.xp += g.v;
+    else if (g.kind === 'gold' || g.kind === 'goldbag') G.gold += g.v * G.S.greed;
+    else if (g.kind === 'chest') carry.chests.push(g.v);
+  }
+  G.carry = carry;
+  G.floor++;
+  save.stats.bestFloor = Math.max(save.stats.bestFloor || 1, G.floor);
+  G.stage = floorStage(G.floor); buildGround(G.stage);
+  G.t = 0; G.evIdx = 0; G.warned = {}; G.edgeWarn = null; G.eliteNext = 40; G.bloodIdx = 0; G.blood = 0;
+  G.propT = 2; G.spawnAcc = 0; G.flashT = 0; G.freezeT = 0;
+  G.foes.length = 0; G.ebul.length = 0; G.gems.length = 0; G.zones.length = 0; G.decals.length = 0; G.nums.length = 0;
+  G.fx = G.fx.filter((f) => f.k === 'flash');
+  G.boss = null; G.portal = null;
+  const p = G.p; p.hp = Math.min(p.maxhp, p.hp + p.maxhp * 0.3); p.inv = 2;
+  G.cam.x = p.x; G.cam.y = p.y;
+  persist();
+}
+function landDescent() {
+  const p = G.p, c = G.carry || { xp: 0, chests: [] };
+  G.carry = null;
+  G.fx.push({ k: 'shock', x: p.x, y: p.y, t: 0, dur: 0.7, R: 220, hitDone: true, dmg: 0 });
+  burst(p.x, p.y - 10, 26, '#c8a0ff', 260, 3);
+  G.shake = 10; SND.boom();
+  showBanner(`지하 ${G.floor}층 · ${G.stage.name}`, `요괴가 더 강해졌다 · 체력 30% 회복`);
+  c.chests.forEach((v, i) => G.gems.push(pickup('chest', p.x + (i - (c.chests.length - 1) / 2) * 40, p.y + 60, v)));
+  if (c.xp) gainXp(c.xp);
+}
 function update(dt) {
-  G.t += dt;
+  if (G.descending) { // falling through the gate: the screen goes black, the next floor is laid out, then it fades back in
+    G.descending += dt;
+    if (!G.carry && G.descending >= 0.75) doDescend();
+    if (G.descending >= 1.6) { G.descending = 0; landDescent(); }
+    updateFx(dt);
+    return;
+  }
+  G.t += dt; G.total += dt;
   G.popBudget = 10;
   G.achT = (G.achT || 0) + dt;
   if (G.achT >= 2) { G.achT = 0; checkAch(); }
@@ -2062,6 +2133,7 @@ function update(dt) {
   updateFoes(dt);
   updateFx(dt);
   updateGems(dt);
+  updatePortal(dt);
   for (let i = G.foes.length - 1; i >= 0; i--) if (G.foes[i].dead) { G.foes[i] = G.foes[G.foes.length - 1]; G.foes.pop(); }
 }
 
@@ -2098,6 +2170,7 @@ function render() {
   // ground effects
   for (const d of G.decals) drawDecal(d);
   for (const z of G.zones) drawZone(z);
+  drawPortal();
   const frost = wget('frost');
   if (frost) {
     const st = wstats(frost), R = 52 * st.area;
@@ -2192,7 +2265,7 @@ function render() {
   // eclipse darkness: a light pool around the hero, deepening as the night goes on
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   const px = (p.x - camX) * Z, py = (p.y - 20 - camY) * Z;
-  const night = 0.35 + 0.35 * Math.min(1, G.t / RUN_LEN);
+  const night = Math.min(0.88, 0.35 + 0.35 * Math.min(1, G.t / FLOOR_LEN) + (G.floor - 1) * 0.025 + (G.stage.voidsky ? 0.08 : 0));
   const vg = ctx.createRadialGradient(px, py, Math.min(SW, SH) * 0.22, px, py, Math.hypot(SW, SH) * 0.62);
   vg.addColorStop(0, 'rgba(10,4,16,0)'); vg.addColorStop(1, `rgba(10,4,16,${night})`);
   ctx.fillStyle = vg; ctx.fillRect(0, 0, SW, SH);
@@ -2207,6 +2280,17 @@ function render() {
   drawOffscreen(camX, camY, Z);
   for (const f of G.fx) if (f.k === 'flash') { ctx.fillStyle = `rgba(${f.col},${0.18 * (1 - f.t / f.dur)})`; ctx.fillRect(0, 0, SW, SH); }
   if (p.hurtT > 0) { ctx.fillStyle = `rgba(200,20,20,${p.hurtT * 0.6})`; ctx.fillRect(0, 0, SW, SH); }
+  if (G.descending) { // black out while falling, then fade back in on the new floor
+    const k = G.descending < 0.75 ? G.descending / 0.75 : Math.max(0, 1 - (G.descending - 0.75) / 0.85);
+    ctx.fillStyle = `rgba(4,2,8,${k})`; ctx.fillRect(0, 0, SW, SH);
+    if (G.descending > 0.5 && G.descending < 1.4) {
+      ctx.globalAlpha = Math.min(1, (G.descending - 0.5) * 4) * Math.min(1, (1.4 - G.descending) * 4);
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '700 34px "Gowun Batang", serif'; ctx.fillStyle = '#e9d7a8';
+      ctx.fillText(`지하 ${G.carry ? G.floor : G.floor + 1}층`, SW / 2, SH / 2 - 10);
+      ctx.font = '15px "Gowun Dodum", sans-serif'; ctx.fillStyle = '#b8a6d8'; ctx.fillText(G.stage.name, SW / 2, SH / 2 + 26);
+      ctx.globalAlpha = 1;
+    }
+  }
   drawHUD();
   if (joy.on) {
     ctx.strokeStyle = 'rgba(233,215,168,0.35)'; ctx.lineWidth = 2;
@@ -2226,6 +2310,16 @@ function drawWeather(camX, camY, Z) {
       gr.addColorStop(0, 'rgba(190,185,215,0.16)'); gr.addColorStop(1, 'rgba(190,185,215,0)');
       ctx.fillStyle = gr; ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.45, 0, 0, TAU); ctx.fill();
     }
+  }
+  if (st.voidsky) { // violet motes drifting up out of the dark
+    ctx.save(); ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 46; i++) {
+      const sp = 14 + hash(i, 4, 19) * 26, x = ((hash(i, 5, 19) * SW + Math.sin(G.t * 0.7 + i) * 24 - camX * Z * 0.25) % SW + SW) % SW;
+      const y = ((hash(i, 6, 19) * SH - G.t * sp - camY * Z * 0.25) % SH + SH) % SH, a = 0.25 + 0.25 * Math.sin(G.t * 2 + i);
+      ctx.fillStyle = i % 3 ? `rgba(170,110,255,${a})` : `rgba(255,120,210,${a})`;
+      ctx.beginPath(); ctx.arc(x, y, 1.2 + hash(i, 7, 19) * 2, 0, TAU); ctx.fill();
+    }
+    ctx.restore();
   }
   if (st.snow) {
     ctx.save(); ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -2268,8 +2362,53 @@ function drawDanger(px, py) {
   ctx.fillStyle = g; ctx.fillRect(0, 0, SW, SH);
 }
 // arrows on the screen edge for elites, bosses and chests out of view
+function drawPortal() {
+  const P = G.portal;
+  if (!P) return;
+  const k = Math.min(1, P.t / 0.9), R = PORTAL_R * (0.3 + 0.7 * k) * (1 + 0.04 * Math.sin(P.t * 5)), x = P.x, y = P.y;
+  // the pit
+  const gr = ctx.createRadialGradient(x, y, 0, x, y, R * 1.7);
+  gr.addColorStop(0, 'rgba(0,0,0,0.97)'); gr.addColorStop(0.45, 'rgba(30,8,60,0.92)'); gr.addColorStop(0.75, 'rgba(140,80,255,0.4)'); gr.addColorStop(1, 'rgba(140,80,255,0)');
+  ctx.fillStyle = gr; ctx.beginPath(); ctx.ellipse(x, y, R * 1.7, R * 1.7 * 0.55, 0, 0, TAU); ctx.fill();
+  ctx.save(); ctx.translate(x, y); ctx.scale(1, 0.55);
+  ctx.globalCompositeOperation = 'lighter';
+  // swirling arms
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 6; i++) {
+    const a0 = P.t * 2.6 + (i / 6) * TAU;
+    ctx.strokeStyle = i % 2 ? `rgba(200,150,255,${0.55 * k})` : `rgba(255,210,140,${0.35 * k})`; ctx.lineWidth = i % 2 ? 3 : 2;
+    ctx.beginPath();
+    for (let s = 0; s <= 18; s++) { const f = s / 18, a = a0 + f * 2.8, r = R * 1.35 * (1 - f * 0.88); if (s) ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); else ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
+    ctx.stroke();
+  }
+  // rune ring
+  ctx.rotate(-P.t * 0.7);
+  ctx.strokeStyle = `rgba(255,215,140,${0.75 * k})`; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(0, 0, R * 1.5, 0, TAU); ctx.stroke();
+  ctx.beginPath(); ctx.arc(0, 0, R * 1.62, 0, TAU); ctx.stroke();
+  ctx.fillStyle = `rgba(255,225,160,${0.9 * k})`;
+  for (let i = 0; i < 12; i++) {
+    ctx.save(); ctx.rotate((i / 12) * TAU); ctx.translate(R * 1.56, 0); ctx.rotate(Math.PI / 4);
+    ctx.fillRect(-2.5, -2.5, 5, 5); ctx.restore();
+  }
+  ctx.restore();
+  // light column
+  const bg = ctx.createLinearGradient(x, y, x, y - 170);
+  bg.addColorStop(0, `rgba(170,120,255,${0.32 * k})`); bg.addColorStop(1, 'rgba(170,120,255,0)');
+  ctx.fillStyle = bg; ctx.fillRect(x - R * 0.8, y - 170, R * 1.6, 170);
+  ctx.globalCompositeOperation = 'source-over';
+  // stand-on progress
+  if (P.hold > 0) {
+    ctx.strokeStyle = 'rgba(255,245,215,0.95)'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.ellipse(x, y, R * 1.85, R * 1.85 * 0.55, 0, -Math.PI / 2, -Math.PI / 2 + TAU * Math.min(1, P.hold / PORTAL_HOLD)); ctx.stroke();
+  }
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '700 12px "Gowun Batang", serif';
+  ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.8)'; const lab = `지하 ${G.floor + 1}층으로`;
+  ctx.globalAlpha = k; ctx.strokeText(lab, x, y - R * 1.2 - 14); ctx.fillStyle = '#e8d4ff'; ctx.fillText(lab, x, y - R * 1.2 - 14); ctx.globalAlpha = 1;
+}
 function drawOffscreen(camX, camY, Z) {
   const marks = [];
+  if (G.portal) marks.push([G.portal.x, G.portal.y, '#c8a0ff', 15]);
   for (const e of G.foes) if (e.elite || e.boss) marks.push([e.x, e.y - 20, e.boss ? '#ff4a3a' : '#ffcf7a', e.boss ? 13 : 9]);
   for (const g of G.gems) if (g.kind === 'chest') marks.push([g.x, g.y, '#7fe0ff', 9]);
   for (const [x, y, col, size] of marks) {
@@ -2852,7 +2991,17 @@ function drawHUD() {
   ctx.textAlign = 'center'; ctx.font = '700 26px "Gowun Batang", serif';
   ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,0.8)';
   const tt = fmtTime(Math.min(G.t, 5999));
-  ctx.strokeText(tt, SW / 2, 40); ctx.fillStyle = G.t >= RUN_LEN ? '#ff6a5a' : '#e9d7a8'; ctx.fillText(tt, SW / 2, 40);
+  ctx.strokeText(tt, SW / 2, 40); ctx.fillStyle = G.t >= FLOOR_LEN && !G.portal ? '#ff6a5a' : '#e9d7a8'; ctx.fillText(tt, SW / 2, 40);
+  { // which floor, and what is left to do on it
+    ctx.font = '700 12px "Gowun Batang", serif'; ctx.lineWidth = 3;
+    const fl = `지하 ${G.floor}층 · ${G.stage.name}`;
+    if (!G.boss) { ctx.strokeText(fl, SW / 2, 62); ctx.fillStyle = '#c8b8e8'; ctx.fillText(fl, SW / 2, 62); }
+    if (G.portal && !G.boss) {
+      ctx.font = '700 13px "Gowun Batang", serif'; const pl = '하강의 문이 열렸다';
+      ctx.strokeText(pl, SW / 2, 78); ctx.fillStyle = `rgba(210,180,255,${0.7 + 0.3 * Math.sin(G.t * 5)})`; ctx.fillText(pl, SW / 2, 78);
+    }
+    ctx.font = '700 26px "Gowun Batang", serif'; ctx.lineWidth = 4;
+  }
   // kills & coins
   ctx.font = '13px "Gowun Dodum", sans-serif'; ctx.textAlign = 'right';
   const right = SW - 56;
@@ -2878,7 +3027,7 @@ function drawHUD() {
     if (G.frenzy > 0) tags.push([`광폭 ${Math.ceil(G.frenzy)}초`, '#ff9a5a']);
     if (G.freezeT > 0) tags.push([`정지 ${Math.ceil(G.freezeT)}초`, '#9ee0ff']);
     ctx.textAlign = 'center'; ctx.font = '700 13px "Gowun Batang", serif'; ctx.lineWidth = 3;
-    tags.forEach(([t, c], i) => { const y = (G.boss ? 100 : 66) + i * 17; ctx.strokeText(t, SW / 2, y); ctx.fillStyle = c; ctx.fillText(t, SW / 2, y); });
+    tags.forEach(([t, c], i) => { const y = (G.boss ? 100 : G.portal ? 96 : 80) + i * 17; ctx.strokeText(t, SW / 2, y); ctx.fillStyle = c; ctx.fillText(t, SW / 2, y); });
   }
   // weapon & passive slots
   let x = pad, y = 24;
@@ -2934,7 +3083,7 @@ function drawTitleBackdrop() {
 // ---------------------------------------------------------------- menus
 function refreshTitle() {
   $('tGold').textContent = fmt(save.gold);
-  $('tBest').textContent = save.best ? `${fmtTime(save.best.t)} · ${fmt(save.best.kills)}처치${save.best.won ? ' · 승리' : ''}` : '—';
+  $('tBest').textContent = save.best ? `${save.best.floor ? `지하 ${save.best.floor}층 · ` : ''}${fmtTime(save.best.t)} · ${fmt(save.best.kills)}처치` : '—';
   const s = save.sound ? '소리 켜짐' : '소리 꺼짐';
   $('sndBtn').textContent = s; $('sndBtn2').textContent = s;
 }
@@ -2944,7 +3093,7 @@ function buildStages() {
     const open = stageOpen(st), b = document.createElement('button');
     b.className = 'stage' + (save.stage === st.id ? ' sel' : '') + (open ? '' : ' locked');
     const best = save.stats.best[st.id], clear = save.stats.clears[st.id];
-    b.innerHTML = `<span class="st-sub">${st.sub}</span><b>${st.name}</b><span class="st-diff">${'●'.repeat(st.diff)}${'○'.repeat(3 - st.diff)} · 엽전 ×${st.gold}</span>` +
+    b.innerHTML = `<span class="st-sub">${st.sub}</span><b>${st.name}</b><span class="st-diff">${'●'.repeat(st.diff)}${'○'.repeat(4 - st.diff)} · 엽전 ×${st.gold}</span>` +
       `<span class="st-desc">${open ? st.desc : '잠김 · ' + st.unlock.text}</span><span class="st-rec">${clear ? '정복함' : best ? '최고 ' + fmtTime(best) : '&nbsp;'}</span>`;
     b.onclick = () => { if (!open) { toast(`<small>잠긴 밤</small>${st.unlock.text}`); return; } save.stage = st.id; persist(); buildStages(); };
     box.appendChild(b);
@@ -3032,8 +3181,6 @@ $('optShake').onchange = (e) => { save.opt.shake = e.target.checked; persist(); 
 $('optNums').onchange = (e) => { save.opt.nums = e.target.checked; persist(); };
 $('optMusic').oninput = (e) => { save.opt.mvol = e.target.value / 100; SND.volume(); persist(); };
 $('optSfx').oninput = (e) => { save.opt.svol = e.target.value / 100; SND.volume(); persist(); };
-$('vEndless').onclick = goEndless;
-$('vEnd').onclick = () => endRun(true);
 $('startRun').onclick = startRun;
 $('refund').onclick = () => { save.gold += spentOnMeta(); save.up = {}; persist(); buildShop(); };
 for (const b of document.querySelectorAll('[data-back]')) b.onclick = () => { refreshTitle(); show('title'); };
@@ -3105,6 +3252,6 @@ async function boot() {
   requestAnimationFrame(frame);
 }
 // local testing hook: ?debug exposes the run state
-if (/[?&]debug/.test(location.search)) window.__eclipse = { get G() { return G; }, setT(t) { G.t = t; G.evIdx = EVENTS.findIndex((e) => e.t >= t); if (G.evIdx < 0) G.evIdx = EVENTS.length; } };
+if (/[?&]debug/.test(location.search)) window.__eclipse = { get G() { return G; }, setT(t) { G.t = t; G.evIdx = EVENTS.findIndex((e) => e.t >= t); if (G.evIdx < 0) G.evIdx = EVENTS.length; }, descend() { G.descending = 0.001; G.carry = null; }, killWarden() { const e = G.foes.find((f) => f.warden && !f.dead); if (e) killFoe(e, 'test'); return !!e; } };
 boot();
 })();

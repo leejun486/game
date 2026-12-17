@@ -169,8 +169,9 @@ h2 { font-size: clamp(22px, 4vw, 30px); }
 #toast.on { opacity: 1; transform: translate(-50%, 0); }
 #toast small { display: block; font-family: var(--f-ui); font-size: 11px; letter-spacing: 0.25em; color: var(--gold-2); }
 #toast em { font-style: normal; color: var(--corona); margin-left: 8px; }
-.stages { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-@media (max-width: 620px) { .stages { grid-template-columns: 1fr; } }
+.stages { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 860px) { .stages { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 480px) { .stages { grid-template-columns: 1fr; } }
 .stage { display: flex; flex-direction: column; gap: 3px; text-align: left; border: 1px solid var(--line); background: rgba(0, 0, 0, 0.25); border-radius: 3px; padding: 10px 12px; }
 .stage b { font-family: var(--f-display); font-size: 17px; color: var(--gold); }
 .stage .st-sub { font-size: 11px; letter-spacing: 0.2em; color: var(--gold-2); }
@@ -241,7 +242,7 @@ h2 { font-size: clamp(22px, 4vw, 30px); }
   <div class="sheet">
     <div class="eclipse" aria-hidden="true"></div>
     <h1>이클립스 서바이버<small>일식의 밤</small></h1>
-    <p class="sub">해가 삼켜진 15분. 몰려드는 요괴를 베어 넘기고, 마지막에 나타나는 어둠의 군주를 쓰러뜨려라.</p>
+    <p class="sub">해가 삼켜진 땅 아래로. 층마다 10분을 버티고 수문장을 쓰러뜨려 하강의 문을 열어라. 얼마나 깊이 내려갈 수 있을까.</p>
     <div class="row" style="justify-content:center">
       <button class="btn primary" id="goSelect">출정</button>
       <button class="btn" id="goShop">영구 강화</button>
@@ -338,16 +339,6 @@ h2 { font-size: clamp(22px, 4vw, 30px); }
   </div>
 </section>
 
-<section class="screen" id="victory" hidden>
-  <div class="sheet">
-    <div><div class="eyebrow">어둑시니 처치</div><h2>일식이 걷혔다</h2></div>
-    <p class="sub">아침을 맞이하고 결과를 볼 수도 있고, 남은 어둠 속으로 계속 싸워 들어갈 수도 있다. 무한의 밤에서는 2분마다 어둠의 군주들이 더 강해져 돌아오고, 버틴 시간만큼 엽전을 더 받는다.</p>
-    <div class="row">
-      <button class="btn primary" id="vEndless">무한의 밤으로</button>
-      <button class="btn" id="vEnd">아침을 맞이한다</button>
-    </div>
-  </div>
-</section>
 
 <section class="screen" id="ach" hidden>
   <div class="sheet">
