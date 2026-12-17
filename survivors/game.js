@@ -294,7 +294,55 @@ const floorStage = (n) => STAGES[(G.startIdx + n - 1) % STAGES.length];
 // how deep into the night it feels: floor time plus five minutes for every floor already cleared
 const depthT = () => G.t + (G.floor - 1) * 300;
 function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* ignore */ } }
-const mlv = (k) => save.up[k] || 0;
+// ---------------------------------------------------------------- the lasting tree (bought with 엽전 between runs)
+const PT_BRANCHES = [
+  { name: '무력', col: '#ff8a6a', icon: 'sword', nodes: [['might', '공격 수련'], ['might', '공격 수련'], ['crit', '날카로운 눈', 1], ['might', '공격 수련'], ['might', '공격 수련'], ['wlv', '숙련된 손', 1], ['might', '패왕의 기세', 1]] },
+  { name: '체력', col: '#7dffa8', icon: 'heart-drop', nodes: [['vigor', '체력 수련'], ['vigor', '체력 수련'], ['guard', '철갑', 1], ['vigor', '체력 수련'], ['vigor', '체력 수련'], ['revive', '환생 부적', 1], ['vigor', '불굴의 몸', 1]] },
+  { name: '신법', col: '#8ac8ff', icon: 'sprint', nodes: [['haste', '경공술'], ['magnet', '흡혼술'], ['dash', '축지법', 1], ['haste', '경공술'], ['magnet', '흡혼술'], ['dash', '축지법', 1], ['haste', '바람의 발', 1]] },
+  { name: '수련', col: '#c8a0ff', icon: 'spellbook', nodes: [['growth', '참선'], ['growth', '참선'], ['pts', '선견지명', 1], ['growth', '참선'], ['growth', '참선'], ['pts', '깨달음의 씨앗', 1], ['growth', '대오각성', 1]] },
+  { name: '운명', col: '#ffd76a', icon: 'star', nodes: [['greed', '보부상 인연'], ['reroll', '점괘'], ['banish', '봉인술', 1], ['greed', '보부상 인연'], ['gold0', '노잣돈'], ['luck', '길몽', 1], ['greed', '거상의 운', 1]] },
+];
+const PT_CROSS = [['magnet', '흡혼술'], ['reroll', '점괘'], ['gold0', '노잣돈'], ['banish', '봉인술'], ['reroll', '점괘']];
+const PT_DESC = {
+  might: '공격력 +5%', vigor: '최대 체력 +20', haste: '이동 속도 +5%', magnet: '줍는 거리 +15%', growth: '경험치 +5%', greed: '엽전 +15%',
+  revive: '쓰러지면 한 번 되살아난다', luck: '레벨업 선택지 +1', reroll: '판마다 다시 뽑기 +1', banish: '판마다 봉인 +1',
+  crit: '치명타 확률 +3%', wlv: '시작 무기가 Lv.2로 시작', guard: '방어 +1', dash: '질주 재사용 -15%', pts: '판을 시작할 때 스킬 트리 포인트 +1', gold0: '판을 시작할 때 엽전 40냥',
+};
+const PT = (() => {
+  const T = { root: { id: 'root', a: 0, r: 0, links: [], k: null, name: '수련의 뿌리', cost: 0 } };
+  const link = (a, b) => { T[a].links.push(b); T[b].links.push(a); };
+  const nb = PT_BRANCHES.length;
+  PT_BRANCHES.forEach((B, i) => {
+    const a = -Math.PI / 2 + (i * TAU) / nb;
+    B.nodes.forEach(([k, name, big], d) => {
+      const id = `p${i}_${d}`;
+      T[id] = { id, a, r: 1.9 + d * 1.32, links: [], k, name, big: !!big, branch: i, cost: Math.round((50 + d * 45) * (big ? 1.8 : 1) / 10) * 10 };
+      link(id, d ? `p${i}_${d - 1}` : 'root');
+    });
+  });
+  PT_CROSS.forEach(([k, name], i) => { // bridges between neighbouring branches
+    const id = `x${i}`, a = -Math.PI / 2 + ((i + 0.5) * TAU) / nb;
+    T[id] = { id, a, r: 1.9 + 2.6 * 1.32, links: [], k, name, cost: 220, cross: true };
+    link(id, `p${i}_2`); link(id, `p${(i + 1) % nb}_3`);
+  });
+  return T;
+})();
+let metaLv = {};
+function refreshMeta() {
+  metaLv = {};
+  for (const id of save.ptree) { const n = PT[id]; if (n && n.k) metaLv[n.k] = (metaLv[n.k] || 0) + 1; }
+}
+const mlv = (k) => metaLv[k] || 0;
+const ptOpen = (id) => !save.ptree.includes(id) && PT[id].links.some((l) => save.ptree.includes(l));
+if (!Array.isArray(save.ptree)) { // the old upgrade list becomes the tree: hand back what was spent on it
+  let spent = 0;
+  for (const [id, m] of Object.entries(META)) for (let i = 0; i < (save.up[id] || 0); i++) spent += m.cost * (i + 1);
+  save.gold += spent; save.up = {}; save.ptree = ['root'];
+  if (spent) save.ptRefund = spent;
+}
+save.ptree = save.ptree.filter((id) => PT[id]);
+if (!save.ptree.includes('root')) save.ptree.unshift('root');
+refreshMeta();
 
 // ---------------------------------------------------------------- assets
 const IMG = {};
@@ -479,7 +527,7 @@ function buildGround(stage = STAGES[0]) {
     g.fillRect(x, y, 2, 2);
   }
   groundPat = ctx.createPattern(c, 'repeat');
-  terrainCache.clear();
+  terrainCache.clear(); nearCache.clear();
 }
 const CHUNK = 320;
 // terrain: a bog that drags at the feet, boulders nobody walks through, bamboo groves that slow the horde
@@ -516,16 +564,29 @@ function terrainIn(cx, cy) {
       t.push(a);
     }
   }
-  if (terrainCache.size > 3000) terrainCache.clear();
+  if (terrainCache.size > 3000) { terrainCache.clear(); nearCache.clear(); }
   terrainCache.set(key, t);
   return t;
 }
 // what ground the body stands on (bit mask), pushing it out of any boulder it walked into
+const nearCache = new Map();
+function terrainNear(cx, cy) { // everything that can reach into this chunk, gathered once
+  if (G.room) return [];
+  const key = (cx + 5000) * 10007 + cy + 5000;
+  let t = nearCache.get(key);
+  if (t) return t;
+  t = [];
+  for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (const a of terrainIn(cx + dx, cy + dy)) t.push(a);
+  if (nearCache.size > 3000) nearCache.clear();
+  nearCache.set(key, t);
+  return t;
+}
 function terrainHit(o, r) {
-  const cx = Math.floor(o.x / CHUNK), cy = Math.floor(o.y / CHUNK);
+  const near = terrainNear(Math.floor(o.x / CHUNK), Math.floor(o.y / CHUNK));
   let m = 0;
-  for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
-    for (const a of terrainIn(cx + dx, cy + dy)) {
+  if (!near.length) return 0;
+  {
+    for (const a of near) {
       if (a.kind === 'rock') {
         const ox = o.x - a.x, oy = (o.y - a.y) * 1.4, d = Math.hypot(ox, oy), rr = a.r + r;
         if (d < rr) { const k = d > 0.01 ? (rr - d) / d : 1; o.x += ox * k; o.y += (oy * k) / 1.4; }
@@ -537,7 +598,8 @@ function terrainHit(o, r) {
   }
   return m;
 }
-function groundMask(x, y) { const o = { x, y }; return terrainHit(o, 0); }
+const probe = { x: 0, y: 0 };
+function groundMask(x, y) { probe.x = x; probe.y = y; return terrainHit(probe, 0); }
 function drawProp(kind, x, y, r) {
   if (kind === 0) { // stones
     ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(x, y + 3, 10 * r, 4 * r, 0, 0, TAU); ctx.fill();
@@ -614,6 +676,8 @@ function newRun(heroId) {
     combo: 0, comboT: 0, comboBest: 0, comboNext: 100, heartT: 0, flashT: 0,
   };
   addWeapon(hero.weapon);
+  G.weapons[0].lv += mlv('wlv');
+  G.treePts = mlv('pts'); G.gold = 40 * mlv('gold0');
   recalc(true);
   G.p.hp = G.S.maxhp;
 }
@@ -638,10 +702,10 @@ function recalc(first) {
   S.magnet = 56 * (1 + 0.35 * pv('magnet') + 0.15 * mlv('magnet'));
   S.maxhp = (h.hp + 20 * mlv('vigor')) * (1 + 0.2 * pv('vigor'));
   S.regen = 0.3 * pv('vigor') + (h.regen || 0);
-  S.armor = pv('armor') + h.armor;
+  S.armor = pv('armor') + h.armor + mlv('guard');
   S.growth = 1 + 0.08 * pv('growth') + 0.05 * mlv('growth');
   S.greed = 1 + 0.15 * mlv('greed');
-  S.crit = 0.06 + 0.05 * pv('crit') + (h.crit || 0);
+  S.crit = 0.06 + 0.05 * pv('crit') + (h.crit || 0) + 0.03 * mlv('crit');
   S.dur = 1 + 0.12 * pv('dur');
   S.vel = 1 + 0.12 * pv('velocity');
   S.might *= mods.dmgMul; S.maxhp *= mods.hpMul; S.speed *= mods.speedMul; S.cd *= mods.cdMul; S.takenMul = mods.takenMul;
@@ -1583,7 +1647,7 @@ function updatePlayer(dt) {
   if (G.wantDash && p.dashCd <= 0) {
     G.wantDash = false;
     if (l > 0.05) { p.ax = mx / l; p.ay = my / l; }
-    p.dashT = 0.2; p.dashCd = 1.4; p.inv = Math.max(p.inv, 0.32); p.ddx = p.ax; p.ddy = p.ay;
+    p.dashT = 0.2; p.dashCd = 1.4 * Math.pow(0.85, mlv('dash')); p.inv = Math.max(p.inv, 0.32); p.ddx = p.ax; p.ddy = p.ay;
     SND.dash(); G.fx.push({ k: 'ring', x: p.x, y: p.y - 10, r: 34, t: 0, dur: 0.25, col: '200,230,255' });
   }
   G.wantDash = false;
@@ -2396,7 +2460,7 @@ function updatePet(dt) {
     if (hit) {
       hitArea(b.x, b.y + 12, b.R, b.dmg, 'pet', 120);
       G.fx.push({ k: 'boom', x: b.x, y: b.y, r: b.R, t: 0, dur: 0.25, col: '255,140,50' });
-      burst(b.x, b.y, 6, '#ffb060', 160, 2);
+      if (G.fx.length < 400) burst(b.x, b.y, 3, '#ffb060', 160, 2);
       G.petShots[i] = G.petShots[G.petShots.length - 1]; G.petShots.pop();
     }
   }
@@ -2481,8 +2545,7 @@ function updateFusions(dt) {
         hitArea(x, y - 10, R, 140 * m, wid, 320);
         G.fx.push({ k: 'boom', x, y: y - 10, r: R, t: 0, dur: 0.45, col: '255,170,60' });
         G.fx.push({ k: 'ring', x, y: y - 10, r: R * 1.2, t: 0, dur: 0.45, col: '255,220,140' });
-        G.fx.push({ k: 'flash', t: 0, dur: 0.2, col: '255,190,100' });
-        burst(x, y - 10, 30, '#ffcf70', 340, 3);
+        burst(x, y - 10, 16, '#ffcf70', 340, 3);
         G.shake = Math.max(G.shake, 12); G.zpunch = 0.08; SND.boom();
       });
     } else if (f.id === 'blades') {
@@ -2490,7 +2553,7 @@ function updateFusions(dt) {
       for (let i = 0; i < n; i++) {
         const a = Math.random() * TAU, r = rand(60, 280) * G.S.area, x = p.x + Math.cos(a) * r, y = p.y + Math.sin(a) * r * 0.8, d = i * 0.035;
         G.ffx.push({ k: 'blade', x, y, t: -d, dur: 0.32, sword: i % 2 === 0 });
-        later(d + 0.22, () => { hitArea(x, y - 8, 30, 40 * m, wid, 90); burst(x, y - 6, 4, '#e8f0ff', 140, 2); });
+        later(d + 0.22, () => { hitArea(x, y - 8, 30, 40 * m, wid, 90); if (i % 3 === 0) burst(x, y - 6, 3, '#e8f0ff', 140, 2); });
       }
       later(0.3, () => SND.zap());
     } else if (f.id === 'zero') {
@@ -2511,7 +2574,7 @@ function drawFusionFx() {
     if (f.k === 'xslash') { // a huge blade of light with lightning crawling along it
       const ux = Math.cos(f.a), uy = Math.sin(f.a), L = f.L * Math.min(1, k * 4), a = 1 - k;
       ctx.globalCompositeOperation = 'lighter';
-      ctx.strokeStyle = `rgba(140,200,255,${0.5 * a})`; ctx.lineWidth = 34 * (1 - k * 0.6); ctx.lineCap = 'round';
+      ctx.strokeStyle = `rgba(140,200,255,${0.5 * a})`; ctx.lineWidth = 22 * (1 - k * 0.6); ctx.lineCap = 'round';
       ctx.beginPath(); ctx.moveTo(f.x - ux * L, f.y - uy * L); ctx.lineTo(f.x + ux * L, f.y + uy * L); ctx.stroke();
       ctx.strokeStyle = `rgba(255,255,255,${0.9 * a})`; ctx.lineWidth = 8 * (1 - k * 0.5);
       ctx.beginPath(); ctx.moveTo(f.x - ux * L, f.y - uy * L); ctx.lineTo(f.x + ux * L, f.y + uy * L); ctx.stroke();
@@ -4107,22 +4170,77 @@ function animateHeroes() {
     drawSprite(sh, 48, 92, info.smooth ? info.hero * 1.45 : info.F === 96 ? 1.45 : 1.5, 10, 1 + Math.floor(t * (info.wfps || 9)) % info.walk, null, g);
   }
 }
-function buildShop() {
-  $('sGold').textContent = fmt(save.gold);
-  const box = $('shopList'); box.innerHTML = '';
-  for (const [id, m] of Object.entries(META)) {
-    const lv = mlv(id), maxed = lv >= m.max, cost = m.cost * (lv + 1);
-    const b = document.createElement('button');
-    b.className = 'card'; b.disabled = maxed || save.gold < cost;
-    b.innerHTML = `<img src="${ICON(m.icon)}" alt=""><div class="nm">${m.name}</div><div class="cost">${maxed ? '완료' : cost + '냥'}</div><div class="ds">${m.desc}<div class="pips">${Array.from({ length: m.max }, (_, i) => `<i class="${i < lv ? 'on' : ''}"></i>`).join('')}</div></div>`;
-    b.onclick = () => { if (save.gold >= cost && !maxed) { save.gold -= cost; save.up[id] = lv + 1; persist(); SND.init(); SND.gold(); buildShop(); } };
-    box.appendChild(b);
+let ptSel = null;
+function ptLayout() {
+  const cv = $('ptCv'), wrap = cv.parentElement, size = Math.min(wrap.clientWidth || 600, 600), dpr = Math.min(2, window.devicePixelRatio || 1);
+  if (cv.width !== Math.round(size * dpr)) { cv.width = cv.height = Math.round(size * dpr); cv.style.width = cv.style.height = size + 'px'; }
+  return { size, dpr, u: size / 24.5, cx: size / 2, cy: size / 2 + size * 0.02 };
+}
+const ptPos = (n, L) => [L.cx + Math.cos(n.a) * n.r * L.u, L.cy + Math.sin(n.a) * n.r * L.u];
+const ptRad = (n, L) => L.u * (n.id === 'root' ? 0.85 : n.big ? 0.62 : 0.46);
+function drawPTree() {
+  if ($('shop').hidden) return;
+  const cv = $('ptCv'), L = ptLayout(), g = cv.getContext('2d'), t = performance.now() / 1000;
+  g.setTransform(L.dpr, 0, 0, L.dpr, 0, 0); g.clearRect(0, 0, L.size, L.size);
+  g.font = `700 ${Math.round(L.u * 0.62)}px "Gowun Batang", serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  PT_BRANCHES.forEach((b, i) => { const a = -Math.PI / 2 + (i * TAU) / PT_BRANCHES.length, r = 11.4 * L.u; g.fillStyle = b.col; g.fillText(b.name, L.cx + Math.cos(a) * r, L.cy + Math.sin(a) * r * 0.96); });
+  for (const n of Object.values(PT)) for (const l of n.links) {
+    if (l < n.id) continue;
+    const [x1, y1] = ptPos(n, L), [x2, y2] = ptPos(PT[l], L), on = save.ptree.includes(n.id) && save.ptree.includes(l);
+    g.strokeStyle = on ? '#ffcf7a' : 'rgba(233,215,168,0.18)'; g.lineWidth = on ? 3 : 1.5;
+    g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke();
+  }
+  for (const n of Object.values(PT)) {
+    const [x, y] = ptPos(n, L), r = ptRad(n, L), have = save.ptree.includes(n.id), open = ptOpen(n.id), afford = open && save.gold >= n.cost;
+    const col = n.id === 'root' ? '#ffcf7a' : n.cross ? '#c9c1d8' : PT_BRANCHES[n.branch].col;
+    if (have) { const gr = g.createRadialGradient(x, y, r * 0.3, x, y, r * 2); gr.addColorStop(0, 'rgba(255,207,122,0.45)'); gr.addColorStop(1, 'rgba(255,207,122,0)'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, r * 2, 0, TAU); g.fill(); }
+    g.beginPath();
+    if (n.big) { for (let k = 0; k < 8; k++) { const a = (k / 8) * TAU + Math.PI / 8; g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } g.closePath(); } else g.arc(x, y, r, 0, TAU);
+    g.fillStyle = have ? '#2a2016' : '#0e0b12'; g.fill();
+    g.lineWidth = n.big ? 3 : 2;
+    g.strokeStyle = have ? '#ffcf7a' : afford ? `rgba(255,255,255,${0.55 + 0.45 * Math.sin(t * 5)})` : open ? 'rgba(233,215,168,0.6)' : 'rgba(233,215,168,0.25)'; g.stroke();
+    if (n.big || n.id === 'root') { g.lineWidth = 1.5; g.strokeStyle = col; g.beginPath(); g.arc(x, y, r * 0.78, 0, TAU); g.stroke(); }
+    const ic = n.id === 'root' ? 'sparkles' : META[n.k] ? META[n.k].icon : PT_BRANCHES[n.branch] ? PT_BRANCHES[n.branch].icon : 'star';
+    const im = icon(n.k === 'crit' ? 'sk_k_rage' : n.k === 'wlv' ? 'sk_k_charge' : n.k === 'guard' ? 'scroll-armor' : n.k === 'dash' ? 'sprint' : n.k === 'pts' ? 'spellbook' : n.k === 'gold0' ? 'gold' : ic), sz = r * 1.2;
+    if (im.complete && im.naturalWidth) { g.globalAlpha = have ? 1 : open ? 0.85 : 0.35; g.drawImage(im, x - sz / 2, y - sz / 2, sz, sz); g.globalAlpha = 1; }
+    if (ptSel === n.id) { g.strokeStyle = '#ffffff'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, r + 5, 0, TAU); g.stroke(); }
   }
 }
-function spentOnMeta() { let s = 0; for (const [id, m] of Object.entries(META)) for (let i = 0; i < mlv(id); i++) s += m.cost * (i + 1); return s; }
+function ptInfo() {
+  $('sGold').textContent = fmt(save.gold);
+  const n = ptSel && PT[ptSel], take = $('ptTake');
+  if (!n) {
+    $('ptInfo').innerHTML = save.ptRefund ? `예전 영구 강화에 쓴 엽전 <b>${fmt(save.ptRefund)}냥</b>을 돌려받았다. 이제 가운데 뿌리에서 이어진 칸부터 엽전으로 찍는다.` : '가운데 <b>수련의 뿌리</b>에서 이어진 칸부터 엽전으로 찍는다. 큰 팔각형은 특별한 능력이다.';
+    take.disabled = true; take.textContent = '배우기'; return;
+  }
+  if (n.id === 'root') { $('ptInfo').innerHTML = '<b>수련의 뿌리</b><br>모든 길이 여기서 시작된다.'; take.disabled = true; return; }
+  const have = save.ptree.includes(n.id), open = ptOpen(n.id);
+  const state = have ? '이미 배웠다' : open ? (save.gold >= n.cost ? '배울 수 있다' : `엽전이 모자란다 (보유 ${fmt(save.gold)}냥)`) : '배운 칸과 이어진 칸부터 배울 수 있다';
+  $('ptInfo').innerHTML = `<b>${n.name}</b> <span class="tk">${n.big ? '특별' : n.cross ? '연결' : PT_BRANCHES[n.branch].name}</span><br>${PT_DESC[n.k]} · 지금 ${mlv(n.k)}단계<br><span class="ts">${state}</span>`;
+  take.textContent = have ? '배움' : `배우기 · ${n.cost}냥`;
+  take.disabled = !(open && save.gold >= n.cost);
+}
+function ptClick(ev) {
+  const cv = $('ptCv'), rect = cv.getBoundingClientRect(), L = ptLayout(), mx = ev.clientX - rect.left, my = ev.clientY - rect.top;
+  let best = null, bd = 1e9;
+  for (const n of Object.values(PT)) { const [x, y] = ptPos(n, L), d = Math.hypot(x - mx, y - my); if (d < bd && d < ptRad(n, L) + 10) { bd = d; best = n.id; } }
+  if (best && best === ptSel && ptOpen(best) && save.gold >= PT[best].cost) { ptTake(); return; }
+  ptSel = best; drawPTree(); ptInfo();
+}
+function ptTake() {
+  const n = PT[ptSel];
+  if (!n || !ptOpen(n.id) || save.gold < n.cost) return;
+  save.gold -= n.cost; save.ptree.push(n.id); delete save.ptRefund; refreshMeta(); persist();
+  SND.init(); SND.gold(); if (n.big) { SND.level(); toast(`<small>영구 트리</small>${n.name} · ${PT_DESC[n.k]}`); }
+  drawPTree(); ptInfo();
+}
+function spentOnMeta() { let s = 0; for (const id of save.ptree) s += PT[id] ? PT[id].cost : 0; return s; }
+function buildShop() { ptSel = null; drawPTree(); ptInfo(); }
+$('ptCv').addEventListener('click', ptClick);
+$('ptTake').onclick = ptTake;
 
 $('goSelect').onclick = () => { SND.init(); buildHeroes(); show('select'); setTimeout(() => $('startRun').focus(), 30); };
-$('goShop').onclick = () => { buildShop(); show('shop'); };
+$('goShop').onclick = () => { show('shop'); buildShop(); };
 $('goAch').onclick = () => { buildAch(); show('ach'); };
 $('goDex').onclick = () => { show('dex'); setTimeout(buildDex, 10); };
 $('goSettings').onclick = () => { settingsBack = 'title'; buildSettings(); show('settings'); };
@@ -4133,7 +4251,7 @@ $('optNums').onchange = (e) => { save.opt.nums = e.target.checked; persist(); };
 $('optMusic').oninput = (e) => { save.opt.mvol = e.target.value / 100; SND.volume(); persist(); };
 $('optSfx').oninput = (e) => { save.opt.svol = e.target.value / 100; SND.volume(); persist(); };
 $('startRun').onclick = startRun;
-$('refund').onclick = () => { save.gold += spentOnMeta(); save.up = {}; persist(); buildShop(); };
+$('refund').onclick = () => { save.gold += spentOnMeta(); save.ptree = ['root']; refreshMeta(); persist(); buildShop(); };
 for (const b of document.querySelectorAll('[data-back]')) b.onclick = () => { refreshTitle(); show('title'); };
 function toggleSound() { save.sound = !save.sound; persist(); refreshTitle(); SND.init(); SND.music(save.sound && (mode === 'play' || mode === 'pause' || mode === 'levelup')); }
 $('sndBtn').onclick = toggleSound; $('sndBtn2').onclick = toggleSound;
@@ -4185,6 +4303,7 @@ function frame(now) {
   render();
   animateHeroes();
   drawTree();
+  drawPTree();
   requestAnimationFrame(frame);
 }
 
@@ -4203,6 +4322,6 @@ async function boot() {
   requestAnimationFrame(frame);
 }
 // local testing hook: ?debug exposes the run state
-if (/[?&]debug/.test(location.search)) window.__eclipse = { get G() { return G; }, setT(t) { G.t = t; G.evIdx = EVENTS.findIndex((e) => e.t >= t); if (G.evIdx < 0) G.evIdx = EVENTS.length; }, descend() { G.descending = 0.001; G.carry = null; }, spawn(id, opt = {}, dx = 120, dy = 0, aff) { const e = spawnFoe(id, G.p.x + dx, G.p.y + dy, opt); if (aff) { e.aff = aff; e.shield = 0; if (aff.includes('shielded')) e.shield = e.shieldMax = e.hp * 0.6; } return e.hp; }, drawPet(g, id) { drawPetBody(g, id, 0, 0, 1, 0.4, true); }, apply(o) { applyOption(o); }, chest(n) { openChest(n); }, addW(id, lv, evo) { if (!wget(id)) addWeapon(id); const w = wget(id); w.lv = lv; w.evo = !!evo; recalc(); }, terrain(cx, cy) { return terrainIn(cx, cy); }, killWarden() { const e = G.foes.find((f) => f.warden && !f.dead); if (e) killFoe(e, 'test'); return !!e; } };
+if (/[?&]debug/.test(location.search)) window.__eclipse = { get G() { return G; }, setT(t) { G.t = t; G.evIdx = EVENTS.findIndex((e) => e.t >= t); if (G.evIdx < 0) G.evIdx = EVENTS.length; }, descend() { G.descending = 0.001; G.carry = null; }, spawn(id, opt = {}, dx = 120, dy = 0, aff) { const e = spawnFoe(id, G.p.x + dx, G.p.y + dy, opt); if (aff) { e.aff = aff; e.shield = 0; if (aff.includes('shielded')) e.shield = e.shieldMax = e.hp * 0.6; } return e.hp; }, PT, drawPet(g, id) { drawPetBody(g, id, 0, 0, 1, 0.4, true); }, apply(o) { applyOption(o); }, chest(n) { openChest(n); }, addW(id, lv, evo) { if (!wget(id)) addWeapon(id); const w = wget(id); w.lv = lv; w.evo = !!evo; recalc(); }, terrain(cx, cy) { return terrainIn(cx, cy); }, killWarden() { const e = G.foes.find((f) => f.warden && !f.dead); if (e) killFoe(e, 'test'); return !!e; } };
 boot();
 })();

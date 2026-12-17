@@ -147,7 +147,7 @@ h2 { font-size: clamp(22px, 4vw, 30px); }
 #treeBtn.has { border-color: var(--corona); color: #1a120a; background: var(--corona); animation: treepulse 1s ease-in-out infinite; }
 @keyframes treepulse { 50% { box-shadow: 0 0 14px rgba(255, 207, 122, 0.9); } }
 .treewrap { display: flex; justify-content: center; }
-#treeCv { max-width: 100%; touch-action: manipulation; cursor: pointer; }
+#treeCv, #ptCv { max-width: 100%; touch-action: manipulation; cursor: pointer; }
 .treeinfo { min-height: 4.2em; line-height: 1.6; color: var(--hanji); font-size: 14px; border-top: 1px solid var(--line); padding-top: 10px; }
 .treeinfo b { font-family: var(--f-display); color: var(--gold); font-size: 16px; }
 .treeinfo .tk { font-size: 11px; color: var(--gold-2); letter-spacing: 0.15em; margin-left: 6px; }
@@ -245,7 +245,7 @@ h2 { font-size: clamp(22px, 4vw, 30px); }
     <p class="sub">해가 삼켜진 땅 아래로. 층마다 10분을 버티고 수문장을 쓰러뜨려 하강의 문을 열어라. 얼마나 깊이 내려갈 수 있을까.</p>
     <div class="row" style="justify-content:center">
       <button class="btn primary" id="goSelect">출정</button>
-      <button class="btn" id="goShop">영구 강화</button>
+      <button class="btn" id="goShop">영구 트리</button>
       <button class="btn" id="goAch">업적</button>
       <button class="btn" id="goDex">요괴 도감</button>
     </div>
@@ -274,12 +274,13 @@ h2 { font-size: clamp(22px, 4vw, 30px); }
 <section class="screen" id="shop" hidden>
   <div class="sheet">
     <div class="row" style="justify-content:space-between;align-items:end">
-      <div><div class="eyebrow">영구 강화</div><h2>엽전으로 몸을 단련한다</h2></div>
+      <div><div class="eyebrow">영구 트리</div><h2>엽전으로 닦는 수련의 길</h2></div>
       <div class="purse">보유 엽전 <b id="sGold">0</b></div>
     </div>
-    <div class="shop" id="shopList"></div>
+    <div class="treewrap"><canvas id="ptCv" aria-label="영구 트리"></canvas></div>
+    <div class="treeinfo" id="ptInfo"></div>
     <div class="row" style="justify-content:space-between">
-      <button class="btn ghost" id="refund">모두 되돌리기</button>
+      <div class="row"><button class="btn primary" id="ptTake" disabled>배우기</button><button class="btn ghost" id="refund">모두 되돌리기</button></div>
       <button class="btn" data-back>돌아가기</button>
     </div>
   </div>
