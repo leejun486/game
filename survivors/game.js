@@ -27,11 +27,11 @@ const ICON = (n) => `${BASE}assets/icons/${n}.svg`;
 // hero sheets also carry diagonal rows 21-40 (row 21 + floor(row/4)*4 + diag)
 const SHEETS = {
   // code-drawn pixel heroes (tools/build_px_heroes.py): 32px chibi cells, kept crisp
-  px_knight: { F: 32, foot: 2, walk: 6, wfps: 10, hero: 2.25, px: true, atk: { row: 12, frames: 4, ft: 0.06, hit: 1 } },
-  px_elf: { F: 32, foot: 2, walk: 6, wfps: 11, hero: 2.25, px: true, atk: { row: 12, frames: 4, ft: 0.06, hit: 1 } },
-  px_mage: { F: 32, foot: 2, walk: 6, wfps: 10, hero: 2.25, px: true, atk: { row: 12, frames: 4, ft: 0.07, hit: 1 } },
-  px_shaman: { F: 32, foot: 2, walk: 6, wfps: 10, hero: 2.25, px: true, atk: { row: 12, frames: 4, ft: 0.07, hit: 1 } },
-  px_hwarang: { F: 32, foot: 2, walk: 6, wfps: 11, hero: 2.25, px: true, atk: { row: 12, frames: 4, ft: 0.055, hit: 1 } },
+  px_knight: { F: 48, foot: 2, walk: 6, wfps: 10, hero: 1.5, px: true, idle: 4, hurtRow: 16, atk: { row: 12, frames: 5, ft: 0.05, hit: 1 } },
+  px_elf: { F: 48, foot: 2, walk: 6, wfps: 11, hero: 1.5, px: true, idle: 4, hurtRow: 16, atk: { row: 12, frames: 5, ft: 0.05, hit: 2 } },
+  px_mage: { F: 48, foot: 2, walk: 6, wfps: 10, hero: 1.5, px: true, idle: 4, hurtRow: 16, atk: { row: 12, frames: 5, ft: 0.055, hit: 2 } },
+  px_shaman: { F: 48, foot: 2, walk: 6, wfps: 10, hero: 1.5, px: true, idle: 4, hurtRow: 16, atk: { row: 12, frames: 5, ft: 0.055, hit: 2 } },
+  px_hwarang: { F: 48, foot: 2, walk: 6, wfps: 11, hero: 1.5, px: true, idle: 4, hurtRow: 16, atk: { row: 12, frames: 5, ft: 0.045, hit: 1 } },
   knight_px: { F: 96, foot: 8, walk: 6, hero: 1.25, diag: true, atk: { row: 12, frames: 6, ft: 0.055, hit: 3 } },
   // Gemini-drawn sheets (tools/build_gem_sheet.py): large painted cells shown scaled down and smoothed;
   // they only have a right-facing attack (mirrored for left), so attacks turn sideways
@@ -3068,6 +3068,14 @@ function drawSprite(sheet, x, y, s, row, col, img, g = ctx) {
   g.drawImage(im, col * F, row * F, F, F, Math.round(x - size / 2), Math.round(y - size + info.foot * s * b), size, size);
   if (info.smooth) g.imageSmoothingEnabled = false;
 }
+const WHITE_SHEETS = {};
+function whiteSheet(sheet) { // the sheet as a pure white silhouette, for hit flashes
+  if (WHITE_SHEETS[sheet] || !IMG[sheet]) return WHITE_SHEETS[sheet];
+  const im = IMG[sheet], c = document.createElement('canvas');
+  c.width = im.width; c.height = im.height;
+  const g = c.getContext('2d'); g.drawImage(im, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+  return (WHITE_SHEETS[sheet] = c);
+}
 function walkFrame(sheet, t, moving) {
   const info = sheetInfo(sheet), n = info.walk;
   return moving ? 1 + (Math.floor(t * (info.wfps || 11)) % n) : 0;
@@ -3412,9 +3420,15 @@ function drawPlayer() {
   if (p.inv > 0 && Math.floor(p.inv * 20) % 2 === 0) ctx.globalAlpha = 0.5;
   const info = sheetInfo(sh);
   let row = 8 + p.dir, col = walkFrame(sh, p.walkT, p.moving);
+  if (!p.moving && info.idle != null) { row = info.idle + p.dir; col = Math.floor(G.t * 6) % 8; } // breathing, with a blink
   if (p.act && info.atk) { row = info.atk.row + p.dir; col = Math.min(info.atk.frames - 1, Math.floor(p.act.t / info.atk.ft)); }
+  else if (p.hurtT > 0 && info.hurtRow != null) { row = info.hurtRow + p.dir; col = p.hurtT > 0.12 ? 0 : 1; } // flinch
   if (info.diag && p.diag >= 0) row = 21 + Math.floor(row / 4) * 4 + p.diag;
   drawSprite(sh, p.x, p.y, info.hero || 1, row, col);
+  if (p.hurtT > 0.1 && info.px) { // white hit flash over the sprite
+    ctx.globalAlpha = Math.min(1, (p.hurtT - 0.1) * 6) * 0.85;
+    drawSprite(sh, p.x, p.y, info.hero || 1, row, col, whiteSheet(sh));
+  }
   ctx.globalAlpha = 1;
   // hp bar under the feet
   const w = 36, pct = clamp(p.hp / p.maxhp, 0, 1);
@@ -4173,7 +4187,7 @@ function animateHeroes() {
     const g = c.getContext('2d'), sh = c.dataset.sheet, info = sheetInfo(sh);
     g.clearRect(0, 0, 96, 96); g.imageSmoothingEnabled = false;
     if (!IMG[sh]) continue;
-    drawSprite(sh, 48, 92, info.px ? 2.85 : info.smooth ? info.hero * 1.45 : info.F === 96 ? 1.45 : 1.5, 10, 1 + Math.floor(t * (info.wfps || 9)) % info.walk, null, g);
+    drawSprite(sh, 48, 92, info.px ? 1.95 : info.smooth ? info.hero * 1.45 : info.F === 96 ? 1.45 : 1.5, 10, 1 + Math.floor(t * (info.wfps || 9)) % info.walk, null, g);
   }
 }
 let ptSel = null;
