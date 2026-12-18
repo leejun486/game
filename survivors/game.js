@@ -26,6 +26,12 @@ const ICON = (n) => `${BASE}assets/icons/${n}.svg`;
 // atk = the hero's own attack motion: first LPC row, frame count, seconds per frame, frame the blow lands / the shot leaves.
 // hero sheets also carry diagonal rows 21-40 (row 21 + floor(row/4)*4 + diag)
 const SHEETS = {
+  // code-drawn pixel heroes (tools/build_px_heroes.py): 32px chibi cells, kept crisp
+  px_knight: { F: 32, foot: 2, walk: 6, wfps: 10, hero: 2.25, px: true, atk: { row: 12, frames: 4, ft: 0.06, hit: 1 } },
+  px_elf: { F: 32, foot: 2, walk: 6, wfps: 11, hero: 2.25, px: true, atk: { row: 12, frames: 4, ft: 0.06, hit: 1 } },
+  px_mage: { F: 32, foot: 2, walk: 6, wfps: 10, hero: 2.25, px: true, atk: { row: 12, frames: 4, ft: 0.07, hit: 1 } },
+  px_shaman: { F: 32, foot: 2, walk: 6, wfps: 10, hero: 2.25, px: true, atk: { row: 12, frames: 4, ft: 0.07, hit: 1 } },
+  px_hwarang: { F: 32, foot: 2, walk: 6, wfps: 11, hero: 2.25, px: true, atk: { row: 12, frames: 4, ft: 0.055, hit: 1 } },
   knight_px: { F: 96, foot: 8, walk: 6, hero: 1.25, diag: true, atk: { row: 12, frames: 6, ft: 0.055, hit: 3 } },
   // Gemini-drawn sheets (tools/build_gem_sheet.py): large painted cells shown scaled down and smoothed;
   // they only have a right-facing attack (mirrored for left), so attacks turn sideways
@@ -49,15 +55,15 @@ function diag4(x, y) {
 }
 
 const HEROES = [
-  { id: 'knight', name: '강철 기사', sheet: 'gem_knight', weapon: 'sword', hp: 130, spd: 1, armor: 1, might: 0, area: 0, cd: 0,
+  { id: 'knight', name: '강철 기사', sheet: 'px_knight', weapon: 'sword', hp: 130, spd: 1, armor: 1, might: 0, area: 0, cd: 0,
     desc: '붉은 갑주의 검객. 단단한 몸으로 요괴 떼 한가운데를 가른다.', perk: '방어 +1 · 체력 130' },
-  { id: 'elf', name: '숲의 궁수', sheet: 'elf_px', weapon: 'arrow', hp: 100, spd: 1.14, armor: 0, might: 0, area: 0, cd: 0,
+  { id: 'elf', name: '숲의 궁수', sheet: 'px_elf', weapon: 'arrow', hp: 100, spd: 1.14, armor: 0, might: 0, area: 0, cd: 0,
     desc: '바람처럼 달리며 먼 곳의 요괴부터 꿰뚫는다.', perk: '이동 속도 +14%' },
-  { id: 'mage', name: '여우 도사', sheet: 'mage_px', weapon: 'foxfire', hp: 90, spd: 1, armor: 0, might: 0.05, area: 0.15, cd: 0.05,
+  { id: 'mage', name: '여우 도사', sheet: 'px_mage', weapon: 'foxfire', hp: 90, spd: 1, armor: 0, might: 0.05, area: 0.15, cd: 0.05,
     desc: '여우 탈을 쓴 도사. 여우불과 부적으로 넓게 태운다.', perk: '범위 +15% · 재사용 -5% · 공격 +5%' },
-  { id: 'shaman', name: '무녀 설화', sheet: 'mage_white', weapon: 'holy', hp: 100, spd: 1.02, armor: 0, might: 0, area: 0.1, cd: 0, regen: 0.6, price: 800,
+  { id: 'shaman', name: '무녀 설화', sheet: 'px_shaman', weapon: 'holy', hp: 100, spd: 1.02, armor: 0, might: 0, area: 0.1, cd: 0, regen: 0.6, price: 800,
     desc: '방울을 흔들어 요괴가 몰린 곳에 하늘의 빛을 내린다.', perk: '범위 +10% · 초당 회복 +0.6' },
-  { id: 'hwarang', name: '화랑 도윤', sheet: 'knight_dark', weapon: 'flysword', hp: 110, spd: 1.08, armor: 0, might: 0.05, area: 0, cd: 0, crit: 0.1, price: 1200,
+  { id: 'hwarang', name: '화랑 도윤', sheet: 'px_hwarang', weapon: 'flysword', hp: 110, spd: 1.08, armor: 0, might: 0.05, area: 0, cd: 0, crit: 0.1, price: 1200,
     desc: '창을 쥐고 비검을 부리는 신라의 젊은 무사.', perk: '치명타 +10% · 이동 +8% · 공격 +5%' },
 ];
 
@@ -4167,7 +4173,7 @@ function animateHeroes() {
     const g = c.getContext('2d'), sh = c.dataset.sheet, info = sheetInfo(sh);
     g.clearRect(0, 0, 96, 96); g.imageSmoothingEnabled = false;
     if (!IMG[sh]) continue;
-    drawSprite(sh, 48, 92, info.smooth ? info.hero * 1.45 : info.F === 96 ? 1.45 : 1.5, 10, 1 + Math.floor(t * (info.wfps || 9)) % info.walk, null, g);
+    drawSprite(sh, 48, 92, info.px ? 2.85 : info.smooth ? info.hero * 1.45 : info.F === 96 ? 1.45 : 1.5, 10, 1 + Math.floor(t * (info.wfps || 9)) % info.walk, null, g);
   }
 }
 let ptSel = null;
