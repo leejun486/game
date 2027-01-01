@@ -83,13 +83,24 @@ func crit() -> float: return kit().crit + gear.stat("crit")
 func pace() -> float: return kit().spd * (1.0 + craft.buff("speed") + gear.stat("spd"))
 func hero_y() -> float: return hero.position.y
 
+## PLAY.bat이 고른 가벼운 그래픽. 그림자, 계단 현상 제거, 먼 풀을 줄인다
+var light := false; var _ok_path := ""; var _frames := 0
+func _ease() -> void:
+	get_viewport().msaa_3d = Viewport.MSAA_DISABLED; get_viewport().scaling_3d_scale = 0.8; RenderingServer.directional_shadow_atlas_set_size(2048, true)
+	env.ssao_enabled = false; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS; attr.dof_blur_near_enabled = false; world.lush = 0.5
+	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW)
+
 func _ready() -> void:
 	autotest = "--autotest" in OS.get_cmdline_user_args()
 	for a in OS.get_cmdline_user_args():
 		if a == "--only=fresh": save_path = "user://fresh.json"
+		if a == "--light": light = true
+		if a == "--ok": _ok_path = OS.get_executable_path().get_base_dir().path_join("ok.txt")
 	if not autotest or save_path == "user://fresh.json": _load()
 	if pick_now >= 0: who = pick_now
-	_stage(); world = World.new(); deep = world.deep; deep.g = self; deep.chests = _chests; deep.plan(); grove = world.grove; grove.g = self; grove.chests = deep.chests; grove.plan(); add_child(world); world.build(); world.add_child(deep); deep.build(self); world.add_child(grove); grove.build(self); foes = Foes.new(self)
+	_stage(); world = World.new()
+	if light: _ease()
+	deep = world.deep; deep.g = self; deep.chests = _chests; deep.plan(); grove = world.grove; grove.g = self; grove.chests = deep.chests; grove.plan(); add_child(world); world.build(); world.add_child(deep); deep.build(self); world.add_child(grove); grove.build(self); foes = Foes.new(self)
 	fx = Fx.new(); add_child(fx); sfx = Sfx.new(); add_child(sfx)
 	hero = Actor.new(); add_child(hero); add_child(arts); arts.g = self; become(who)
 	favors = Favors.new(); folk = Folk.new(); add_child(folk); folk.setup(self); add_child(favors); favors.setup(self); add_child(craft); craft.setup(self); add_child(weather); weather.setup(self); music = Music.new(); add_child(music)
@@ -436,6 +447,10 @@ func interact() -> void:
 
 # ── 매 프레임 ────────────────────────────────
 func _process(dt: float) -> void:
+	_frames += 1
+	if _frames == 60 and _ok_path != "": # 화면이 무사히 떴다고 PLAY.bat에 알린다
+		var f := FileAccess.open(_ok_path, FileAccess.WRITE)
+		if f: f.store_string("ok"); f.close()
 	if not autotest: tick(minf(dt, 0.05))
 
 func tick(dt: float) -> void:

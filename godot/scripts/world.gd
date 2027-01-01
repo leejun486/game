@@ -367,6 +367,7 @@ func sow(cells: Dictionary) -> void:
 		var node := MultiMeshInstance3D.new(); node.multimesh = mm; node.material_override = mat; node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(node)
 		_meadow.append({"mm": mm, "n": count, "at": (Vector2(key) + Vector2(0.5, 0.5)) * 16.0})
 
+var lush := 1.0 # 풀의 양
 func thin(p: Vector3) -> void:
 	for m in _meadow:
-		var d: float = (m.at as Vector2).distance_to(Vector2(p.x, p.z)); (m.mm as MultiMesh).visible_instance_count = int(m.n * (1.0 if d < 30.0 else 0.6 if d < 46.0 else 0.35))
+		var d: float = (m.at as Vector2).distance_to(Vector2(p.x, p.z)); (m.mm as MultiMesh).visible_instance_count = int(m.n * lush * (1.0 if d < 30.0 else 0.6 if d < 46.0 else 0.35))
