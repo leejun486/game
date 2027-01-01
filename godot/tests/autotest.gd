@@ -49,6 +49,8 @@ func _run() -> void:
 	print("로딩 %d ms" % Time.get_ticks_msec()); ticks(40)
 	if only == "first":
 		await shot("title"); g.start(); ticks(50); await shot("start"); go(1.5, -1.1); g.face = 2.75; ticks(5); await shot("first"); get_tree().quit(); return
+	if only == "craft":
+		g.start(); g.step = 1; g.side.cook.s = 1; await _craft_shots(); get_tree().quit(); return
 	if only == "views":
 		g.start(); go(44.5, 11.5); ticks(20); await shot("village"); go(38.6, 15.4); await shot("pen"); g.hour = 21.5; go(45, 11); ticks(20); await shot("village_night"); g.hour = 11.0; g.step = 6; go(3, -46); g.boss._rest = 0.0; ticks(22); await shot("boss"); get_tree().quit(); return
 	tap(KEY_ENTER); check("마을에서 시작", g.started and World.region(g.pos.x, g.pos.z) == "솔마루 마을")
@@ -75,8 +77,8 @@ func _run() -> void:
 	while g.step == 6 and t < 2500:
 		t += 1; seen[g.boss._state] = true; low = minf(low, g.hp); _dodge(0.033); g.tick(0.033)
 	key(KEY_SPACE, false); check("보스 처치 (%.0f초, 체력 최저 %d/%d, 공격 %s)" % [t * 0.033, int(low), int(g.max_hp()), " ".join(seen.keys())], g.step == 7 and seen.has("charge") and seen.has("rear")); ticks(60)
-	meet("maru"); finish(); check("첫 장 완료", g.step == 8); meet("bori"); g.hour = 20.0; finish(); check("여관에서 쉬기", absf(g.hour - 8.0) < 0.1)
-	g.save_path = "user://autotest.json"; g.save(); var was := [g.step, g.gold, g.bow, g.potions, g.side.sheep.s, g.side.herb.s]; g.step = 0; g.gold = 0; g.bow = 0; g.potions = 0; g.side.sheep.s = 0; g.side.herb.s = 0; g._load(); DirAccess.remove_absolute(g.save_path); g.save_path = "user://save2.json"; check("저장하고 이어하기", was == [g.step, g.gold, g.bow, g.potions, g.side.sheep.s, g.side.herb.s])
+	meet("maru"); finish(); check("첫 장 완료", g.step == 8); _fish_cook(); await _craft_shots(); meet("bori"); g.hour = 20.0; finish(); check("여관에서 쉬기", absf(g.hour - 8.0) < 0.1)
+	g.save_path = "user://autotest.json"; g.save(); var was := [g.step, g.gold, g.bow, g.potions, g.side.sheep.s, g.side.herb.s, g.side.cook.s, g.craft.data().duplicate(true)]; g.craft.restore({}); g.side.cook.s = 0; g.step = 0; g.gold = 0; g.bow = 0; g.potions = 0; g.side.sheep.s = 0; g.side.herb.s = 0; g._load(); DirAccess.remove_absolute(g.save_path); g.save_path = "user://save2.json"; check("저장하고 이어하기", was.slice(0, 7) == [g.step, g.gold, g.bow, g.potions, g.side.sheep.s, g.side.herb.s, g.side.cook.s] and was[7].bag == g.craft.bag and was[7].dex == g.craft.dex and was[7].garden == g.craft.garden)
 	go(13, -8.6); check("나루터 위에 섬", absf(g.hero.position.y - 0.27) < 0.03); go(21, -11); check("물에 들어가지 않음", Vector2(g.pos.x - 21, g.pos.z + 11).length() > 8.0)
 	go(44.8, -4.4); check("집 안으로 못 들어감", Vector2(g.pos.x - 44.8, g.pos.z + 4.4).length() > 2.0)
 	tap(KEY_F1); check("안내 열기", g.help_open); tap(KEY_F1); check("안내 닫기", not g.help_open)
@@ -96,7 +98,7 @@ func _reach() -> void:
 			if seen.has(n) or absi(n.x) > 122 or absi(n.y) > 122: continue
 			var p := Vector3(n.x * 0.5, 0, n.y * 0.5); var q := g.world.collide(p, 0.33)
 			if Vector2(q.x - p.x, q.z - p.z).length() < 0.02: seen[n] = true; todo.append(n)
-	var goals := {"표식석 1": World.STONES[0], "표식석 2": World.STONES[1], "솔숲": Vector2(0, 34), "등성이": Vector2(3, -41), "바람뿔": Boss.HOME + Vector2(0, 6)}
+	var goals := {"표식석 1": World.STONES[0], "표식석 2": World.STONES[1], "솔숲": Vector2(0, 34), "등성이": Vector2(3, -41), "바람뿔": Boss.HOME + Vector2(0, 6), "나루터 끝": World.DOCK_A + World.DOCK_DIR * 6.0, "텃밭 당근": Vector2(48.85, 17.2), "텃밭 무": Vector2(51.15, 17.2), "모닥불": Village.CENTER + Vector2(0, 1.5)}
 	for id: String in g.folk.at: goals[id] = g.folk.at[id]
 	for i in 3: goals["양 %d" % i] = Vector2(g.folk._sheep[i].p.x, g.folk._sheep[i].p.z)
 	for h in g.folk._herbs: goals["바람풀 %d" % h.i] = Vector2(h.n.position.x, h.n.position.z)
@@ -119,3 +121,64 @@ func _dodge(dt: float) -> void:
 		if away.length() < (2.5 if close else 6.0): v = away.normalized()
 		elif away.length() > (4.0 if close else 10.0): v = -away.normalized()
 	g.pos = g.world.collide(g.pos + v.normalized() * 4.0 * dt, 0.33)
+
+const DOCK_END := Vector2(16.9, -10.1)
+## 사람처럼 반응해 낚는다: 입질 0.3초 뒤에 누르고, 물고기가 칸 가운데보다 위면 누르고 아래면 뗀다
+func _angle(force := "") -> bool:
+	go(DOCK_END.x, DOCK_END.y); tap(KEY_E); var c := g.craft
+	if c.mode != "cast": return false
+	for i in 400:
+		if c.mode == "wait" and force != "": c.fish = force
+		if c.mode == "bite" and c._t > 0.3: tap(KEY_E)
+		if c.mode == "reel":
+			var want: bool = c.spot + 0.02 > c.zone + Craft.ZONE / 2 + c._vel * 0.18
+			if i % 4 == 0: key(KEY_E, want)
+		if c.mode in ["show", ""]: break
+		ticks(1)
+	key(KEY_E, false); var ok := c.mode == "show"; ticks(90); return ok
+
+## 바늘이 칸에 들어올 때 누른다
+func _cook(id: String, hits := 3) -> void:
+	go(44, 10); tap(KEY_E); var c := g.craft; c._pick = 0
+	if c.mode != "menu": check("요리 창 열기 " + id, false); return
+	while Craft.RECIPES.keys()[c._pick] != id: tap(KEY_S)
+	tap(KEY_E)
+	for i in 900:
+		if c.mode != "cook": break
+		var inside: bool = absf(c.needle - c.mark) < c.half * 0.6
+		if c._t > 0.2 and (inside if c.round_ < hits else absf(c.needle - c.mark) > c.half * 1.5): tap(KEY_E)
+		ticks(1)
+	ticks(20); tap(KEY_E); tap(KEY_X)
+
+func _fish_cook() -> void:
+	var c := g.craft; c.bag = {}; go(DOCK_END.x, DOCK_END.y); tap(KEY_E); check("낚싯대 없이는 못 낚음", not c.active())
+	meet("bori"); finish(); check("보리의 낚싯대", g.side.cook.s == 1)
+	go(DOCK_END.x, DOCK_END.y); tap(KEY_E); ticks(30); tap(KEY_E); check("너무 빨리 당기면 놓침", not c.active() and c.bag.is_empty())
+	tap(KEY_E)
+	for i in 300:
+		if c.mode == "": break
+		ticks(1)
+	check("입질을 놓치면 끝남", c.mode == "" and c.bag.is_empty()); tap(KEY_E); ticks(5); tap(KEY_X); check("낚시 그만두기", not c.active())
+	var land := {}; 
+	for id: String in Craft.FISH:
+		land[id] = 0
+		for n in 4:
+			if _angle(id): land[id] += 1
+	check("물고기 네 종류 낚기 %s (각 4번)" % [land], land.values().all(func(v: int) -> bool: return v > 0) and land.minnow >= 3 and c.dex.size() == 4)
+	tap(KEY_I); var bagged := c.mode == "bag"; tap(KEY_I); check("가방 열고 닫기", bagged and not c.active())
+	for q in c._plants: go(q.n.position.x + 0.6, q.n.position.z); tap(KEY_E)
+	check("텃밭 당근과 무", c.have("carrot") == 7 and c.have("radish") == 7); ticks(2); var gone: bool = not c._plants[0].n.visible; g.day += 1; ticks(1); check("다음 날 다시 자람", gone and c._plants[0].n.visible)
+	c.bag = {"minnow": 3, "carp": 1, "catfish": 1, "gold": 1, "mush": 3, "meat": 1, "carrot": 2, "radish": 3}
+	_cook("grill", 0); check("세 번 다 놓치면 탐", c.have("burnt") == 1 and g.side.cook.s == 1); _cook("grill", 2); check("꼬치구이와 부탁 진행", c.have("grill") == 1 and g.side.cook.s == 2)
+	meet("bori"); finish(); check("부탁 완료: 생선 꼬치구이", g.side.cook.s == 3 and c.have("grill") == 0)
+	for id: String in Craft.RECIPES: _cook(id)
+	check("요리 여섯 가지 특선", Craft.RECIPES.keys().all(func(id: String) -> bool: return c.have(id + "+") == 1)); _cook("feast"); check("재료 없으면 못 만듦", c.have("feast+") == 1 and not c.active())
+	go(44, 12); c.add("burnt", -1); var hp0 := g.max_hp(); var p0 := g.power(); c.eat("stew+"); check("무조림: 최대 체력", g.max_hp() == hp0 + 40.0); c.eat("stir+"); check("고기볶음: 공격력", is_equal_approx(g.power(), p0 * 1.25) and g.max_hp() == hp0)
+	g.hp = 20.0; tap(KEY_2); check("2번 키로 먹기", g.hp > 60.0); c.food.t = 0.01; ticks(1); check("효과 끝남", is_equal_approx(g.power(), p0))
+	go(DOCK_END.x, DOCK_END.y); tap(KEY_E); ticks(4); g._dash = 0.0; g.hurt(1); check("맞으면 낚시 중단", not c.active())
+
+func _craft_shots() -> void:
+	if dir == "": return
+	var c := g.craft; c.bag = {"minnow": 2, "carp": 1, "mush": 2, "meat": 1, "carrot": 3, "radish": 2, "stew+": 1, "grill": 2}; c.dex = {"minnow": 14, "carp": 61}; g.hour = 10.5
+	go(DOCK_END.x, DOCK_END.y); tap(KEY_E); ticks(40); await shot("c_wait"); c.fish = "carp"; c._t = 99.0; ticks(5); await shot("c_bite"); tap(KEY_E); ticks(20); await shot("c_reel"); c._caught(); ticks(25); await shot("c_show"); ticks(90)
+	go(44, 10.2); tap(KEY_E); ticks(20); await shot("c_menu"); tap(KEY_S); tap(KEY_S); tap(KEY_E); ticks(20); await shot("c_cook"); c.cancel(); c.eat("stew+"); ticks(70); tap(KEY_I); ticks(5); await shot("c_bag"); tap(KEY_I); go(50, 17.4); await shot("c_garden")

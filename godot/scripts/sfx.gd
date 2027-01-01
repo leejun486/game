@@ -8,7 +8,7 @@ var _pool: Array[AudioStreamPlayer] = []
 func _ready() -> void:
 	for i in 10: var p := AudioStreamPlayer.new(); p.volume_db = -8.0; add_child(p); _pool.append(p)
 	_bank = {"shoot": _tone([[620.0, 180.0, 0.16]], 0.35), "hit": _tone([[210.0, 70.0, 0.13]], 0.6), "hurt": _tone([[150.0, 55.0, 0.24]], 0.5), "boom": _tone([[110.0, 28.0, 0.6]], 0.9), "roll": _tone([[320.0, 110.0, 0.18]], 0.3),
-		"quest": _chord([440.0, 587.3, 740.0]), "level": _chord([523.3, 659.3, 784.0, 1046.5]), "read": _chord([659.3, 880.0]), "talk": _tone([[520.0, 480.0, 0.05]], 0.0)}
+		"quest": _chord([440.0, 587.3, 740.0]), "level": _chord([523.3, 659.3, 784.0, 1046.5]), "read": _chord([659.3, 880.0]), "splash": _tone([[420.0, 130.0, 0.28]], 1.3), "bite": _tone([[700.0, 900.0, 0.07], [900.0, 1200.0, 0.1]], 0.1), "talk": _tone([[520.0, 480.0, 0.05]], 0.0)}
 
 func play(id: String) -> void:
 	for p in _pool:

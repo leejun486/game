@@ -56,6 +56,10 @@ func _draw() -> void:
 		var s: Dictionary = game.side[id]; var d: Dictionary = Folk.SIDE[id]
 		if s.s == 1 or s.s == 2: draw_circle(Vector2(28, y - 8), 7, INK); draw_circle(Vector2(28, y - 8), 5, Color("#7fd0c0")); _txt(self, _small, Vector2(52, y), "%s (%d/%d)" % [d.t, s.got.size(), d.n] if s.s == 1 else d.back, 20, Color("#c8f4e8")); y += 30.0
 	draw_texture(_tex.ic_potion, Vector2(size.x / 2 - 262, size.y - 128), Color.WHITE if game.potions > 0 else Color(0.4, 0.4, 0.4)); draw_texture(_tex.ui_skill, Vector2(size.x / 2 - 290, size.y - 156)); _txt(self, _bold, Vector2(size.x / 2 - 218, size.y - 62), str(game.potions), 24, CREAM); draw_texture(_tex.ui_key, Vector2(size.x / 2 - 282, size.y - 46)); _mid(self, _small, Vector2(size.x / 2 - 226, size.y - 22), "1 물약", 20, CREAM)
+	var dish := game.craft.quick(); draw_circle(Vector2(size.x / 2 - 350, size.y - 92), 37, Color("#3a2a34")); draw_texture(_tex.ui_skill, Vector2(size.x / 2 - 414, size.y - 156)); draw_texture(_tex.ui_key, Vector2(size.x / 2 - 406, size.y - 46)); _mid(self, _small, Vector2(size.x / 2 - 350, size.y - 22), "2 요리", 20, CREAM)
+	if dish != "": game.craft.icon(self, dish, Vector2(size.x / 2 - 374, size.y - 116), 2.0); _txt(self, _bold, Vector2(size.x / 2 - 342, size.y - 62), str(game.craft.have(dish)), 24, CREAM)
+	var food: Dictionary = game.craft.food
+	if food.id != "": game.craft.icon(self, food.id, Vector2(470, 56), 2.0); _txt(self, _small, Vector2(526, 78), Craft.RECIPES[food.id][4], 20, Color("#c8f4a8")); _txt(self, _small, Vector2(526, 103), "%d:%02d" % [int(food.t) / 60, int(food.t) % 60], 20, CREAM)
 	if game.boss and game.boss.awake():
 		var w := 720.0; var x := size.x / 2 - w / 2; draw_rect(Rect2(x - 5, 61, w + 10, 26), INK); draw_rect(Rect2(x - 3, 63, w + 6, 22), Color("#b98850")); draw_rect(Rect2(x, 66, w, 16), INK); draw_rect(Rect2(x, 66, w * maxf(0.0, game.boss.e.hp / game.boss.e.d.hp), 16), Color("#d8403a")); draw_rect(Rect2(x, 66, w * maxf(0.0, game.boss.e.hp / game.boss.e.d.hp), 6), Color("#f47a5c")); _mid(self, _bold, Vector2(size.x / 2, 50), "등성이의 주인 바람뿔", 24, CREAM)
 	_txt(self, _small, Vector2(18, size.y - 24), "F1 조작 안내", 20, CREAM)
@@ -79,6 +83,7 @@ func _draw_over() -> void:
 	if _toast_t > 0.0 and game.started: _mid(_over, _bold, Vector2(size.x / 2, size.y * 0.25), _toast, 36, Color(1.0, 0.92, 0.7, minf(1.0, _toast_t * 2.0)))
 	if game.talk_lines:
 		var r := Rect2(size.x / 2 - 430, size.y - 370, 860, 180); _over.draw_style_box(_panel, r); _txt(_over, _bold, r.position + Vector2(38, 50), game.talk_name, 24, Color("#ffd98a")); _over.draw_multiline_string(_bold, r.position + Vector2(38, 92), game.talk_lines[0], HORIZONTAL_ALIGNMENT_LEFT, 784, 24, 2, CREAM); _txt(_over, _small, r.position + Vector2(660, 156), "E 예 · X 아니요" if game.talk_ask and game.talk_lines.size() == 1 else "E · 클릭", 20, Color("#c9b898"))
+	if game.craft.active() and not game.talk_lines: game.craft.draw(self)
 	if _title > 0.0: _draw_title(_title)
 	if game.help_open: _draw_help()
 
@@ -117,7 +122,7 @@ func _world_marks() -> void:
 	for q in _pops:
 		if cam.is_position_behind(q.at): continue
 		var p := cam.unproject_position(q.at + Vector3.UP * q.t * 1.3); _mid(_over, _bold, p.round(), q.s, 36 if q.t > 0.1 else 48, Color(q.c, minf(1.0, (0.95 - q.t) * 3.0)))
-	var t := {} if game.talk_lines or game.dead > 0.0 else game.near_target()
+	var t := {} if game.busy() or game.dead > 0.0 else game.near_target()
 	if t:
 		var s: String = t.label; var w := _small.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 76; var r := Rect2(size.x / 2 - w / 2, size.y - 250, w, 48); _over.draw_style_box(_panel, r); _txt(_over, _bold, r.position + Vector2(20, 33), "E", 24, Color("#ffd98a")); _txt(_over, _small, r.position + Vector2(50, 32), s, 20, CREAM)
 
@@ -127,7 +132,7 @@ func _draw_title(a: float) -> void:
 	_mid(_over, _bold, c + Vector2(0, 260), "클릭하거나 Enter를 눌러 시작", 36, Color(1.0, 0.9, 0.65, a * (0.7 + 0.3 * sin(_t * 3.0)))); _mid(_over, _small, c + Vector2(0, 310), "WASD 이동 · 클릭 공격 · F1 조작 안내 · F11 전체 화면", 20, Color(CREAM, a))
 
 func _draw_help() -> void:
-	_over.draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.5)); var r := Rect2(size / 2 - Vector2(340, 250), Vector2(680, 500)); _over.draw_style_box(_panel, r); _txt(_over, _bold, r.position + Vector2(48, 66), "조작 안내", 36, Color("#ffd98a")); var y := 120.0
-	for q: Array in [["W A S D", "이동"], ["Shift", "구르기 (공격을 피할 수 있음)"], ["왼쪽 클릭", "활쏘기 (누르고 있으면 연사)"], ["Space", "가까운 적 쏘기"], ["Q · R · T", "세 갈래 화살 · 불화살 · 화살비"], ["E · 1", "말 걸기 · 물약 마시기"], ["오른쪽 드래그", "시점 회전"], ["휠 · F11", "확대 · 전체 화면"]]:
+	_over.draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.5)); var r := Rect2(size / 2 - Vector2(340, 272), Vector2(680, 544)); _over.draw_style_box(_panel, r); _txt(_over, _bold, r.position + Vector2(48, 66), "조작 안내", 36, Color("#ffd98a")); var y := 120.0
+	for q: Array in [["W A S D", "이동"], ["Shift", "구르기 (공격을 피할 수 있음)"], ["왼쪽 클릭", "활쏘기 (누르고 있으면 연사)"], ["Space", "가까운 적 쏘기"], ["Q · R · T", "세 갈래 화살 · 불화살 · 화살비"], ["E", "말 걸기, 낚시, 요리, 채집"], ["1 · 2 · I", "물약 · 요리 먹기 · 가방"], ["오른쪽 드래그", "시점 회전"], ["휠 · F11", "확대 · 전체 화면"]]:
 		_txt(_over, _bold, r.position + Vector2(48, y), q[0], 24, BRASS); _txt(_over, _bold, r.position + Vector2(240, y), q[1], 24, CREAM); y += 43.0
-	_txt(_over, _small, r.position + Vector2(48, 468), "F1 또는 클릭으로 닫기", 20, Color("#c9b898"))
+	_txt(_over, _small, r.position + Vector2(48, 514), "F1 또는 클릭으로 닫기", 20, Color("#c9b898"))

@@ -83,6 +83,8 @@ func _fire() -> void:
 	for i in 9: var a := TAU * i / 9; k.at(Vector3(c.x + cos(a) * 0.72, base_y + 0.13, c.y + sin(a) * 0.72), Vector3(0.46, 0.34, 0.34), World.STONE[i % 5], Vector3(0, -a + PI / 2, 0), 0.42)
 	for i in 4: k.box(Transform3D(Basis.from_euler(Vector3(0.5, i * PI / 2 + 0.3, 0)), Vector3(c.x, base_y + 0.28, c.y)), Vector3(0.15, 0.15, 1.0), MeshKit.col("#4a2c1e"))
 	w.fires.append(Vector3(c.x, base_y + 0.35, c.y)); w.fires.append(Vector3(c.x + 0.05, base_y + 0.45, c.y)); w._lamp(Vector3(c.x, base_y + 1.3, c.y), 13.0); w.block(c.x, c.y, 0.85)
+	for i in 3: var a := TAU * i / 3 + 0.5; k.tube(Vector3(c.x + cos(a) * 0.85, base_y, c.y + sin(a) * 0.85), Vector3(c.x - cos(a) * 0.08, base_y + 1.75, c.y - sin(a) * 0.08), 0.05, 0.04, MeshKit.col("#4a2f20"), 6) # 냄비걸이
+	k.at(Vector3(c.x, base_y + 1.35, c.y), Vector3(0.03, 0.5, 0.03), "#3a3e48"); k.tube(Vector3(c.x, base_y + 0.72, c.y), Vector3(c.x, base_y + 0.86, c.y), 0.22, 0.34, MeshKit.col("#3c424e"), 10, true); k.tube(Vector3(c.x, base_y + 0.86, c.y), Vector3(c.x, base_y + 1.12, c.y), 0.34, 0.32, MeshKit.col("#4a515e"), 10); k.tube(Vector3(c.x, base_y + 1.05, c.y), Vector3(c.x, base_y + 1.07, c.y), 0.3, 0.3, MeshKit.col("#c87a3a"), 10, true)
 	for a: float in [0.25, 2.1, 4.2]:
 		var p := Vector3(c.x + cos(a) * 2.5, base_y, c.y + sin(a) * 2.5); var b := Transform3D(Basis(Vector3.UP, -a + PI / 2), p)
 		k.box(b * Transform3D(Basis(), Vector3(0, 0.42, 0)), Vector3(1.9, 0.1, 0.5), MeshKit.col("#8a5a3a"))
@@ -112,12 +114,12 @@ func _forge(p: Vector2) -> void:
 	k.at(Vector3(p.x + 0.9, base_y + 0.25, p.y - 0.2), Vector3(0.5, 0.5, 0.5), "#6d4630"); k.at(Vector3(p.x + 0.9, base_y + 0.6, p.y - 0.2), Vector3(0.3, 0.22, 0.3), "#4a505c"); k.at(Vector3(p.x + 0.95, base_y + 0.78, p.y - 0.2), Vector3(0.85, 0.2, 0.36), "#6a7280"); w.block(p.x + 0.9, p.y - 0.2, 0.42)
 
 func _garden(r: Rect2) -> void:
+	k.at(Vector3(r.get_center().x, base_y - 0.02, r.get_center().y), Vector3(r.size.x, 0.1, r.size.y), "#7a5a3e")
 	for i in 5:
 		var x := r.position.x + 0.7 + i * 1.15; k.at(Vector3(x, base_y + 0.05, r.get_center().y), Vector3(0.75, 0.2, r.size.y - 0.7), "#5a3a28")
-		for j in 7:
+		for j in 0 if i % 2 else 7: # 당근과 무 줄은 뽑을 수 있게 craft.gd가 심는다
 			var z := r.position.y + 0.65 + j * 0.45; var hx: String = ["#5f9a3c", "#7fb048", "#4c8a40"][i % 3]
 			for q in 4: k.at(Vector3(x + cos(q * 1.57 + j) * 0.12, base_y + 0.26, z + sin(q * 1.57 + j) * 0.12), Vector3(0.18, 0.05, 0.14), hx, Vector3(_r(-0.5, 0.5), q * 1.57, 0.5))
-			if i % 2: k.at(Vector3(x, base_y + 0.27, z), Vector3.ONE * 0.16, "#e0562e" if i == 1 else "#e8dcc0")
 	_fence([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y), r.position], 1)
 
 func _pen() -> void:
@@ -128,8 +130,10 @@ func _fence(pts: Array, gate: int) -> void:
 	for i in pts.size() - 1:
 		var a: Vector2 = pts[i]; var b: Vector2 = pts[i + 1]; var n := maxi(1, roundi(a.distance_to(b) / 1.15))
 		for j in n:
-			var p := a.lerp(b, float(j) / n); var q := a.lerp(b, float(j + 1) / n); var m := (p + q) / 2; var y := w.height(m.x, m.y); k.at(Vector3(p.x, w.height(p.x, p.y) + 0.45, p.y), Vector3(0.15, 1.05, 0.15), "#75502f", Vector3(0, 0.3, _r(-0.05, 0.05)))
-			if i == gate and j == n / 2: continue
+			var p := a.lerp(b, float(j) / n); var q := a.lerp(b, float(j + 1) / n); var m := (p + q) / 2; var y := w.height(m.x, m.y)
+			if i == gate and j == n / 2 + 1: continue # 드나드는 문
+			k.at(Vector3(p.x, w.height(p.x, p.y) + 0.45, p.y), Vector3(0.15, 1.05, 0.15), "#75502f", Vector3(0, 0.3, _r(-0.05, 0.05)))
+			if i == gate and j in [n / 2, n / 2 + 1]: continue
 			for h: float in [0.4, 0.75]: k.at(Vector3(m.x, y + h, m.y), Vector3(p.distance_to(q), 0.11, 0.07), "#8c6340", Vector3(0, -(q - p).angle(), _r(-0.03, 0.03)))
 			w.block(p.x, p.y, 0.3); w.block(m.x, m.y, 0.3)
 

@@ -14,6 +14,7 @@ const HERBS := [Vector2(13.5, -17.5), Vector2(20.5, -24), Vector2(28.5, -21), Ve
 const SIDE := {
 	"sheep": {"t": "소리의 잃어버린 양을 찾자", "n": 3, "who": "sori", "back": "소리에게 양을 찾았다고 알리자"},
 	"herb": {"t": "달래에게 줄 바람풀을 모으자", "n": 5, "who": "dalrae", "back": "달래에게 바람풀을 전하자"},
+	"cook": {"t": "피라미를 낚아 모닥불에서 꼬치를 굽자", "n": 1, "who": "bori", "back": "보리에게 생선 꼬치구이를 가져가자"},
 }
 var g: Game
 var at := {}
@@ -105,6 +106,11 @@ func _talk(id: String) -> void:
 	match id:
 		"bori":
 			if g.step == 0: g.say(who, ["일어났구나! 마침 잘됐다. 수프를 끓였는데 언덕지기 마루 어르신이 벌써 사흘째 안 내려오셔.", "식기 전에 이 도시락을 광장까지 가져다줄래? 마을에서 서쪽으로 길을 따라가면 돼.", "가기 전에 꼬마 소리랑 달래도 만나 봐. 다들 도움이 필요한 눈치더라."], g.advance)
+			elif g.side.cook.s == 0: g.say(who, ["수프 심부름 고마워! 그런데 나도 이틀째 끼니를 걸렀지 뭐야.", "이 낚싯대를 줄게. 물거울 못 나루터에서 피라미를 낚아서, 마을 모닥불에 꼬치를 구워다 주겠니?", "텃밭의 당근이랑 무도 마음껏 뽑아 써. 요리를 먹으면 힘이 날 거야."], func() -> void: g.side.cook.s = 1; g.sfx.play("quest"); g.hud.toast("낚싯대를 받았습니다"); g.save())
+			elif g.side.cook.s == 2:
+				var dish := "grill" if g.craft.have("grill") else "grill+"
+				if g.craft.have(dish) == 0: g.say(who, ["어머, 네가 다 먹어 버렸구나? 괜찮아, 한 꼬치만 더 구워다 줘."])
+				else: g.say(who, ["으음, 겉은 바삭하고 속은 촉촉해! 정말 잘 구웠구나.", "이걸로 재료를 더 사렴. 모닥불은 언제든 써도 돼."], func() -> void: g.craft.add(dish, -1); g.craft.add("mush"); g.craft.add("meat"); _give("cook", 80, 50, ", 향버섯, 멧돼지 고기"))
 			else: g.say(who, ["푹 쉬고 갈래? 아침까지 재워 줄게. 값은 안 받아."], func() -> void: g.hp = g.max_hp(); g.mp = g.max_mp(); g.day += 1 if g.hour > 8.0 else 0; g.hour = 8.0; g.hud.toast("푹 쉬었습니다. 아침이 밝았습니다"); g.save(), true)
 		"smith":
 			var cost := 40 + g.bow * 45

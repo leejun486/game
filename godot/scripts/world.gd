@@ -62,6 +62,7 @@ func block(x: float, z: float, r: float) -> void:
 func _free(x: float, z: float, gap: float) -> bool:
 	if dirt(x, z) > 0.2 or Vector2(x, z).length() < 11.5 or Vector2(x - POND.x, z - POND.z).length() < POND_R + 2.6 or Vector2(x, z).distance_to(ELDER) < 4.0: return false
 	if absf(x) < 15.0 and z > 5.0 and z < 23.0: return false # 첫 장면의 시야를 비워 둔다
+	if x > 11.0 and x < 23.5 and z > -2.0 and z < 13.0 or x > 42.0 and x < 58.0 and z > 16.0 and z < 38.0: return false # 낚시터와 텃밭을 가리지 않게
 	if Vector2(x, z).distance_to(Village.CENTER) < 18.5 or Vector2(x, z).distance_to(Boss.HOME) < 13.0: return false
 	return _clear(x, z, gap)
 
@@ -281,7 +282,7 @@ func _trees() -> void:
 	var put := func(k: int, x: float, z: float, s: float) -> void:
 		lists[k].append(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * s), Vector3(x, height(x, z), z))); block(x, z, 0.36 * s)
 	# 첫 장면의 구도를 잡는 나무들
-	for q: Array in [[0, -8.2, -9.8, 0.95], [1, 3.9, -10.4, 0.88], [2, -11.3, -8.6, 0.72], [2, 6.8, -13.2, 0.72], [4, 5.4, -20, 1.05], [3, 9.6, -24, 1.5], [3, -12.5, -17, 1.25], [0, -6.3, 8.2, 0.74], [1, -8.0, 7.3, 0.7], [2, -3.4, 9.1, 0.5], [0, -14, 3, 1], [5, 9.9, -15.2, 0.8], [4, 17.5, 1.6, 1.0], [3, 30.5, -3, 1.3], [5, 40.6, -6.5, 1.15], [3, 49.5, -7.5, 1.3], [3, 31.5, 3.6, 0.9], [5, 57.5, 3.6, 1.0], [0, 56.5, 16.5, 1.0], [2, 30.8, 12.6, 0.8], [6, -15, -13, 1.0], [5, 28.5, -20.5, 0.9]]: put.call(q[0], q[1], q[2], q[3])
+	for q: Array in [[0, -8.2, -9.8, 0.95], [1, 3.9, -10.4, 0.88], [2, -11.3, -8.6, 0.72], [2, 6.8, -13.2, 0.72], [4, 5.4, -20, 1.05], [3, 9.6, -24, 1.5], [3, -12.5, -17, 1.25], [0, -6.3, 8.2, 0.74], [1, -8.0, 7.3, 0.7], [2, -3.4, 9.1, 0.5], [0, -14, 3, 1], [5, 9.9, -15.2, 0.8], [4, 25.8, 3.0, 1.0], [3, 30.5, -3, 1.3], [5, 40.6, -6.5, 1.15], [3, 49.5, -7.5, 1.3], [3, 31.5, 3.6, 0.9], [5, 57.5, 3.6, 1.0], [0, 56.5, 16.5, 1.0], [2, 30.8, 12.6, 0.8], [6, -15, -13, 1.0], [5, 28.5, -20.5, 0.9]]: put.call(q[0], q[1], q[2], q[3])
 	var noise := FastNoiseLite.new(); noise.seed = 8; noise.frequency = 0.035; var made := 0
 	for i in 1500:
 		if made > 230: break
@@ -320,6 +321,7 @@ func _grass() -> void:
 			var x := -66.0 + (i + _rng.randf()) * step; var z := -66.0 + (j + _rng.randf()) * step
 			if x * x + z * z < 34.8: continue
 			var o := (int((z + HALF) * 6.4) * 1024 + int((x + HALF) * 6.4)); var s := o * bpp; var dirt_v := sb[s] / 255.0
+			if x > 46.8 and x < 53.2 and z > 15.0 and z < 19.4: continue # 텃밭 안은 흙
 			var wd := Vector2(x - POND.x, z - POND.z).length()
 			var t := _rng.randf(); var cell := _rng.randi() % 3; var size := _rng.randf_range(0.75, 1.15)
 			if dirt_v > 0.42:

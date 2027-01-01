@@ -38,7 +38,7 @@ const SKY := [
 	[19.6, "#2b3560", "#98a6e0", 0.65, "#7488bc", 0.72], [24.0, "#16264a", "#8ea6e0", 0.6, "#7088bc", 0.72]]
 
 var lv := 1; var xp := 0; var gold := 0; var hp := 120.0; var mp := 60.0
-var bow := 0; var potions := 2; var side := {"sheep": {"s": 0, "got": []}, "herb": {"s": 0, "got": []}}; var fresh := true
+var bow := 0; var potions := 2; var side := {"sheep": {"s": 0, "got": []}, "herb": {"s": 0, "got": []}, "cook": {"s": 0, "got": []}}; var fresh := true
 var step := 0; var count := 0; var read: Array = []; var hour := 10.5; var day := 1
 var pos := START; var face := 2.75; var started := false; var dead := 0.0; var night := 0.0
 var cds := {"a": 0.0, "q": 0.0, "r": 0.0, "t": 0.0, "dash": 0.0}
@@ -47,14 +47,14 @@ var talk_name := ""; var talk_lines: Array = []; var talk_ask := false; var help
 var mobs: Array[Dictionary] = []
 var autotest := false
 
-var world: World; var hud: Hud; var fx: Fx; var sfx: Sfx; var hero: Actor; var folk: Folk; var boss: Boss; var music: Music; var cam: Camera3D; var sun: DirectionalLight3D; var env: Environment; var attr: CameraAttributesPractical; var grade: ShaderMaterial
+var world: World; var hud: Hud; var fx: Fx; var sfx: Sfx; var hero: Actor; var folk: Folk; var boss: Boss; var craft := Craft.new(); var music: Music; var cam: Camera3D; var sun: DirectionalLight3D; var env: Environment; var attr: CameraAttributesPractical; var grade: ShaderMaterial
 var _look := Vector3.INF; var _speed := 0.0; var _shoot := 0.0; var _dash := 0.0; var _dir := Vector3.ZERO; var _hurt := 0.0; var _shake := 0.0; var _time := 0.0; var _walk := 0.0; var _save_t := 0.0; var _mote := 0.0; var _fire := 0.0; var _drag := false; var _mouse_used := false; var _talk_done := Callable()
 var _shots: Array[Dictionary] = []; var _rains: Array[Dictionary] = []; var _falling: Array[MeshInstance3D] = []; var _arrow: ArrayMesh; var _arrow_mat: StandardMaterial3D; var _fire_mat: StandardMaterial3D
 
-func max_hp() -> float: return 105.0 + lv * 15
+func max_hp() -> float: return 105.0 + lv * 15 + craft.buff("hp")
 func max_mp() -> float: return 54.0 + lv * 6
 func need_xp() -> int: return 40 + lv * 35
-func power() -> float: return (11.0 + lv * 3) * (1.0 + bow * 0.15)
+func power() -> float: return (11.0 + lv * 3) * (1.0 + bow * 0.15) * (1.0 + craft.buff("atk"))
 func hero_y() -> float: return hero.position.y
 
 func _ready() -> void:
@@ -63,7 +63,7 @@ func _ready() -> void:
 	_stage(); world = World.new(); add_child(world); world.build()
 	fx = Fx.new(); add_child(fx); sfx = Sfx.new(); add_child(sfx)
 	hero = Actor.new().setup("hero", Vector2i(64, 64), 0.036); add_child(hero)
-	folk = Folk.new(); add_child(folk); folk.setup(self); music = Music.new(); add_child(music)
+	folk = Folk.new(); add_child(folk); folk.setup(self); add_child(craft); craft.setup(self); music = Music.new(); add_child(music)
 	for kind: String in SPAWNS:
 		for p: Vector2 in SPAWNS[kind]: _spawn(kind, p)
 	_arrow = _make_arrow()
@@ -92,7 +92,7 @@ func _make_arrow() -> ArrayMesh:
 func save() -> void:
 	if autotest and save_path == "user://save2.json": return
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
-	if f: f.store_string(JSON.stringify({"lv": lv, "xp": xp, "gold": gold, "hp": hp, "mp": mp, "step": step, "count": count, "read": read, "hour": hour, "day": day, "bow": bow, "potions": potions, "side": side, "x": pos.x, "z": pos.z}))
+	if f: f.store_string(JSON.stringify({"lv": lv, "xp": xp, "gold": gold, "hp": hp, "mp": mp, "step": step, "count": count, "read": read, "hour": hour, "day": day, "bow": bow, "potions": potions, "side": side, "craft": craft.data(), "x": pos.x, "z": pos.z}))
 
 func _load() -> void:
 	if not FileAccess.file_exists(save_path): return
@@ -100,7 +100,7 @@ func _load() -> void:
 	if not d is Dictionary: return
 	lv = int(d.get("lv", 1)); xp = int(d.get("xp", 0)); gold = int(d.get("gold", 0)); hp = maxf(1.0, d.get("hp", 120.0)); mp = d.get("mp", 60.0); step = clampi(int(d.get("step", 0)), 0, QUEST.size() - 1); count = int(d.get("count", 0)); hour = d.get("hour", 10.5); day = int(d.get("day", 1)); pos = Vector3(d.get("x", START.x), 0, d.get("z", START.z))
 	for i: Variant in d.get("read", []): read.append(int(i))
-	fresh = false; bow = int(d.get("bow", 0)); potions = int(d.get("potions", 0))
+	craft.restore(d.get("craft", {})); fresh = false; bow = int(d.get("bow", 0)); potions = int(d.get("potions", 0))
 	for id: String in side:
 		var q: Dictionary = d.get("side", {}).get(id, {}); side[id] = {"s": int(q.get("s", 0)), "got": (q.get("got", []) as Array).map(func(v: Variant) -> int: return int(v))}
 
@@ -124,15 +124,23 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_T: skill("t")
 			KEY_SHIFT: dash()
 			KEY_1: drink()
+			KEY_2: if not busy(): craft.eat(craft.quick())
+			KEY_I, KEY_TAB: craft.toggle_bag()
+			KEY_W, KEY_UP: craft.move(-1)
+			KEY_S, KEY_DOWN: craft.move(1)
 			KEY_X, KEY_ESCAPE:
 				if talk_lines and talk_ask: talk_lines = []; _talk_done = Callable(); sfx.play("talk")
-			KEY_SPACE: if talk_lines: next_talk()
+				elif craft.active(): craft.escape()
+			KEY_SPACE, KEY_ENTER:
+				if talk_lines: next_talk()
+				elif craft.active(): craft.press()
 	elif e is InputEventMouseButton:
 		_mouse_used = true
 		if e.button_index == MOUSE_BUTTON_LEFT and e.pressed:
 			if help_open: help_open = false
 			elif not started: start()
 			elif talk_lines: next_talk()
+			elif craft.active(): craft.click(e.position)
 		elif e.button_index == MOUSE_BUTTON_RIGHT: _drag = e.pressed
 		elif e.button_index == MOUSE_BUTTON_WHEEL_UP: cam_dist = maxf(12.0, cam_dist - 1.0)
 		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN: cam_dist = minf(30.0, cam_dist + 1.0)
@@ -152,7 +160,7 @@ func move_input() -> Vector3:
 	var v := Vector2(_axis(KEY_A, KEY_LEFT, KEY_D, KEY_RIGHT), _axis(KEY_W, KEY_UP, KEY_S, KEY_DOWN)).limit_length(1.0)
 	return Vector3(v.x, 0, v.y).rotated(Vector3.UP, cam_yaw)
 
-func busy() -> bool: return not started or dead > 0.0 or not talk_lines.is_empty() or help_open
+func busy() -> bool: return not started or dead > 0.0 or not talk_lines.is_empty() or help_open or craft.active()
 
 # ── 공격과 기술 ───────────────────────────────
 func nearest(reach: float) -> Dictionary:
@@ -211,6 +219,7 @@ func damage(e: Dictionary, mul: float) -> void:
 	if e.hp > 0.0: return
 	e.dead = 0.01; var g := randi_range(e.d.gold[0], e.d.gold[1]); gold += g; hud.pop(top + Vector3.UP * 0.5, "+%d" % g, Color("#ffe08a")); fx.burst(e.a.position + Vector3.UP * 0.5, 18, "#ffd35c", {"glow": 1.8, "up": 4.0}); gain_xp(e.d.xp)
 	if e.kind == "ram": boss.fell()
+	craft.drop(e.kind, top + Vector3.UP)
 	if QUEST[step].get("kill", "") == e.kind: count += 1; _check()
 
 func gain_xp(n: int) -> void:
@@ -221,6 +230,7 @@ func gain_xp(n: int) -> void:
 func hurt(n: int) -> void:
 	if dead > 0.0 or _dash > 0.0: return
 	hp = maxf(0.0, hp - n); _hurt = 1.0; _shake = 0.22; hud.pop(hero.position + Vector3.UP * 1.9, "-%d" % n, Color("#ff7b6b")); sfx.play("hurt")
+	if craft.active(): craft.cancel()
 	if hp <= 0.0: dead = 2.6; hud.toast("쓰러졌습니다. 안전한 곳에서 다시 일어납니다")
 
 func _boom(at: Vector3, mul: float) -> void:
@@ -243,7 +253,8 @@ func near_target() -> Dictionary:
 	var p := Vector2(pos.x, pos.z)
 	for i in 2:
 		if p.distance_to(World.STONES[i]) < 2.8: return {"label": STONE_NAMES[i] + " 읽기", "stone": i}
-	return folk.near()
+	var t := folk.near(); var c := craft.near()
+	return c if t.is_empty() or t.has("beast") and c.get("craft", "") == "cook" else t # 모닥불 앞에서는 강아지보다 요리가 먼저
 
 func drink() -> void:
 	if busy() or potions <= 0: return
@@ -253,7 +264,7 @@ func drink() -> void:
 ## 머리 위 표시: ! 새 이야기, ? 끝낸 부탁
 func sign_of(id: String) -> String:
 	match id:
-		"bori": return "!" if step == 0 else ""
+		"bori": return "!" if step == 0 or side.cook.s == 0 else "?" if side.cook.s == 2 else ""
 		"maru": return "!" if step == 1 else "?" if step in [4, 7] else ""
 		"sori", "dalrae": var s: int = side["sheep" if id == "sori" else "herb"].s; return "!" if s == 0 else "?" if s == 2 else ""
 	return ""
@@ -262,6 +273,7 @@ func side_targets() -> Array:
 	var out := []
 	for id: String in side:
 		if side[id].s == 2: out.append(Folk.PEOPLE[Folk.SIDE[id].who][2])
+		elif side[id].s == 1 and id == "cook": out.append(Village.CENTER if craft.have("minnow") else World.DOCK_A + World.DOCK_DIR * 6.0)
 		elif side[id].s == 1:
 			var all: Array = Folk.LOST if id == "sheep" else Folk.HERBS
 			for i in all.size():
@@ -279,12 +291,14 @@ func _check() -> void:
 func interact() -> void:
 	if not started or dead > 0.0 or help_open: return
 	if talk_lines: next_talk(); return
+	if craft.active(): craft.press(); return
 	var t := near_target()
 	if t.has("stone"):
 		var i: int = t.stone; var lines := ["세 갈래로 흐르는 바람 문양이다. 푸른 빛이 새어 나온다.", "\"바람은 북쪽 등성이에서 태어나 광장에서 쉰다.\""] if i == 0 else ["땅속으로 뻗은 뿌리 문양이다. 손을 대자 희미하게 따뜻하다.", "\"뿌리가 깊으면 바람을 두려워하지 않는다.\""]
 		say(STONE_NAMES[i], lines, func() -> void:
 			if step != 2 or i in read: return
 			read.append(i); count = read.size(); var s: Vector2 = World.STONES[i]; fx.burst(Vector3(s.x, world.height(s.x, s.y) + 1.3, s.y + 0.6), 40, "#7df0ff", {"glow": 2.0, "g": -1.0, "life": 1.4}); sfx.play("read"); _check())
+	elif t.has("craft"): craft.use(t)
 	elif t: folk.use(t)
 
 # ── 매 프레임 ────────────────────────────────
@@ -312,7 +326,7 @@ func _play(dt: float) -> void:
 		if _save_t > 8.0: _save_t = 0.0; save()
 	var v := Vector3.ZERO if busy() else move_input()
 	if _dash > 0.0: pos += _dir * dt * 14.5
-	else: pos += v * dt * 5.2 * (0.5 if _shoot > 0.3 else 1.0)
+	else: pos += v * dt * 5.2 * (1.0 + craft.buff("speed")) * (0.5 if _shoot > 0.3 else 1.0)
 	pos = world.collide(pos, 0.33); _speed = v.length()
 	if _speed > 0.1 and _shoot < 0.3 and _dash <= 0.0: face = atan2(v.x, v.z)
 	for e in mobs:
@@ -325,7 +339,8 @@ func _play(dt: float) -> void:
 	elif _dash > 0.0: col = 10 + int((0.3 - _dash) / 0.3 * 3.99)
 	elif _shoot > 0.0: col = 9 if _shoot > 0.55 else 8
 	elif _speed > 0.1: col = 2 + int(_walk) % 6
-	hero.show_frame(col, cam_yaw)
+	if craft.pose() >= 0 and dead <= 0.0: col = craft.pose()
+	hero.show_frame(col, cam_yaw); craft.tick(dt)
 	if started and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT): attack()
 	if Input.is_physical_key_pressed(KEY_SPACE): attack(true)
 	if step == 6 and boss == null: _spawn("ram", Boss.HOME); boss = Boss.new(self); boss.e = mobs[-1]; boss.reset()

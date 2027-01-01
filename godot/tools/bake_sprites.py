@@ -140,7 +140,11 @@ def human(pose, look):
             T.append(cap((x, y, hz + zz), (x + dx, y + dy, hz + zz + dz), 0.085, 0.02, m))
     # 팔과 활
     sl = look.get('sleeve', body)
-    if shoot:
+    if pose.get('fish'): # 두 손으로 낚싯대나 국자를 쥔다
+        u = (pose['fish'] - 1) * 0.16
+        for s in (-1, 1): T += [cap((s * 0.2, 0.9, z), (s * 0.2, 0.78 + u, 0.2), 0.075, 0.068, sl), cap((s * 0.2, 0.78 + u, 0.2), (s * 0.07, 0.86 + u, 0.34), 0.066, 0.058, sl), ell((s * 0.06, 0.87 + u, 0.38), (0.062, 0.062, 0.062), 'skin')]
+        hand = None
+    elif shoot:
         T += [cap((-0.2, 0.9, z), (-0.16, 0.93, 0.34), 0.075, 0.065, sl), ell((-0.16, 0.93, 0.42), (0.065, 0.065, 0.065), 'skin'), cap((0.2, 0.9, z), (0.27, 0.95, 0.12 - shoot * 0.1), 0.075, 0.06, sl), cap((0.27, 0.95, 0.12 - shoot * 0.1), (0.02, 0.95, 0.2 - shoot * 0.06), 0.06, 0.055, sl), ell((0, 0.95, 0.22 - shoot * 0.06), (0.06, 0.06, 0.06), 'skin')]
         hand = (-0.16, 0.93, 0.44); pull = 0.24 - shoot * 0.06
     else:
@@ -148,7 +152,7 @@ def human(pose, look):
             sw = -arm * s; e = (s * 0.31, 0.74, z * 0.5 + sw * 0.1); h = (s * 0.3, 0.62, 0.05 + sw * 0.2)
             T += [cap((s * 0.19, 0.93, z), e, 0.075, 0.07, sl), cap(e, h, 0.065, 0.06, sl), ell((h[0], h[1] - 0.05, h[2] + 0.02), (0.062, 0.062, 0.062), 'skin')]
         hand = (-0.3, 0.58, 0.08 + arm * 0.2); pull = None
-    if look.get('bow'):
+    if look.get('bow') and hand:
         hx, hyy, hzz = hand; up = 0.42 if shoot else 0.36; fw = 0.0 if shoot else -0.16
         pts = [(hx - 0.02, hyy + up * k, hzz + 0.05 - 0.17 * k * k + fw * k) for k in (-1, -0.66, -0.33, 0, 0.33, 0.66, 1)]
         for a, c2 in zip(pts, pts[1:]): T.append(cap(a, c2, 0.027, 0.027, 'wood'))
@@ -240,7 +244,7 @@ ELDER = dict(body='robe', hem='gold', hair='beard', hat=True, staff=True, sleeve
 W6 = [dict(leg=math.sin(i / 6 * math.tau), arm=math.sin(i / 6 * math.tau), bob=abs(math.cos(i / 6 * math.tau)) * 0.045, lean=0.7) for i in range(6)]
 JOBS = {
     # 이름: (모형, 동작 목록, 너비, 높이, 도트 하나의 크기)
-    'hero': (lambda p: human(p, HERO), [dict(), dict(bob=-0.03)] + W6 + [dict(shoot=1), dict(shoot=2.4)] + [dict(roll=a) for a in (0.6, 2.2, 3.8, 5.4)], 64, 64, 0.035),
+    'hero': (lambda p: human(p, HERO), [dict(), dict(bob=-0.03)] + W6 + [dict(shoot=1), dict(shoot=2.4)] + [dict(roll=a) for a in (0.6, 2.2, 3.8, 5.4)] + [dict(fish=1), dict(fish=2, bob=-0.02)], 64, 64, 0.035),
     'elder': (lambda p: human(p, ELDER), [dict(), dict(bob=-0.03)], 64, 64, 0.035),
     'bori': (lambda p: human(p, BORI), [dict(), dict(bob=-0.03)], 64, 64, 0.035),
     'smith': (lambda p: human(p, SMITH), [dict(), dict(bob=-0.03)], 64, 64, 0.035),

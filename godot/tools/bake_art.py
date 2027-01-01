@@ -147,3 +147,37 @@ foliage(); leaves(); ui()
 def potion():
     i, d = canvas(72, 72); circ(d, 36, 36, 36, fill=hx('241a20')); circ(d, 36, 30, 26, fill=hx('3a2a34')); poly(d, [(30, 14), (42, 14), (42, 26), (54, 44), (50, 58), (22, 58), (18, 44), (30, 26)], fill=INK); poly(d, [(32, 16), (40, 16), (40, 27), (51, 45), (48, 55), (24, 55), (21, 45), (32, 27)], fill=hx('d8ecf0')); poly(d, [(26, 38), (46, 38), (51, 45), (48, 55), (24, 55), (21, 45)], fill=hx('e0404c')); poly(d, [(27, 41), (32, 41), (28, 52), (25, 52)], fill=hx('ff9a9c')); d.rectangle([30 * S, 10 * S, 42 * S, 16 * S], fill=hx('a8703c')); done(i, 'ic_potion.png')
 potion()
+
+def items():
+    """가방 그림 24칸: 물고기 4, 재료 4, 요리 7"""
+    im = Image.new('RGBA', (24 * 16, 24)); c = lambda h: hx(h)
+    def put(i, f):
+        q = Image.new('RGBA', (24, 24)); f(ImageDraw.Draw(q)); a = np.array(q); m = a[..., 3] > 0; e = np.zeros_like(m)
+        for dy, dx in ((0, 1), (1, 0), (0, -1), (-1, 0)): e |= np.roll(m, (dy, dx), (0, 1))
+        a[e & ~m] = hx('24140f'); im.paste(Image.fromarray(a), (i * 24, 0))
+    def fish(body, back, belly, fin, n):
+        def f(d):
+            d.polygon([(6, 12), (2, 7), (2, 17)], fill=c(fin)); d.polygon([(10, 12 - n), (15, 12 - n), (12, 9 - n)], fill=c(fin)); d.polygon([(11, 11 + n), (15, 11 + n), (11, 14 + n)], fill=c(fin))
+            d.ellipse([5, 12 - n, 21, 11 + n], fill=c(body)); d.chord([5, 12 - n, 21, 11 + n], 190, 350, fill=c(back)); d.chord([5, 12 - n, 21, 11 + n], 20, 160, fill=c(belly))
+            for x in (9, 12, 15): d.point([(x, 11), (x + 1, 12)], fill=c(back))
+            d.rectangle([18, 10, 19, 11], fill=c('1a1014')); d.point((18, 10), fill=c('ffffff'))
+        return f
+    def cat(d): fish('5a6a94', '3a4468', 'c0cce8', '4a5680', 5)(d); d.line([(21, 13), (23, 16)], fill=c('c0cce8')); d.line([(20, 15), (21, 18)], fill=c('c0cce8'))
+    put(0, fish('b8ccd8', '7a98b0', 'f0f8fc', '8aa8bc', 4)); put(1, fish('d88848', 'a85a30', 'f8d8a0', 'b8603a', 6)); put(2, cat); put(3, fish('f4c440', 'c88a20', 'fff0a0', 'e89028', 6))
+    def mush(d): d.rectangle([10, 12, 14, 20], fill=c('f4e4c4')); d.rectangle([13, 12, 14, 20], fill=c('d0b890')); d.chord([3, 3, 21, 21], 180, 360, fill=c('b8683c')); d.chord([5, 4, 17, 18], 180, 300, fill=c('dc9458')); [d.rectangle([x, y, x + 1, y + 1], fill=c('ffe8c0')) for x, y in ((8, 7), (14, 6), (17, 9))]
+    def meat(d): d.line([(15, 15), (20, 20)], fill=c('f4ecdc'), width=3); d.rectangle([19, 18, 21, 20], fill=c('ffffff')); d.ellipse([3, 3, 17, 17], fill=c('a83c3c')); d.ellipse([4, 4, 14, 14], fill=c('d86058')); d.arc([5, 5, 14, 14], 180, 300, fill=c('ffc8b8'))
+    def carrot(d): d.polygon([(9, 8), (17, 12), (4, 21)], fill=c('f08030')); d.polygon([(13, 10), (17, 12), (4, 21)], fill=c('c85a20')); d.line([(8, 13), (11, 14)], fill=c('ffb060')); [d.line([(13, 9), p], fill=c(k), width=2) for p, k in (((12, 2), '5f9a3c'), ((18, 3), '86b84c'), ((20, 8), '5f9a3c'))]
+    def radish(d): d.ellipse([5, 8, 16, 20], fill=c('f6f0e4')); d.chord([5, 8, 16, 20], 300, 90, fill=c('d4ccc0')); d.chord([5, 8, 16, 20], 200, 330, fill=c('c8e0a0')); d.line([(8, 19), (5, 22)], fill=c('e4dccc')); [d.line([(11, 9), p], fill=c(k), width=2) for p, k in (((9, 2), '5f9a3c'), ((14, 2), '86b84c'), ((18, 5), '5f9a3c'))]
+    put(4, mush); put(5, meat); put(6, carrot); put(7, radish)
+    def grill(d): d.line([(3, 21), (21, 3)], fill=c('c89858'), width=2); d.ellipse([6, 7, 18, 17], fill=c('b06a30')); d.ellipse([7, 7, 16, 14], fill=c('e0a050')); [d.line([(x, 8), (x - 2, 15)], fill=c('6a3418')) for x in (10, 13, 16)]; d.polygon([(6, 14), (2, 13), (6, 19)], fill=c('b06a30')); d.point((16, 10), fill=c('1a1014'))
+    def bowl(soup, hi, bits, rim='8a5a3a'):
+        def f(d):
+            d.chord([2, 4, 21, 22], 0, 180, fill=c(rim)); d.chord([2, 4, 14, 21], 60, 180, fill=c('b88050')); d.ellipse([2, 8, 21, 17], fill=c('d8a870')); d.ellipse([4, 9, 19, 16], fill=c(soup)); d.arc([4, 9, 19, 16], 180, 300, fill=c(hi))
+            for (x, y, w, h), k in bits: d.rectangle([x, y, x + w, y + h], fill=c(k))
+            d.line([(8, 5), (9, 2)], fill=c('f0f4f8')); d.line([(14, 5), (15, 2)], fill=c('f0f4f8'))
+        return f
+    put(8, grill); put(9, bowl('8a4a28', 'c88048', [((7, 10, 5, 3), 'e8a058'), ((13, 11, 3, 2), 'f6f0e4')])); put(10, bowl('6a3a28', 'a86848', [((6, 10, 3, 2), 'c85a50'), ((11, 12, 3, 2), 'e0b080'), ((14, 10, 3, 2), 'c85a50'), ((9, 9, 2, 1), '7fb048')]))
+    put(11, bowl('e8c878', 'fff0b0', [((7, 11, 2, 2), 'f08030'), ((12, 10, 2, 2), 'fffaf0'), ((15, 12, 1, 1), '5f9a3c'), ((10, 13, 2, 1), 'b8683c')])); put(12, bowl('d0402c', 'ff8a5a', [((7, 10, 5, 3), '7a88b0'), ((13, 12, 2, 1), 'f08030'), ((15, 10, 1, 1), '86b84c')]))
+    put(13, bowl('f0b83c', 'fff4b0', [((6, 9, 9, 4), 'ffd860'), ((7, 9, 5, 1), 'fff8d0'), ((15, 11, 2, 1), 'd84a3a'), ((11, 14, 3, 1), '5f9a3c')], 'c84a3a')); put(14, bowl('2a2024', '4a3c40', [((8, 11, 3, 2), '140c10'), ((13, 10, 2, 2), '5a4a48')]))
+    im.save(ART / 'items.png')
+items()
