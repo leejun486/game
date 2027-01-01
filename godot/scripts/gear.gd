@@ -171,7 +171,7 @@ func draw(h: Hud) -> void:
 	# 왼쪽: 캐릭터와 낀 장비
 	var box := Rect2(r.position + Vector2(40, 90), Vector2(260, 330)); o.draw_rect(box, Color("#b98850")); o.draw_rect(box.grow(-4), Color("#5f8052"))
 	if _doll == null: _doll = ColorRect.new(); _doll.mouse_filter = Control.MOUSE_FILTER_IGNORE; var m := ShaderMaterial.new(); m.shader = load("res://shaders/doll.gdshader"); _doll.material = m; o.add_child(_doll); look()
-	var n: float = g.kit().cell; var k := 4.0; _doll.size = Vector2(n, n) * k; _doll.position = Vector2(box.get_center().x - n * k / 2, box.end.y - 30 - (n - 5) * k); (_doll.material as ShaderMaterial).set_shader_parameter("frame", Vector2(int(h._t * 1.6) % 2 if fmod(h._t, 4.0) < 2.6 else 9 if fmod(h._t, 0.4) < 0.2 else 8, int(h._t * 1.2) % 8 if fmod(h._t, 4.0) < 2.6 else 1))
+	var n: float = g.kit().cell; var k := 4.0 * Heroes.px(g.who) / 0.036; _doll.size = Vector2(n, n) * k; _doll.position = Vector2(box.get_center().x - n * k / 2, box.end.y - 30 - n * k + 20.0); (_doll.material as ShaderMaterial).set_shader_parameter("frame", Vector2(int(h._t * 1.6) % 2 if fmod(h._t, 4.0) < 2.6 else 9 if fmod(h._t, 0.4) < 0.2 else 8, int(h._t * 1.2) % 8 if fmod(h._t, 4.0) < 2.6 else 1))
 	_rows.clear(); _tabs.clear()
 	for i in 3:
 		var s: String = SLOTS[i]; var q := Rect2(r.position + Vector2(320, 90 + i * 112), Vector2(104, 104)); _tabs.append(q); o.draw_rect(q, Craft.BRASS if i == slot else Color("#4a382c")); o.draw_rect(q.grow(-4), Color("#6a5236") if i == slot else Color("#2a1e18"))

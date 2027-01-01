@@ -89,7 +89,7 @@ func release() -> void:
 
 func cast(k: String, big: bool) -> void:
 	g.mp = maxf(0.0, g.mp - INFO[k].big if big else g.mp - INFO[k].mp); cds[k] = INFO[k].cd * (1.8 if big else 1.0) * (1.0 - g.gear.stat("cd"))
-	var a := g.aim(); var dir: Vector3 = a.dir; var at := _reach(a.at, 9.0); g._pose(dir); say(k, INFO[k].hold if big else INFO[k].tap)
+	var a := g.aim(); var dir: Vector3 = a.dir; var at := _reach(a.at, 9.0); g._pose(dir, true); say(k, INFO[k].hold if big else INFO[k].tap)
 	match k:
 		"water":
 			if big: whirl("water", _reach(at, 6.0), dir)

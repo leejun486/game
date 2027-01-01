@@ -135,7 +135,7 @@ func _blank() -> void:
 	print("[단계] 빈 창 정상"); get_tree().quit()
 
 func become(i: int) -> void:
-	var was := max_hp(); var wm := max_mp(); who = i; pick = i; hero.setup("hero" if i == 0 else "hero_%d" % i, Vector2i.ONE * kit().cell, 0.036); gear.look(); arts.clear(); magic.clear(); hp = maxf(1.0, hp * max_hp() / was); mp = mp * max_mp() / wm
+	var was := max_hp(); var wm := max_mp(); who = i; pick = i; hero.setup("hero" if i == 0 else "hero_%d" % i, Vector2i.ONE * kit().cell, Heroes.px(i)); gear.look(); arts.clear(); magic.clear(); hp = maxf(1.0, hp * max_hp() / was); mp = mp * max_mp() / wm
 
 func _stage() -> void:
 	env = Environment.new(); env.background_mode = Environment.BG_COLOR; env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -301,7 +301,8 @@ func aim(auto := false) -> Dictionary:
 	if t: return {"dir": Vector3(t.p.x - pos.x, 0, t.p.z - pos.z).normalized(), "at": t.p}
 	var f := Vector3(sin(face), 0, cos(face)); return {"dir": f, "at": pos + f * 8.0}
 
-func _pose(dir: Vector3) -> void: face = atan2(dir.x, dir.z); _shoot = 1.0; sfx.play(kit().sfx)
+var _casting := false
+func _pose(dir: Vector3, spell := false) -> void: face = atan2(dir.x, dir.z); _shoot = 1.0; _casting = spell; sfx.play(kit().sfx)
 
 func attack(auto := false) -> void:
 	if busy() or cds.a > 0.0: return
@@ -513,7 +514,8 @@ func _play(dt: float) -> void:
 	if dead > 0.0: col = 11
 	elif arts.charge: col = 9
 	elif _dash > 0.0: col = 10 + int((0.3 - _dash) / 0.3 * 3.99)
-	elif _shoot > 0.0: col = 9 if _shoot > 0.55 else 8
+	elif _shoot > 0.0: col = (9 if _shoot > 0.55 else 8) if not _casting or hero.columns() < 18 else 17 if _shoot > 0.35 else 16
+	elif magic.held != "" and hero.columns() >= 18: col = 16 # 마법을 모으는 동안 지팡이를 든다
 	elif _speed > 0.1: col = 2 + int(_walk) % 6
 	if craft.pose() >= 0 and dead <= 0.0: col = craft.pose()
 	hero.show_frame(col, cam_yaw); craft.tick(dt); arts.tick(dt); magic.tick(dt); field.tick(dt); gear.tick(dt)

@@ -567,6 +567,20 @@ func _magic_shots() -> void:
 	_yard(50, 34); _cast("water", true); ticks(50); await shot("g_whirl"); _cast("bolt"); ticks(4); await shot("g_whirl_bolt"); ticks(20); _cast("ice"); ticks(40); await shot("g_whirl_ice")
 	_yard(53, 34); _cast("earth"); ticks(45); await shot("g_earth"); _yard(50, 33); _cast("fire", true); ticks(40); await shot("g_blades"); _yard(50, 33); _cast("ice", true); ticks(28); await shot("g_iceblades")
 	_yard(50, 32); _cast("bolt"); ticks(4); await shot("g_bolt")
+	if "--look" in OS.get_cmdline_user_args():
+		if "--cast" in OS.get_cmdline_user_args():
+			for i in 8:
+				_yard(50, 34); g.become(i); g.cam_dist = 13.0; g.cam_yaw = 0.0; g.face = 0.5; ticks(20); await shot("c_%d" % i); g.face = 0.5; g._shoot = 1.0; g._casting = false; ticks(3); await shot("d_%d" % i)
+			g.become(0); g.craft.mode = "wait"; g.craft._float_at = g.pos + Vector3(3, 0, -3); g.face = 2.3; ticks(3); await shot("p_fish"); g.craft.cancel()
+			g.started = false; g.page = "pick"; g.pick = 0; ticks(8); await shot("p_pick"); g.pick = 3; ticks(70); await shot("p_pick3"); g.started = true
+			if "--brief" in OS.get_cmdline_user_args(): return
+			g.cam_dist = 15.0; var k := 0
+			for q: Array in [[7.0, 4.6], [46.3, 2.6], [38.0, 7.6], [41.2, 16.4], [32.9, 8.0], [9.2, -4.6]]: go(q[0], q[1]); g.face = PI; ticks(20); await shot("n_%d" % k); k += 1
+			return
+		_yard(50, 34); g.cam_dist = 13.0; for q in 6: _moss(q).p = Vector3(40 + q, 0, 52)
+		for q: Array in [["u_0", 2.75, 0], ["u_1", 0.4, 0]]: g.face = q[1]; ticks(20); await shot(q[0])
+		key(KEY_A); ticks(12); await shot("u_2"); key(KEY_A, false); key(KEY_S); ticks(9); await shot("u_3"); key(KEY_S, false); ticks(20)
+		_yard(50, 34); _cast("ice"); ticks(4); await shot("u_4"); ticks(40); key(KEY_5); ticks(20); await shot("u_5"); key(KEY_5, false); ticks(60); key(KEY_SPACE); ticks(2); await shot("u_6"); key(KEY_SPACE, false); ticks(30); tap(KEY_C); ticks(10); await shot("u_7"); tap(KEY_C); g.cam_dist = 21.5; ticks(20); await shot("u_8"); return
 	if "--turn" in OS.get_cmdline_user_args():
 		_yard(50, 34); ticks(20); await shot("v_0"); key(KEY_F); ticks(30); key(KEY_F, false); print("F 1초 ", g.cam_yaw); await shot("v_f"); key(KEY_G); ticks(60); key(KEY_G, false); print("G 2초 ", g.cam_yaw); await shot("v_g")
 		var p0 := g.pos; var c0 := g.cam.unproject_position(g.pos); key(KEY_W); ticks(15); key(KEY_W, false); print("W 이동 ", g.pos - p0); g.help_open = true; ticks(2); await shot("v_help"); return

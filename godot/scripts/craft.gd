@@ -248,7 +248,7 @@ func _gear() -> void:
 	for l in _line: l.visible = _bob.visible
 	if mode == "done": _catch.position = Vector3(Village.CENTER.x, 1.7 + minf(_t * 1.5, 0.5), Village.CENTER.y)
 	if not on: return
-	var f := Vector3(sin(g.face), 0, cos(g.face)); var base: Vector3 = g.hero.position + Vector3.UP * 0.9 + f * 0.3; var lift := 0.55
+	var f := Vector3(sin(g.face), 0, cos(g.face)); var base: Vector3 = g.hero.position + Vector3.UP * 1.0 + f * 0.3; var lift := 0.55
 	match mode:
 		"cast": lift = lerpf(1.9, 0.35, smoothstep(0.1, 0.4, _t))
 		"bite": lift = 0.4 + sin(_t * 30.0) * 0.06

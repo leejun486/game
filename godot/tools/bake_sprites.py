@@ -418,12 +418,11 @@ def one(a):
     n, d, f = a; fn, poses, w, h, px = JOBS[n]; return n, d, f, render(fn(poses[f]), d * math.pi / 4, w, h, px)
 if __name__ == '__main__':
     import sys
+    for n in ('hero', 'elder', 'bori', 'smith', 'dalrae', 'sori', 'haru', 'mulsae', 'dodam'): del JOBS[n] # 사람은 bake_hero.py가 더 촘촘하게 찍는다
     if sys.argv[1:]: JOBS = {n: JOBS[n] for n in sys.argv[1:]} # 이름을 주면 그것만 찍는다
     sheets = {n: np.zeros((8 * j[3], len(j[1]) * j[2], 4), np.uint8) for n, j in JOBS.items()}
     with Pool() as pool:
         for n, d, f, im in pool.imap_unordered(one, [(n, d, f) for n, j in JOBS.items() for d in range(8) for f in range(len(j[1]))], 4):
             h, w = im.shape[:2]; sheets[n][d * h:(d + 1) * h, f * w:(f + 1) * w] = im
     for n, s in sheets.items(): Image.fromarray(s).save(ART / f'{n}.png'); print(n, s.shape)
-    if sys.argv[1:]: sys.exit()
-    # 초상화는 주인공 얼굴을 크게 찍는다
-    im = render(human(dict(), HERO), 0.35, 96, 150, 0.0125, 0); Image.fromarray(solid(im[8:96])).save(ART / 'portrait.png')
+

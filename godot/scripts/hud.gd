@@ -197,8 +197,8 @@ func page_at(p: Vector2) -> int:
 	return 8 if _go().has_point(p) else 9 if _back().has_point(p) else -1
 
 func _doll(i: int, foot: Vector2, k: float, col: int, row: int) -> void:
-	var n: float = Heroes.LIST[i].cell; if not _tex.has("doll_%d" % i): _tex["doll_%d" % i] = load("res://art/hero%s.png" % ("" if i == 0 else "_%d" % i))
-	_over.draw_texture_rect_region(_tex["doll_%d" % i], Rect2(foot - Vector2(n / 2, n - 5) * k, Vector2(n, n) * k), Rect2(col * n, row * n, n, n))
+	k *= Heroes.px(i) / 0.036; var n: float = Heroes.LIST[i].cell; if not _tex.has("doll_%d" % i): _tex["doll_%d" % i] = load("res://art/hero%s.png" % ("" if i == 0 else "_%d" % i))
+	_over.draw_texture_rect_region(_tex["doll_%d" % i], Rect2(foot - Vector2(n / 2, n - 0.18 / Heroes.px(i)) * k, Vector2(n, n) * k), Rect2(col * n, row * n, n, n))
 
 func _draw_pick() -> void:
 	var f := _frame(); var h: Dictionary = Heroes.LIST[game.pick]; _over.draw_rect(Rect2(Vector2.ZERO, size), Color(0.03, 0.04, 0.03, 0.62)); _over.draw_style_box(_panel, f); _txt(_over, _bold, f.position + Vector2(46, 78), "누구와 떠날까요?", 48, Color("#ffd98a"))

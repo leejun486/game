@@ -1,8 +1,5 @@
-"""고를 수 있는 캐릭터의 게임용 그림(art/hero_1~7.png, 초상화)을 만든다. 파일 이름을 주면 모아 보는 그림도 저장한다.
-사용: python3 bake_characters.py [저장할파일.png]"""
-import sys
-from multiprocessing import Pool
-from PIL import ImageDraw, ImageFont
+"""무기, 모자 같은 입체 부품과 장비 그림(art/gear.png). 캐릭터 그림은 bake_hero.py가 이 부품을 가져다 찍는다.
+사용: python3 bake_characters.py"""
 from bake_sprites import *
 import bake_sprites as B
 
@@ -95,27 +92,4 @@ def gear():
         for t in range(7): out[row * N:row * N + N, t * N:t * N + N] = dye(im, (WEAPON if row < 8 else ARMOR)[t])
     for t in range(7): out[9 * N:, t * N:t * N + N] = solid(render(CHARM[t], 0, N, N, 0.04, 16))
     Image.fromarray(out).save(ART / 'gear.png')
-POSES = B.JOBS['hero'][1]; CELL = 96
-def shot(a):
-    i, k = a; look = CAST[i][2]
-    if k == 'big': return a, solid(render(human(dict(), look), 0.35, 120, 150, 0.0125, -48))
-    if k == 'face': return a, solid(render(human(dict(), look), 0.35, 96, 150, 0.0125, 0)[8:96])
-    if isinstance(k, tuple): return a, render(human(POSES[k[1]], look), k[0] * math.pi / 4, CELL, CELL, 0.035)
-    return a, solid(render(human(dict(), look), k * math.pi / 4, 76, 84, 0.0285))
-if __name__ == '__main__':
-    N = range(1, len(CAST)); jobs = [(i, k) for i in range(len(CAST)) for k in ('big', 'face', 0, 1, 2, 4)] + [(i, (d, f)) for i in N for d in range(8) for f in range(len(POSES))]
-    with Pool() as p: R = dict(p.imap_unordered(shot, jobs, 4))
-    for i in N:
-        im = np.zeros((8 * CELL, len(POSES) * CELL, 4), np.uint8)
-        for d in range(8):
-            for f in range(len(POSES)): im[d * CELL:(d + 1) * CELL, f * CELL:(f + 1) * CELL] = R[i, (d, f)]
-        Image.fromarray(im).save(ART / f'hero_{i}.png'); Image.fromarray(R[i, 'face']).save(ART / f'portrait_{i}.png')
-    gear()
-    if len(sys.argv) < 2: sys.exit()
-    F = ART.parent / 'fonts'; big = ImageFont.truetype(str(F / 'Galmuri11-Bold.ttf'), 36); small = ImageFont.truetype(str(F / 'Galmuri9.ttf'), 20); W, HH, TOP = 800, 400, 120
-    im = Image.new('RGBA', (W * 2 + 60, TOP + HH * 4 + 30), (38, 30, 28, 255)); d = ImageDraw.Draw(im); d.text((40, 38), '고를 수 있는 캐릭터', font=ImageFont.truetype(str(F / 'Galmuri11-Bold.ttf'), 48), fill=(255, 227, 163))
-    for i, (n, job, _) in enumerate(CAST):
-        x, y = 20 + i % 2 * (W + 20), TOP + i // 2 * HH; d.rectangle([x, y, x + W, y + HH - 20], fill=(74, 98, 70), outline=(185, 136, 80), width=4); d.rectangle([x + 20, y + 24, x + 260, y + 324], fill=(104, 134, 92), outline=(38, 24, 20), width=3)
-        q = Image.fromarray(R[i, 'big']); q = q.resize((q.width * 2, q.height * 2), 0); im.paste(q, (x + 20, y + 24), q); d.text((x + 24, y + 334), n, font=big, fill=(255, 246, 226)); d.text((x + 120, y + 346), job, font=small, fill=(255, 227, 163))
-        for j, k in enumerate((0, 1, 2, 4)): q = Image.fromarray(R[i, k]); q = q.resize((q.width * 3, q.height * 3), 0); im.paste(q, (x + 236 + j * 128, y + 56), q)
-    im.save(sys.argv[1])
+if __name__ == '__main__': gear()

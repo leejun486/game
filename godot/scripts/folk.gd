@@ -3,14 +3,14 @@ extends Node3D
 ## 주민과 동물, 말 걸기, 처음 부탁 세 가지(양, 약초, 꼬치). 나머지 부탁은 favors.gd
 
 const PEOPLE := {
-	"maru": ["언덕지기 마루", "elder", Vector2(8.3, 2.9), 0.036],
-	"bori": ["여관 주인 보리", "bori", Vector2(46.3, 0.3), 0.036],
-	"smith": ["대장장이 쇠돌", "smith", Vector2(38.0, 5.6), 0.037],
-	"dalrae": ["상인 달래", "dalrae", Vector2(49.4, 4.6), 0.035],
-	"sori": ["꼬마 소리", "sori", Vector2(41.6, 14.6), 0.027],
-	"haru": ["등지기 하루", "haru", Vector2(32.6, 6.2), 0.035],
-	"dodam": ["편지꾼 도담", "dodam", Vector2(35.2, 11.4), 0.035],
-	"mulsae": ["나루지기 물새", "mulsae", Vector2(9.2, -6.6), 0.036],
+	"maru": ["언덕지기 마루", "elder", Vector2(8.3, 2.9), 0.0180],
+	"bori": ["여관 주인 보리", "bori", Vector2(46.3, 0.3), 0.0180],
+	"smith": ["대장장이 쇠돌", "smith", Vector2(38.0, 5.6), 0.0185],
+	"dalrae": ["상인 달래", "dalrae", Vector2(49.4, 4.6), 0.0175],
+	"sori": ["꼬마 소리", "sori", Vector2(41.6, 14.6), 0.018],
+	"haru": ["등지기 하루", "haru", Vector2(32.6, 6.2), 0.0175],
+	"dodam": ["편지꾼 도담", "dodam", Vector2(35.2, 11.4), 0.0175],
+	"mulsae": ["나루지기 물새", "mulsae", Vector2(9.2, -6.6), 0.0180],
 }
 const LOST := [Vector2(27, 15), Vector2(18, 17), Vector2(30, -22)]
 const HERBS := [Vector2(13.5, -17.5), Vector2(20.5, -24), Vector2(28.5, -21), Vector2(32.8, -12), Vector2(30.6, -4.4), Vector2(15.2, 0.6)]
@@ -39,7 +39,7 @@ var _t := 0.0
 func setup(game: Game) -> void:
 	g = game
 	for id: String in PEOPLE:
-		var q: Array = PEOPLE[id]; var a := Actor.new().setup(q[1], Vector2i(64, 64), q[3]); add_child(a); var p: Vector2 = q[2]; a.position = Vector3(p.x, g.world.floor_y(p.x, p.y), p.y); a.facing = -1.0 if id == "maru" else 0.0; _actors[id] = a; at[id] = p
+		var q: Array = PEOPLE[id]; var a := Actor.new().setup(q[1], Vector2i(144, 144), q[3]); add_child(a); var p: Vector2 = q[2]; a.position = Vector3(p.x, g.world.floor_y(p.x, p.y), p.y); a.facing = -1.0 if id == "maru" else 0.0; _actors[id] = a; at[id] = p
 	for i in 5:
 		var lost := i < 3; var c: Vector2 = LOST[i] if lost and g.side.sheep.s < 3 and not i in g.side.sheep.got else Village.PEN.get_center() + Vector2(i - 2, 0)
 		_sheep.append(_beast("sheep", Vector2i(48, 48), 0.03, c, i if lost else -1))
