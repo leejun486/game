@@ -5,11 +5,14 @@ extends Control
 const INK := Color("#1a100c"); const CREAM := Color("#fff6e2"); const BRASS := Color("#ffe3a3")
 var game: Game
 var _bold: FontFile = load("res://fonts/Galmuri11-Bold.ttf"); var _small: FontFile = load("res://fonts/Galmuri9.ttf")
-var _tex := {}; var _map: ColorRect; var _over: Control; var _pops: Array[Dictionary] = []; var _toast := ""; var _toast_t := 0.0; var _region := ""; var _title := 1.0; var _panel: StyleBoxTexture; var _t := 0.0
+var _tex := {}; var _map: ColorRect; var _over: Control; var _pops: Array[Dictionary] = []; var _toast := ""; var _toast_t := 0.0; var _region := ""; var _title := 1.0; var _picked := false; var _panel: StyleBoxTexture; var _t := 0.0
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_IGNORE
 	for n: String in ["ui_portrait", "ui_bar_hp", "ui_bar_hp_fill", "ui_bar_mp", "ui_bar_mp_fill", "ui_map", "ui_clock", "ui_plate", "ui_skill", "ui_skill_big", "ui_key", "ui_panel", "ic_q", "ic_r", "ic_t", "ic_gold", "ic_potion"]: _tex[n] = load("res://art/%s.png" % n)
+	for i in range(1, 8):
+		_tex["ui_portrait_%d" % i] = load("res://art/ui_portrait_%d.png" % i)
+		for k: String in ["q", "r", "t"]: _tex["ic_%s_%d" % [k, i]] = load("res://art/ic_%s_%d.png" % [k, i])
 	_panel = StyleBoxTexture.new(); _panel.texture = _tex.ui_panel; _panel.set_texture_margin_all(22)
 	_map = ColorRect.new(); _map.size = Vector2(254, 254); _map.mouse_filter = MOUSE_FILTER_IGNORE; var m := ShaderMaterial.new(); m.shader = load("res://shaders/minimap.gdshader"); m.set_shader_parameter("surface", load("res://art/surface.png")); _map.material = m; add_child(_map)
 	_over = Control.new(); _over.mouse_filter = MOUSE_FILTER_IGNORE; _over.draw.connect(_draw_over); add_child(_over); _over.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -38,11 +41,14 @@ func _bar(frame: Texture2D, mask: Texture2D, p: Vector2, v: float, hi: Color, lo
 	draw_texture(frame, p); v = clampf(v, 0.0, 1.0); var s := mask.get_size(); var w := (s.x - 16.0) * v
 	for i in 2: draw_texture_rect_region(mask, Rect2(p + Vector2(0, s.y * 0.5 * i), Vector2(w, s.y * 0.5)), Rect2(0, s.y * 0.5 * i, w, s.y * 0.5), hi if i == 0 else lo)
 
+## 지금 캐릭터의 그림
+func _own(id: String, i := -1) -> Texture2D: i = game.who if i < 0 else i; return _tex[id if i == 0 else "%s_%d" % [id, i]]
+
 func _draw() -> void:
 	if not game.started: return
 	# 상태
 	_bar(_tex.ui_bar_hp, _tex.ui_bar_hp_fill, Vector2(122, 62), game.hp / game.max_hp(), Color("#e84a42"), Color("#b3242a")); _bar(_tex.ui_bar_mp, _tex.ui_bar_mp_fill, Vector2(122, 98), game.mp / game.max_mp(), Color("#5a9cf0"), Color("#2f62c4"))
-	draw_rect(Rect2(128, 129, 176, 7), INK); draw_rect(Rect2(129, 130, 174.0 * game.xp / game.need_xp(), 5), Color("#e9c95d")); draw_texture(_tex.ui_portrait, Vector2(8, 14)); _mid(self, _small, Vector2(76, 162), str(game.lv), 20, CREAM)
+	draw_rect(Rect2(128, 129, 176, 7), INK); draw_rect(Rect2(129, 130, 174.0 * game.xp / game.need_xp(), 5), Color("#e9c95d")); draw_texture(_own("ui_portrait"), Vector2(8, 14)); _mid(self, _small, Vector2(76, 162), str(game.lv), 20, CREAM)
 	_txt(self, _bold, Vector2(150, 88), "%d" % ceili(game.hp), 24, CREAM, HORIZONTAL_ALIGNMENT_RIGHT, 180); _txt(self, _small, Vector2(333, 87), "/%d" % game.max_hp(), 20, CREAM); _txt(self, _small, Vector2(150, 119), "%d/%d" % [game.mp, game.max_mp()], 20, CREAM, HORIZONTAL_ALIGNMENT_RIGHT, 160)
 	draw_texture(_tex.ic_gold, Vector2(360, 102)); _txt(self, _small, Vector2(386, 119), str(game.gold), 20, CREAM)
 	# 목표
@@ -68,7 +74,7 @@ func _draw() -> void:
 func _skills() -> void:
 	var cx := size.x / 2; var y := size.y - 92; draw_line(Vector2(cx - 118, y + 62), Vector2(cx + 136, y + 62), INK, 7); draw_line(Vector2(cx - 118, y + 62), Vector2(cx + 136, y + 62), Color("#b98850"), 3)
 	for q: Array in [["q", cx - 118, y, 1.0], ["r", cx, y, 1.0], ["t", cx + 128, y - 10, 1.18]]:
-		var c := Vector2(q[1], q[2]); var s: Dictionary = Game.SKILLS[q[0]]; var k: float = q[3]; var ic: Texture2D = _tex["ic_" + q[0]]; var low: bool = game.mp < s.mp; var sz := Vector2(84, 84) * k
+		var c := Vector2(q[1], q[2]); var s: Dictionary = game.kit()[q[0]]; var k: float = q[3]; var ic: Texture2D = _own("ic_" + q[0]); var low: bool = game.mp < s.mp; var sz := Vector2(84, 84) * k
 		draw_texture_rect(ic, Rect2(c - sz / 2, sz), false, Color(0.45, 0.45, 0.55) if low else Color.WHITE); var cd: float = game.cds[q[0]]
 		if cd > 0.0:
 			var pts := PackedVector2Array([c]); var n := 40; var f: float = cd / s.cd
@@ -76,7 +82,7 @@ func _skills() -> void:
 			draw_colored_polygon(pts, Color(0.02, 0.02, 0.04, 0.72))
 		var fr: Texture2D = _tex.ui_skill_big if k > 1.0 else _tex.ui_skill; draw_texture(fr, c - fr.get_size() / 2)
 		if cd > 0.0: _mid(self, _bold, c + Vector2(0, 13), "%.1f" % cd, 36, CREAM)
-		var kp := Vector2(c.x - 56, y + 46); draw_texture(_tex.ui_key, kp); _txt(self, _small, kp + Vector2(22, 24), s.key, 20, CREAM); var dp := kp + Vector2(52, 17); draw_colored_polygon(PackedVector2Array([dp + Vector2(0, -8), dp + Vector2(5, 2), dp + Vector2(0, 7), dp + Vector2(-5, 2)]), Color("#6ab8ff")); _txt(self, _small, kp + Vector2(61, 24), str(s.mp), 20, CREAM)
+		var kp := Vector2(c.x - 56, y + 46); draw_texture(_tex.ui_key, kp); _txt(self, _small, kp + Vector2(22, 24), String(q[0]).to_upper(), 20, CREAM); var dp := kp + Vector2(52, 17); draw_colored_polygon(PackedVector2Array([dp + Vector2(0, -8), dp + Vector2(5, 2), dp + Vector2(0, 7), dp + Vector2(-5, 2)]), Color("#6ab8ff")); _txt(self, _small, kp + Vector2(61, 24), str(s.mp), 20, CREAM)
 
 func _draw_over() -> void:
 	if game.started: _map_marks(); _world_marks()
@@ -84,7 +90,9 @@ func _draw_over() -> void:
 	if game.talk_lines:
 		var r := Rect2(size.x / 2 - 430, size.y - 370, 860, 180); _over.draw_style_box(_panel, r); _txt(_over, _bold, r.position + Vector2(38, 50), game.talk_name, 24, Color("#ffd98a")); _over.draw_multiline_string(_bold, r.position + Vector2(38, 92), game.talk_lines[0], HORIZONTAL_ALIGNMENT_LEFT, 784, 24, 2, CREAM); _txt(_over, _small, r.position + Vector2(660, 156), "E 예 · X 아니요" if game.talk_ask and game.talk_lines.size() == 1 else "E · 클릭", 20, Color("#c9b898"))
 	if game.craft.active() and not game.talk_lines: game.craft.draw(self)
-	if _title > 0.0: _draw_title(_title)
+	if not game.started and game.page == "pick": _draw_pick()
+	elif _title > 0.0 and not (game.started and _picked): _draw_title(_title)
+	_picked = game.page == "pick"
 	if game.help_open: _draw_help()
 
 func _map_marks() -> void:
@@ -129,10 +137,54 @@ func _world_marks() -> void:
 func _draw_title(a: float) -> void:
 	_over.draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.08, 0.05, 0.34 * a)); var c := size / 2
 	_mid(_over, _bold, c + Vector2(0, -150 + 7), "솔바람 언덕", 144, Color(0.36, 0.2, 0.1, a)); _mid(_over, _bold, c + Vector2(0, -150), "솔바람 언덕", 144, Color(1.0, 0.95, 0.8, a)); _mid(_over, _bold, c + Vector2(0, -80), "바람이 멎은 언덕에서, 표식석이 다시 노래하기를", 24, Color(CREAM, a))
-	_mid(_over, _bold, c + Vector2(0, 260), "클릭하거나 Enter를 눌러 시작", 36, Color(1.0, 0.9, 0.65, a * (0.7 + 0.3 * sin(_t * 3.0)))); _mid(_over, _small, c + Vector2(0, 310), "WASD 이동 · 클릭 공격 · F1 조작 안내 · F11 전체 화면", 20, Color(CREAM, a))
+	var list := game.choices()
+	for i in list.size(): var on := i == game.menu; _mid(_over, _bold, c + Vector2(0, 120 + i * 62), ("▶ %s ◀" % list[i]) if on else list[i], 36, Color(1.0, 0.9, 0.65, a) if on else Color(0.86, 0.84, 0.78, a * 0.85))
+	_mid(_over, _small, c + Vector2(0, 340), "위아래로 고르고 Enter · 마우스 클릭 · F1 조작 안내 · F11 전체 화면", 20, Color(CREAM, a))
+
+# ── 캐릭터 고르기 ─────────────────────────────
+func _frame() -> Rect2: return Rect2(size / 2 - Vector2(840, 470), Vector2(1680, 940))
+func _card(i: int) -> Rect2: return Rect2(_frame().position + Vector2(44 + i % 4 * 228, 112 + i / 4 * 372), Vector2(214, 356))
+func _go() -> Rect2: return Rect2(_frame().position + Vector2(1190, 850), Vector2(446, 62))
+func _back() -> Rect2: return Rect2(_frame().position + Vector2(980, 850), Vector2(196, 62))
+
+## 마우스가 가리키는 것: 첫 화면은 메뉴 번호, 고르기 화면은 카드 0~7, 시작 8, 뒤로 9
+func page_at(p: Vector2) -> int:
+	if game.page == "title":
+		for i in game.choices().size():
+			if Rect2(size / 2 + Vector2(-220, 78 + i * 62), Vector2(440, 60)).has_point(p): return i
+		return -1
+	for i in 8:
+		if _card(i).has_point(p): return i
+	return 8 if _go().has_point(p) else 9 if _back().has_point(p) else -1
+
+func _doll(i: int, foot: Vector2, k: float, col: int, row: int) -> void:
+	var n: float = Heroes.LIST[i].cell; if not _tex.has("doll_%d" % i): _tex["doll_%d" % i] = load("res://art/hero%s.png" % ("" if i == 0 else "_%d" % i))
+	_over.draw_texture_rect_region(_tex["doll_%d" % i], Rect2(foot - Vector2(n / 2, n - 5) * k, Vector2(n, n) * k), Rect2(col * n, row * n, n, n))
+
+func _draw_pick() -> void:
+	var f := _frame(); var h: Dictionary = Heroes.LIST[game.pick]; _over.draw_rect(Rect2(Vector2.ZERO, size), Color(0.03, 0.04, 0.03, 0.62)); _over.draw_style_box(_panel, f); _txt(_over, _bold, f.position + Vector2(46, 78), "누구와 떠날까요?", 48, Color("#ffd98a"))
+	if game.renew: _txt(_over, _small, f.position + Vector2(470, 74), "처음부터 다시 시작합니다. 지난 기록은 따로 보관됩니다.", 20, Color("#ffb09a"))
+	for i in 8:
+		var r := _card(i); var on := i == game.pick; _over.draw_rect(r, Color("#ffd98a") if on else Color("#4a382c")); _over.draw_rect(r.grow(-4), Color("#5f8052") if on else Color("#35402f")); _over.draw_rect(Rect2(r.position + Vector2(4, 272), Vector2(206, 80)), Color("#2a1e18"))
+		var t := fmod(_t, 3.0); var col := int(_t * 1.6 + i * 0.5) % 2
+		if on: col = 2 + int(_t * 9.0) % 6 if t < 1.8 else 9 if fmod(t, 0.4) < 0.2 else 8
+		_over.draw_circle(r.position + Vector2(107, 250), 46, Color(0, 0, 0, 0.0)); _doll(i, r.position + Vector2(107, 254), 3.0, col, 1 if on else 0)
+		_mid(_over, _bold, r.position + Vector2(107, 312), Heroes.LIST[i].name, 36, CREAM if on else Color("#d8ccb8")); _mid(_over, _small, r.position + Vector2(107, 340), Heroes.LIST[i].job, 20, BRASS if on else Color("#a89880"))
+	var x := f.position.x + 980; var y := f.position.y; _over.draw_rect(Rect2(x, y + 112, 250, 330), Color("#4a382c")); _over.draw_rect(Rect2(x + 4, y + 116, 242, 322), Color("#5f8052")); _doll(game.pick, Vector2(x + 125, y + 412), 4.0, int(_t * 1.6) % 2, int(_t * 1.2) % 8)
+	_txt(_over, _bold, Vector2(x + 274, y + 152), h.name, 48, CREAM); _txt(_over, _bold, Vector2(x + 274, y + 190), h.job, 24, BRASS)
+	var bars := [["체력", h.hp / 1.6], ["기력", h.mp / 1.5], ["공격", _force(h)], ["속도", (h.spd - 0.6) / 0.6]]
+	for i in 4: var b := Vector2(x + 274, y + 228 + i * 36); _txt(_over, _small, b + Vector2(0, 16), bars[i][0], 20, CREAM); _over.draw_rect(Rect2(b + Vector2(58, 0), Vector2(320, 18)), INK); _over.draw_rect(Rect2(b + Vector2(61, 3), Vector2(314 * clampf(bars[i][1], 0.05, 1.0), 12)), [Color("#e8584c"), Color("#5a9cf0"), Color("#f0a040"), Color("#8cd060")][i])
+	_txt(_over, _small, Vector2(x + 274, y + 394), "공격 거리", 20, CREAM); _txt(_over, _small, Vector2(x + 372, y + 394), "멀리" if h.reach > 5.0 else "가까이 (조금 길게)" if h.reach > 3.0 else "가까이", 20, BRASS); _over.draw_multiline_string(_bold, Vector2(x, y + 484), h.desc, HORIZONTAL_ALIGNMENT_LEFT, 660, 24, 2, CREAM)
+	for i in 3:
+		var k: String = ["q", "r", "t"][i]; var p := Vector2(x, y + 556 + i * 92); _over.draw_texture_rect(_own("ic_" + k, game.pick), Rect2(p, Vector2(76, 76)), false); _txt(_over, _bold, p + Vector2(94, 32), "%s  %s" % [k.to_upper(), h[k].name], 24, Color("#ffd98a")); _txt(_over, _small, p + Vector2(94, 62), h[k].tip, 20, CREAM)
+	for q: Array in [[_go(), "이 캐릭터로 시작  Enter", Color("#7a5a24")], [_back(), "뒤로  Esc", Color("#3c3028")]]: var r: Rect2 = q[0]; _over.draw_rect(r, BRASS if q[0] == _go() else Color("#8a7458")); _over.draw_rect(r.grow(-4), q[2]); _mid(_over, _bold, r.get_center() + Vector2(0, 9), q[1], 24, CREAM)
+	_txt(_over, _small, f.position + Vector2(46, 890), "방향키나 마우스로 고릅니다. 나중에 첫 화면에서 진행을 지키며 바꿀 수도 있습니다.", 20, Color("#c9b898"))
+
+## 평타의 초당 위력을 막대 길이로
+func _force(h: Dictionary) -> float: return [1.0, 1.4, 1.25, 1.3, 0.85, 1.05, 2.2, 1.2][Heroes.LIST.find(h)] * h.atk * (1.0 + h.crit * 0.8) / h.cd / 4.3
 
 func _draw_help() -> void:
 	_over.draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.5)); var r := Rect2(size / 2 - Vector2(340, 294), Vector2(680, 588)); _over.draw_style_box(_panel, r); _txt(_over, _bold, r.position + Vector2(48, 66), "조작 안내", 36, Color("#ffd98a")); var y := 120.0
-	for q: Array in [["W A S D", "이동"], ["Shift", "구르기 (공격을 피할 수 있음)"], ["왼쪽 클릭", "활쏘기 (누르고 있으면 연사)"], ["Space", "가까운 적 쏘기"], ["Q · R · T", "세 갈래 화살 · 불화살 · 화살비"], ["E", "말 걸기, 낚시, 요리, 채집"], ["1 · 2 · I", "물약 · 요리 먹기 · 가방"], ["오른쪽 드래그", "시점 회전"], ["휠 · F11", "확대 · 전체 화면"], ["F2 · F3", "계절 · 날씨 바꿔 보기"]]:
+	for q: Array in [["W A S D", "이동"], ["Shift", "구르기 (공격을 피할 수 있음)"], ["왼쪽 클릭", "공격 (누르고 있으면 계속)"], ["Space", "가까운 적 공격"], ["Q · R · T", "%s · %s · %s" % [game.kit().q.name, game.kit().r.name, game.kit().t.name]], ["E", "말 걸기, 낚시, 요리, 채집"], ["1 · 2 · I", "물약 · 요리 먹기 · 가방"], ["오른쪽 드래그", "시점 회전"], ["휠 · F11", "확대 · 전체 화면"], ["F2 · F3", "계절 · 날씨 바꿔 보기"]]:
 		_txt(_over, _bold, r.position + Vector2(48, y), q[0], 24, BRASS); _txt(_over, _bold, r.position + Vector2(240, y), q[1], 24, CREAM); y += 43.0
 	_txt(_over, _small, r.position + Vector2(48, 558), "F1 또는 클릭으로 닫기", 20, Color("#c9b898"))

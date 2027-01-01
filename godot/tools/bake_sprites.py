@@ -144,6 +144,11 @@ def human(pose, look):
         u = (pose['fish'] - 1) * 0.16
         for s in (-1, 1): T += [cap((s * 0.2, 0.9, z), (s * 0.2, 0.78 + u, 0.2), 0.075, 0.068, sl), cap((s * 0.2, 0.78 + u, 0.2), (s * 0.07, 0.86 + u, 0.34), 0.066, 0.058, sl), ell((s * 0.06, 0.87 + u, 0.38), (0.062, 0.062, 0.062), 'skin')]
         hand = None
+    elif shoot and look.get('hands'): # 활이 아닌 무기: 캐릭터마다 정해 둔 손 위치를 쓴다
+        for i, h in enumerate(look['hands'][shoot]):
+            s = 1 - i * 2; sh = V(s * 0.2, 0.9, z); h = V(*h); e = (sh + h) / 2 + V(s * 0.08, -0.05, 0)
+            T += [cap(sh, e, 0.075, 0.068, sl), cap(e, h, 0.066, 0.058, sl), ell(h, (0.064, 0.064, 0.064), 'skin')]
+        hand = None
     elif shoot:
         T += [cap((-0.2, 0.9, z), (-0.16, 0.93, 0.34), 0.075, 0.065, sl), ell((-0.16, 0.93, 0.42), (0.065, 0.065, 0.065), 'skin'), cap((0.2, 0.9, z), (0.27, 0.95, 0.12 - shoot * 0.1), 0.075, 0.06, sl), cap((0.27, 0.95, 0.12 - shoot * 0.1), (0.02, 0.95, 0.2 - shoot * 0.06), 0.06, 0.055, sl), ell((0, 0.95, 0.22 - shoot * 0.06), (0.06, 0.06, 0.06), 'skin')]
         hand = (-0.16, 0.93, 0.44); pull = 0.24 - shoot * 0.06
@@ -160,6 +165,7 @@ def human(pose, look):
         if pull is not None: T.append(cap((0, 0.95, pull), (hx, hyy + 0.02, hzz + 0.2), 0.016, 0.016, 'steel')); T.append(ell((hx - 0.0, hyy + 0.02, hzz + 0.2), (0.035, 0.035, 0.05), 'steel'))
         T += [cap((0.16, 0.62, -0.33), (-0.1, 1.04, -0.3), 0.085, 0.085, 'leather'), cap((-0.1, 1.05, -0.3), (-0.17, 1.17, -0.29), 0.05, 0.05, 'red'), cap((-0.05, 1.06, -0.33), (-0.1, 1.2, -0.33), 0.03, 0.03, 'streak')]
     if look.get('staff'): T += [cap((0.36, 0.02, 0.16), (0.34, 1.25, 0.1), 0.03, 0.035, 'wood'), ell((0.34, 1.3, 0.1), (0.07, 0.07, 0.07), 'gold')]
+    if look.get('extra'): T += look['extra'](pose, z, hz)
     for k, a, bb, o, m in T:
         if k == 'c': P.append((k, a + V(0, b, 0), bb + V(0, b, 0), o, m))
         else: P.append((k, a + V(0, b, 0), bb, o, m))

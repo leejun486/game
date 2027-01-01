@@ -114,10 +114,10 @@ func _talk(id: String) -> void:
 			else: g.say(who, ["푹 쉬고 갈래? 아침까지 재워 줄게. 값은 안 받아."], func() -> void: g.hp = g.max_hp(); g.mp = g.max_mp(); g.day += 1 if g.hour > 8.0 else 0; g.hour = 8.0; g.hud.toast("푹 쉬었습니다. 아침이 밝았습니다"); g.save(), true)
 		"smith":
 			var cost := 40 + g.bow * 45
-			if g.bow >= 5: g.say(who, ["더 벼릴 데가 없군. 내 평생 가장 좋은 활이야."])
-			else: g.say(who, ["활을 %d단계로 벼려 줄까? 위력이 15%% 오르고, 금화 %d닢이 드네." % [g.bow + 1, cost]], func() -> void:
+			if g.bow >= 5: g.say(who, ["더 벼릴 데가 없군. 내 평생 가장 좋은 무기야."])
+			else: g.say(who, ["자네 무기를 %d단계로 벼려 줄까? 위력이 15%% 오르고, 금화 %d닢이 드네." % [g.bow + 1, cost]], func() -> void:
 				if g.gold < cost: g.hud.toast("금화가 부족합니다"); return
-				g.gold -= cost; g.bow += 1; g.sfx.play("pot"); g.sfx.play("level"); g.hud.toast("활이 %d단계가 되었습니다" % g.bow); g.fx.burst(g.hero.position + Vector3.UP, 26, "#ffc860", {"glow": 2.2, "up": 4.0}); g.save(), true)
+				g.gold -= cost; g.bow += 1; g.sfx.play("pot"); g.sfx.play("level"); g.hud.toast("무기가 %d단계가 되었습니다" % g.bow); g.fx.burst(g.hero.position + Vector3.UP, 26, "#ffc860", {"glow": 2.2, "up": 4.0}); g.save(), true)
 		"dalrae":
 			match int(g.side.herb.s):
 				0: g.say(who, ["어머, 손님! 물약을 만들 바람풀이 똑 떨어졌지 뭐예요.", "물거울 못 둘레에 푸르게 빛나는 풀이에요. 다섯 포기만 캐다 주실래요?"], func() -> void: g.side.herb.s = 1; g.sfx.play("quest"); g.hud.toast("부탁을 받았습니다"); g.save())

@@ -3,11 +3,6 @@ extends Node3D
 ## 솔바람 언덕: 조작, 전투, 이야기, 시점, 낮과 밤
 
 var save_path := "user://save2.json" # 자동 검사는 다른 파일을 쓴다
-const SKILLS := {
-	"q": {"key": "Q", "mp": 12, "cd": 3.0, "name": "세 갈래 화살"},
-	"r": {"key": "R", "mp": 18, "cd": 6.0, "name": "불화살"},
-	"t": {"key": "T", "mp": 30, "cd": 11.0, "name": "화살비"},
-}
 const KINDS := {
 	"mushroom": {"hp": 46, "dmg": 8, "speed": 2.3, "xp": 18, "gold": [4, 11], "r": 0.42, "h": 1.15, "cell": Vector2i(48, 48), "px": 0.033},
 	"boar": {"hp": 105, "dmg": 15, "speed": 3.3, "xp": 38, "gold": [10, 22], "r": 0.6, "h": 1.5, "cell": Vector2i(72, 64), "px": 0.036},
@@ -37,6 +32,8 @@ const SKY := [
 	[9.0, "#9fc8ac", "#ffeac8", 1.75, "#bcdcff", 0.62], [15.0, "#a4caa4", "#ffe6bc", 1.75, "#bcdcff", 0.62], [18.0, "#dc9f74", "#ff9a55", 1.6, "#c9aee0", 0.62],
 	[19.6, "#2b3560", "#98a6e0", 0.65, "#7488bc", 0.72], [24.0, "#16264a", "#8ea6e0", 0.6, "#7088bc", 0.72]]
 
+static var pick_now := -1 # 새로 시작할 때 고른 캐릭터를 장면을 다시 여는 동안 넘겨준다
+var who := 0; var page := "title"; var menu := 0; var pick := 0; var renew := false # page: title, pick
 var lv := 1; var xp := 0; var gold := 0; var hp := 120.0; var mp := 60.0
 var bow := 0; var potions := 2; var side := {"sheep": {"s": 0, "got": []}, "herb": {"s": 0, "got": []}, "cook": {"s": 0, "got": []}}; var fresh := true
 var step := 0; var count := 0; var read: Array = []; var hour := 10.5; var day := 1
@@ -47,22 +44,26 @@ var talk_name := ""; var talk_lines: Array = []; var talk_ask := false; var help
 var mobs: Array[Dictionary] = []
 var autotest := false
 
-var world: World; var hud: Hud; var fx: Fx; var sfx: Sfx; var hero: Actor; var folk: Folk; var boss: Boss; var craft := Craft.new(); var weather := Weather.new(); var music: Music; var cam: Camera3D; var sun: DirectionalLight3D; var env: Environment; var attr: CameraAttributesPractical; var grade: ShaderMaterial
+var world: World; var hud: Hud; var fx: Fx; var sfx: Sfx; var hero: Actor; var folk: Folk; var boss: Boss; var craft := Craft.new(); var arts := Heroes.new(); var weather := Weather.new(); var music: Music; var cam: Camera3D; var sun: DirectionalLight3D; var env: Environment; var attr: CameraAttributesPractical; var grade: ShaderMaterial
 var _look := Vector3.INF; var _speed := 0.0; var _shoot := 0.0; var _dash := 0.0; var _dir := Vector3.ZERO; var _hurt := 0.0; var _shake := 0.0; var _time := 0.0; var _walk := 0.0; var _save_t := 0.0; var _mote := 0.0; var _fire := 0.0; var _drag := false; var _mouse_used := false; var _talk_done := Callable()
 var _shots: Array[Dictionary] = []; var _rains: Array[Dictionary] = []; var _falling: Array[MeshInstance3D] = []; var _arrow: ArrayMesh; var _arrow_mat: StandardMaterial3D; var _fire_mat: StandardMaterial3D
 
-func max_hp() -> float: return 105.0 + lv * 15 + craft.buff("hp")
-func max_mp() -> float: return 54.0 + lv * 6
+func max_hp() -> float: return (105.0 + lv * 15) * kit().hp + craft.buff("hp")
+func max_mp() -> float: return (54.0 + lv * 6) * kit().mp
+func kit() -> Dictionary: return Heroes.LIST[who]
 func need_xp() -> int: return 40 + lv * 35
-func power() -> float: return (11.0 + lv * 3) * (1.0 + bow * 0.15) * (1.0 + craft.buff("atk"))
+func power() -> float: return (11.0 + lv * 3) * (1.0 + bow * 0.15) * (1.0 + craft.buff("atk")) * kit().atk * (1.3 if arts.boost > 0.0 else 1.0)
 func hero_y() -> float: return hero.position.y
 
 func _ready() -> void:
 	autotest = "--autotest" in OS.get_cmdline_user_args()
-	if not autotest: _load()
+	for a in OS.get_cmdline_user_args():
+		if a == "--only=fresh": save_path = "user://fresh.json"
+	if not autotest or save_path == "user://fresh.json": _load()
+	if pick_now >= 0: who = pick_now
 	_stage(); world = World.new(); add_child(world); world.build()
 	fx = Fx.new(); add_child(fx); sfx = Sfx.new(); add_child(sfx)
-	hero = Actor.new().setup("hero", Vector2i(64, 64), 0.036); add_child(hero)
+	hero = Actor.new(); add_child(hero); add_child(arts); arts.g = self; become(who)
 	folk = Folk.new(); add_child(folk); folk.setup(self); add_child(craft); craft.setup(self); add_child(weather); weather.setup(self); music = Music.new(); add_child(music)
 	for kind: String in SPAWNS:
 		for p: Vector2 in SPAWNS[kind]: _spawn(kind, p)
@@ -71,7 +72,11 @@ func _ready() -> void:
 	var layer := CanvasLayer.new(); add_child(layer); var r := ColorRect.new(); r.mouse_filter = Control.MOUSE_FILTER_IGNORE; grade = ShaderMaterial.new(); grade.shader = load("res://shaders/grade.gdshader"); r.material = grade; layer.add_child(r); r.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	hud = Hud.new(); hud.game = self; var l2 := CanvasLayer.new(); l2.layer = 2; add_child(l2); l2.add_child(hud)
 	hero.position = Vector3(pos.x, world.floor_y(pos.x, pos.z), pos.z)
+	if pick_now >= 0: pick_now = -1; hp = max_hp(); mp = max_mp(); start()
 	if autotest: add_child(load("res://tests/autotest.gd").new())
+
+func become(i: int) -> void:
+	var was := max_hp(); var wm := max_mp(); who = i; pick = i; hero.setup("hero" if i == 0 else "hero_%d" % i, Vector2i.ONE * kit().cell, 0.036); arts.clear(); hp = maxf(1.0, hp * max_hp() / was); mp = mp * max_mp() / wm
 
 func _stage() -> void:
 	env = Environment.new(); env.background_mode = Environment.BG_COLOR; env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -92,13 +97,13 @@ func _make_arrow() -> ArrayMesh:
 func save() -> void:
 	if autotest and save_path == "user://save2.json": return
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
-	if f: f.store_string(JSON.stringify({"lv": lv, "xp": xp, "gold": gold, "hp": hp, "mp": mp, "step": step, "count": count, "read": read, "hour": hour, "day": day, "bow": bow, "potions": potions, "side": side, "craft": craft.data(), "weather": weather.data(), "x": pos.x, "z": pos.z}))
+	if f: f.store_string(JSON.stringify({"hero": who, "lv": lv, "xp": xp, "gold": gold, "hp": hp, "mp": mp, "step": step, "count": count, "read": read, "hour": hour, "day": day, "bow": bow, "potions": potions, "side": side, "craft": craft.data(), "weather": weather.data(), "x": pos.x, "z": pos.z}))
 
 func _load() -> void:
 	if not FileAccess.file_exists(save_path): return
 	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(save_path))
 	if not d is Dictionary: return
-	lv = int(d.get("lv", 1)); xp = int(d.get("xp", 0)); gold = int(d.get("gold", 0)); hp = maxf(1.0, d.get("hp", 120.0)); mp = d.get("mp", 60.0); step = clampi(int(d.get("step", 0)), 0, QUEST.size() - 1); count = int(d.get("count", 0)); hour = d.get("hour", 10.5); day = int(d.get("day", 1)); pos = Vector3(d.get("x", START.x), 0, d.get("z", START.z))
+	who = clampi(int(d.get("hero", 0)), 0, Heroes.LIST.size() - 1); pick = who; lv = int(d.get("lv", 1)); xp = int(d.get("xp", 0)); gold = int(d.get("gold", 0)); hp = maxf(1.0, d.get("hp", 120.0)); mp = d.get("mp", 60.0); step = clampi(int(d.get("step", 0)), 0, QUEST.size() - 1); count = int(d.get("count", 0)); hour = d.get("hour", 10.5); day = int(d.get("day", 1)); pos = Vector3(d.get("x", START.x), 0, d.get("z", START.z))
 	for i: Variant in d.get("read", []): read.append(int(i))
 	craft.restore(d.get("craft", {})); weather.g = self; weather.restore(d.get("weather", {})); fresh = false; bow = int(d.get("bow", 0)); potions = int(d.get("potions", 0))
 	for id: String in side:
@@ -117,8 +122,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		if k == KEY_ESCAPE and help_open: help_open = false; return
 		if k == KEY_F11: DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN); return
 		if not started:
-			if k in [KEY_ENTER, KEY_SPACE, KEY_KP_ENTER]: start()
-			return
+			_page_key(k); return
 		match k:
 			KEY_E: interact()
 			KEY_Q: skill("q")
@@ -140,14 +144,54 @@ func _unhandled_input(e: InputEvent) -> void:
 		_mouse_used = true
 		if e.button_index == MOUSE_BUTTON_LEFT and e.pressed:
 			if help_open: help_open = false
-			elif not started: start()
+			elif not started: _page_click(hud.page_at(e.position))
 			elif talk_lines: next_talk()
 			elif craft.active(): craft.click(e.position)
 		elif e.button_index == MOUSE_BUTTON_RIGHT: _drag = e.pressed
 		elif e.button_index == MOUSE_BUTTON_WHEEL_UP: cam_dist = maxf(12.0, cam_dist - 1.0)
 		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN: cam_dist = minf(30.0, cam_dist + 1.0)
 	elif e is InputEventMouseMotion:
+		if not started and hud.page_at(e.position) >= 0: _hover(hud.page_at(e.position))
 		if _drag and started: cam_yaw -= e.relative.x * 0.004; cam_pitch = clampf(cam_pitch + e.relative.y * 0.0025, 0.18, 0.95)
+
+# ── 첫 화면과 캐릭터 고르기 ─────────────────────
+func choices() -> Array: return ["시작하기"] if fresh else ["이어서 하기", "캐릭터 바꾸기", "새로 시작"]
+func _hover(i: int) -> void:
+	if page == "title": menu = i
+
+func _page_key(k: Key) -> void:
+	var ok := k in [KEY_ENTER, KEY_SPACE, KEY_KP_ENTER]
+	if page == "title":
+		var n := choices().size()
+		if k in [KEY_W, KEY_UP]: menu = posmod(menu - 1, n); sfx.play("talk")
+		elif k in [KEY_S, KEY_DOWN]: menu = posmod(menu + 1, n); sfx.play("talk")
+		elif ok: _page_click(menu)
+		return
+	if ok: confirm(); return
+	if k == KEY_ESCAPE: page = "title"; sfx.play("talk"); return
+	var to := pick
+	if k in [KEY_A, KEY_LEFT]: to = posmod(pick - 1, 8)
+	elif k in [KEY_D, KEY_RIGHT]: to = posmod(pick + 1, 8)
+	elif k in [KEY_W, KEY_UP, KEY_S, KEY_DOWN]: to = (pick + 4) % 8
+	if to != pick: pick = to; sfx.play("talk")
+
+func _page_click(i: int) -> void:
+	if i < 0: return
+	if page == "title":
+		if not fresh and i == 0: start()
+		else: page = "pick"; renew = not fresh and i == 2; pick = who; sfx.play("read")
+	elif i < 8: pick = i; sfx.play("talk")
+	elif i == 8: confirm()
+	else: page = "title"; sfx.play("talk")
+
+## 고른 캐릭터로 시작한다. 새로 시작하면 지난 기록은 save2_old.json으로 옮겨 둔다
+func confirm() -> void:
+	if renew:
+		if DirAccess.rename_absolute(save_path, save_path.replace(".json", "_old.json")) != OK and FileAccess.file_exists(save_path): hud.toast("지난 기록을 옮기지 못했습니다"); return
+		pick_now = pick; get_tree().reload_current_scene.call_deferred(); return
+	var was_new := fresh; become(pick)
+	if was_new: hp = max_hp(); mp = max_mp()
+	start(); save()
 
 func start() -> void:
 	if started: return
@@ -183,29 +227,37 @@ func aim(auto := false) -> Dictionary:
 	if t: return {"dir": Vector3(t.p.x - pos.x, 0, t.p.z - pos.z).normalized(), "at": t.p}
 	var f := Vector3(sin(face), 0, cos(face)); return {"dir": f, "at": pos + f * 8.0}
 
-func _pose(dir: Vector3) -> void: face = atan2(dir.x, dir.z); _shoot = 1.0; sfx.play("shoot")
+func _pose(dir: Vector3) -> void: face = atan2(dir.x, dir.z); _shoot = 1.0; sfx.play(kit().sfx)
 
 func attack(auto := false) -> void:
 	if busy() or cds.a > 0.0: return
-	cds.a = 0.42; var a := aim(auto); _pose(a.dir); _fire_arrow(a.dir, 1.0)
+	cds.a = kit().cd; var a := aim(auto)
+	if kit().reach < 5.0: # 가까이서 싸우는 캐릭터는 코앞의 적에게 한 걸음 다가선다
+		var t := nearest(kit().reach + 2.2)
+		if t:
+			var to := Vector3(t.p.x - pos.x, 0, t.p.z - pos.z); var gap: float = to.length() - t.d.r - 0.9
+			if gap > 0.0 and (auto or to.normalized().dot(a.dir) > 0.6): pos = world.collide(pos + to.normalized() * minf(0.7, gap), 0.33)
+	_pose(a.dir); arts.basic(who, a.dir)
 
 func skill(k: String) -> void:
 	if busy() or cds[k] > 0.0: return
-	if mp < SKILLS[k].mp: hud.toast("기력이 부족합니다"); return
-	mp -= SKILLS[k].mp; cds[k] = SKILLS[k].cd; var a := aim(); _pose(a.dir)
-	match k:
-		"q": for o: float in [-0.2, 0.0, 0.2]: _fire_arrow((a.dir as Vector3).rotated(Vector3.UP, o), 1.15)
-		"r": _fire_arrow(a.dir, 2.1, true)
-		"t": _rains.append({"at": a.at, "t": 0.0, "tick": 0.0})
+	if mp < kit()[k].mp: hud.toast("기력이 부족합니다"); return
+	mp -= kit()[k].mp; cds[k] = kit()[k].cd; var a := aim(); _pose(a.dir)
+	arts.skill(who, k, a)
 
 func dash() -> void:
 	if busy() or cds.dash > 0.0: return
 	cds.dash = 1.0; _dash = 0.3; var v := move_input(); _dir = v.normalized() if v.length() > 0.1 else Vector3(sin(face), 0, cos(face)); face = atan2(_dir.x, _dir.z)
 	fx.burst(hero.position + Vector3.UP * 0.1, 12, "#d9c39a", {"up": 1.0}); sfx.play("roll")
 
-func _fire_arrow(dir: Vector3, mul: float, fire := false) -> void:
-	var m := MeshInstance3D.new(); m.mesh = _arrow; m.material_override = _fire_mat if fire else _arrow_mat; add_child(m); m.position = hero.position + Vector3.UP * 0.95 + dir * 0.6; m.rotation.y = atan2(dir.x, dir.z); m.scale = Vector3.ONE * (1.4 if fire else 1.0)
-	_shots.append({"m": m, "dir": dir, "life": 0.85, "mul": mul, "fire": fire})
+## 날아가는 것: v 빠르기, life 시간, pierce 꿰뚫기, home 쫓아가기, fire 터지기, r 굵기
+func shoot(dir: Vector3, mul: float, mesh: Mesh = null, mat: Material = null, o := {}) -> Dictionary:
+	var fire: bool = o.get("fire", false); var m := MeshInstance3D.new(); m.mesh = mesh if mesh else _arrow; m.material_override = mat if mat else _fire_mat if fire else _arrow_mat; add_child(m); m.position = hero.position + Vector3.UP * 0.95 + dir * 0.6; m.rotation.y = atan2(dir.x, dir.z); m.scale = Vector3.ONE * (1.4 if fire else 1.0)
+	var s := {"m": m, "dir": dir, "life": o.get("life", 0.85), "mul": mul, "fire": fire, "v": o.get("v", 24.0), "pierce": o.get("pierce", false), "home": o.get("home", false), "r": o.get("r", 0.4), "hit": [], "trail": ""}; _shots.append(s); return s
+
+## 겨눈 자리에 쏟아지는 기술. up이면 떨어지는 대신 땅에서 솟는다
+func rain(at: Vector3, r: float, mul: float, mesh: Mesh = null, mat: Material = null, spark := "#cfe88a", up := false) -> void:
+	_rains.append({"at": at, "t": 0.0, "tick": 0.0, "r": r, "mul": mul, "mesh": mesh if mesh else _arrow, "mat": mat if mat else _arrow_mat, "spark": spark, "up": up, "star": mesh != null})
 
 func _spawn(kind: String, at: Vector2) -> void:
 	var d: Dictionary = KINDS[kind]; var a := Actor.new().setup(kind, d.cell, d.px); add_child(a)
@@ -213,7 +265,7 @@ func _spawn(kind: String, at: Vector2) -> void:
 
 func damage(e: Dictionary, mul: float) -> void:
 	if e.dead > 0.0: return
-	var crit := randf() < 0.15; var n := roundi(power() * mul * randf_range(0.88, 1.12) * (1.8 if crit else 1.0)); var top: Vector3 = e.a.position + Vector3.UP * e.d.h
+	var crit: bool = randf() < kit().crit; var n := roundi(power() * mul * randf_range(0.88, 1.12) * (1.8 if crit else 1.0)); var top: Vector3 = e.a.position + Vector3.UP * e.d.h
 	e.hp -= n; e.hit = 1.0
 	if e.kind == "ram": boss.wake()
 	elif e.state == "idle": e.state = "chase"
@@ -232,7 +284,7 @@ func gain_xp(n: int) -> void:
 
 func hurt(n: int) -> void:
 	if dead > 0.0 or _dash > 0.0: return
-	hp = maxf(0.0, hp - n); _hurt = 1.0; _shake = 0.22; hud.pop(hero.position + Vector3.UP * 1.9, "-%d" % n, Color("#ff7b6b")); sfx.play("hurt")
+	n = roundi(n * 0.5) if arts.guard > 0.0 else n; hp = maxf(0.0, hp - n); _hurt = 1.0; _shake = 0.22; hud.pop(hero.position + Vector3.UP * 1.9, "-%d" % n, Color("#ff7b6b")); sfx.play("hurt")
 	if craft.active(): craft.cancel()
 	if hp <= 0.0: dead = 2.6; hud.toast("쓰러졌습니다. 안전한 곳에서 다시 일어납니다")
 
@@ -329,7 +381,7 @@ func _play(dt: float) -> void:
 		if _save_t > 8.0: _save_t = 0.0; save()
 	var v := Vector3.ZERO if busy() else move_input()
 	if _dash > 0.0: pos += _dir * dt * 14.5
-	else: pos += v * dt * 5.2 * (1.0 + craft.buff("speed")) * (0.5 if _shoot > 0.3 else 1.0)
+	else: pos += v * dt * 5.2 * kit().spd * (1.0 + craft.buff("speed")) * (0.5 if _shoot > 0.3 else 1.0)
 	pos = world.collide(pos, 0.33); _speed = v.length()
 	if _speed > 0.1 and _shoot < 0.3 and _dash <= 0.0: face = atan2(v.x, v.z)
 	for e in mobs:
@@ -341,11 +393,12 @@ func _play(dt: float) -> void:
 	if floori(_walk / 3.0) != was and _dash <= 0.0: sfx.play(_ground(), 0.8)
 	hero.facing = face; var col := int(_time * 1.6) % 2
 	if dead > 0.0: col = 11
+	elif arts.charge: col = 9
 	elif _dash > 0.0: col = 10 + int((0.3 - _dash) / 0.3 * 3.99)
 	elif _shoot > 0.0: col = 9 if _shoot > 0.55 else 8
 	elif _speed > 0.1: col = 2 + int(_walk) % 6
 	if craft.pose() >= 0 and dead <= 0.0: col = craft.pose()
-	hero.show_frame(col, cam_yaw); craft.tick(dt)
+	hero.show_frame(col, cam_yaw); craft.tick(dt); arts.tick(dt)
 	if started and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT): attack()
 	if Input.is_physical_key_pressed(KEY_SPACE): attack(true)
 	if step == 6 and boss == null: _spawn("ram", Boss.HOME); boss = Boss.new(self); boss.e = mobs[-1]; boss.reset()
@@ -403,28 +456,39 @@ func _mob(e: Dictionary, dt: float) -> void:
 
 func _arrows(dt: float) -> void:
 	for s: Dictionary in _shots.duplicate():
-		var m: MeshInstance3D = s.m; s.life -= dt; m.position += s.dir * 24.0 * dt; m.position.y = lerpf(m.position.y, world.height(m.position.x, m.position.z) + 0.95, minf(1.0, dt * 10.0)); var end: bool = s.life <= 0.0
+		var m: MeshInstance3D = s.m; s.life -= dt; var end: bool = s.life <= 0.0
+		if s.home:
+			var best := {}; var far := 12.0
+			for e in mobs:
+				var d := Vector2(e.p.x - m.position.x, e.p.z - m.position.z).length()
+				if e.dead <= 0.0 and d < far: far = d; best = e
+			if best: s.dir = (s.dir as Vector3).lerp(Vector3(best.p.x - m.position.x, 0, best.p.z - m.position.z).normalized(), minf(1.0, dt * 7.0)).normalized()
+		m.position += s.dir * s.v * dt; m.position.y = lerpf(m.position.y, world.height(m.position.x, m.position.z) + 0.95, minf(1.0, dt * 10.0))
 		if s.fire: fx.burst(m.position, 2, "#ff9a35", {"spd": 0.6, "up": 0.6, "g": -1.0, "size": 0.13, "glow": 2.2, "life": 0.4})
+		elif s.trail != "": m.rotation.y = atan2(s.dir.x, s.dir.z) + (0.0 if s.pierce or s.v > 24.0 else _time * 9.0); fx.burst(m.position, 1, s.trail, {"spd": 0.3, "up": 0.3, "g": 0.0, "size": 0.1, "glow": 1.8, "life": 0.35})
 		for e in mobs:
-			if e.dead <= 0.0 and Vector2(e.p.x - m.position.x, e.p.z - m.position.z).length() < e.d.r + 0.4:
-				end = true
+			if e.dead <= 0.0 and Vector2(e.p.x - m.position.x, e.p.z - m.position.z).length() < e.d.r + s.r and not e.a.get_instance_id() in s.hit:
+				s.hit.append(e.a.get_instance_id()); end = end or not s.pierce
 				if not s.fire: damage(e, s.mul); e.k = s.dir * 5.0
-				break
+				if not s.pierce: break
 		if end:
 			if s.fire: _boom(m.position, s.mul)
 			m.queue_free(); _shots.erase(s)
 	for r: Dictionary in _rains.duplicate():
 		r.t += dt; r.tick += dt
 		if randf() < dt * 45.0:
-			var q := Vector2.from_angle(randf() * TAU) * sqrt(randf()) * 3.4; var m := MeshInstance3D.new(); m.mesh = _arrow; m.material_override = _arrow_mat; add_child(m); m.rotation.x = PI / 2; m.position = Vector3(r.at.x + q.x, world.height(r.at.x + q.x, r.at.z + q.y) + 9.0, r.at.z + q.y); _falling.append(m)
+			var q: Vector2 = Vector2.from_angle(randf() * TAU) * sqrt(randf()) * r.r; var ground := Vector3(r.at.x + q.x, world.height(r.at.x + q.x, r.at.z + q.y), r.at.z + q.y)
+			if r.up:
+				for n in 7: fx.burst(ground + Vector3(sin(n * 0.9) * 0.14, n * 0.17, cos(n * 0.9) * 0.14), 1, r.spark if n % 3 else "#3f8a3a", {"spd": 0.0, "up": 0.5, "g": 0.6, "size": 0.19, "life": 0.55})
+			else: var m := MeshInstance3D.new(); m.mesh = r.mesh; m.material_override = r.mat; add_child(m); m.rotation.x = PI / 2; m.position = ground + Vector3.UP * 9.0; m.set_meta("spark", r.spark); m.set_meta("star", r.star); _falling.append(m)
 		if r.tick > 0.3 and r.t > 0.35:
 			r.tick = 0.0
 			for e in mobs:
-				if Vector2(e.p.x - r.at.x, e.p.z - r.at.z).length() < 3.5 + e.d.r: damage(e, 0.6)
+				if Vector2(e.p.x - r.at.x, e.p.z - r.at.z).length() < r.r + e.d.r: damage(e, r.mul)
 		if r.t > 2.1: _rains.erase(r)
 	for m: MeshInstance3D in _falling.duplicate():
 		m.position.y -= dt * 30.0; var y := world.height(m.position.x, m.position.z)
-		if m.position.y < y + 0.2: fx.burst(Vector3(m.position.x, y + 0.1, m.position.z), 4, "#cfe88a", {"up": 1.5, "size": 0.06}); _falling.erase(m); m.queue_free()
+		if m.position.y < y + 0.2: fx.burst(Vector3(m.position.x, y + 0.1, m.position.z), 8 if m.get_meta("star") else 4, m.get_meta("spark"), {"up": 1.5, "size": 0.1 if m.get_meta("star") else 0.06, "glow": 2.0 if m.get_meta("star") else 1.0}); _falling.erase(m); m.queue_free()
 
 func _ambient(dt: float) -> void:
 	_fire += dt; _mote += dt

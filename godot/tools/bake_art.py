@@ -85,16 +85,19 @@ def stud(d, x, y, r, c=MI): circ(d, x, y, r + 1.3, fill=INK); circ(d, x, y, r, f
 def gem(d, x, y, r, c=MI, sx=0.72):
     poly(d, [(x, y - r - 2), (x + r * sx + 2, y), (x, y + r + 2), (x - r * sx - 2, y)], fill=INK); poly(d, [(x, y - r), (x + r * sx, y), (x, y + r), (x - r * sx, y)], fill=LO); poly(d, [(x, y - r), (x + r * sx * 0.2, y), (x, y + r), (x - r * sx, y)], fill=c); poly(d, [(x, y - r), (x, y - r * 0.1), (x - r * sx * 0.9, y)], fill=HI)
 
-def ui():
+def portrait(n):
     # 초상화 틀 136x160, 중심 (68,80) 반지름 58
     i, d = canvas(136, 160); circ(d, 68, 80, 54, fill=hx('5c4a3c'))
     a = np.array(i); H, W = a.shape[:2]; y, x = np.mgrid[0:H, 0:W] / S; q = np.clip(np.hypot(x - 60, y - 60) / 80, 0, 1); m = a[..., 3] > 0
     for k, (c0, c1) in enumerate(zip(hx('e6d2a6'), hx('6e5a48'))): a[..., k] = np.where(m, c0 + (c1 - c0) * q, a[..., k])
-    i = Image.fromarray(a); p = Image.open(ART / 'portrait.png'); p = p.resize((p.width * S, p.height * S), 0)
+    i = Image.fromarray(a); p = Image.open(ART / f'portrait{n}.png'); p = p.resize((p.width * S, p.height * S), 0)
     lay = Image.new('RGBA', i.size); lay.paste(p.resize((int(p.width * 1.16), int(p.height * 1.16)), 0), (int(11 * S), int(30 * S))); mask = Image.new('L', i.size); ImageDraw.Draw(mask).ellipse([14 * S, 26 * S, 122 * S, 134 * S], fill=255)
     i.paste(lay, (0, 0), Image.fromarray(np.minimum(np.array(lay)[..., 3], np.array(mask)))); i = metal(i, 68, 80, 60, 9); d = ImageDraw.Draw(i)
     poly(d, [(40, 26), (54, 12), (68, 20), (82, 12), (96, 26), (82, 24), (68, 30), (54, 24)], fill=INK); poly(d, [(44, 24), (55, 15), (68, 23), (81, 15), (92, 24), (82, 21), (68, 27), (54, 21)], fill=MI); gem(d, 68, 13, 10, hx('e8c070'))
-    stud(d, 9, 80, 4); stud(d, 127, 80, 4); gem(d, 68, 141, 18, LO, 1.25); poly(d, [(48, 141), (68, 125), (88, 141), (68, 157)], fill=hx('2a1a14')); done(i, 'ui_portrait.png')
+    stud(d, 9, 80, 4); stud(d, 127, 80, 4); gem(d, 68, 141, 18, LO, 1.25); poly(d, [(48, 141), (68, 125), (88, 141), (68, 157)], fill=hx('2a1a14')); done(i, f'ui_portrait{n}.png')
+
+def ui():
+    for n in [''] + [f'_{k}' for k in range(1, 8)]: portrait(n)
     # 막대 틀: 속은 비우고 게임에서 채운다
     for name, w, h in (('ui_bar_hp', 330, 36), ('ui_bar_mp', 226, 28)):
         i, d = canvas(w, h); e = h * 0.5
@@ -140,6 +143,48 @@ def ui():
     for c, s in (('c83418', 1), ('f47a20', .74), ('ffd050', .46)): poly(d, [(48 + (x - 48) * s, 84 + (y - 84) * s) for x, y in [(20, 70), (18, 50), (28, 34), (32, 46), (40, 14), (54, 34), (60, 22), (74, 46), (78, 64), (66, 84), (34, 84)]], fill=hx(c))
     arrow(d, 50, 48, -0.8, 25, 'fff4c0'); done(i, 'ic_r.png')
     i, d = base(hx('5a7a3a'), hx('0e1c12')); d.ellipse([16 * S, 64 * S, 80 * S, 84 * S], outline=hx('b4e860'), width=3 * S); [arrow(d, x, y, 1.57 + (x - 48) * 0.006, 19) for x, y in ((28, 36), (68, 36), (48, 50))]; done(i, 'ic_t.png')
+    # 다른 일곱 캐릭터의 기술
+    def blade(d, x, y, ang, L, c='e8f0fa', w=6):
+        u = (math.cos(ang), math.sin(ang)); v = (-u[1], u[0]); P = lambda a, b: (x + u[0] * a + v[0] * b, y + u[1] * a + v[1] * b)
+        poly(d, [P(-L * .35, -w - 2), P(L * .8, -w - 1), P(L * 1.15, 0), P(L * .8, w + 1), P(-L * .35, w + 2)], fill=INK); poly(d, [P(-L * .35, -w), P(L * .8, -w + 1), P(L * 1.05, 0), P(-L * .35, 0)], fill=hx(c)); poly(d, [P(-L * .35, 0), P(L * 1.05, 0), P(L * .8, w - 1), P(-L * .35, w)], fill=hx('98a8bc'))
+        poly(d, [P(-L * .45, -w * 2.2), P(-L * .28, -w * 2.2), P(-L * .28, w * 2.2), P(-L * .45, w * 2.2)], fill=MI); poly(d, [P(-L * .9, -w * .6), P(-L * .45, -w * .6), P(-L * .45, w * .6), P(-L * .9, w * .6)], fill=hx('8a5434'))
+    def sweep(d, x, y, r, a0, a1, c, w=9):
+        n = 24; out = [(x + r * math.cos(a0 + (a1 - a0) * i / n), y + r * math.sin(a0 + (a1 - a0) * i / n)) for i in range(n + 1)]; inn = [(x + (r - w * math.sin(i / n * math.pi)) * math.cos(a0 + (a1 - a0) * i / n), y + (r - w * math.sin(i / n * math.pi)) * math.sin(a0 + (a1 - a0) * i / n)) for i in range(n + 1)]; poly(d, out + inn[::-1], fill=hx(c))
+    def star(d, x, y, r, c='ffe070', n=5, k=.45, a=-math.pi / 2):
+        for rr, cc in ((r + 2.5, INK), (r, hx(c))): poly(d, [(x + rr * (1 if i % 2 == 0 else k) * math.cos(a + i * math.pi / n), y + rr * (1 if i % 2 == 0 else k) * math.sin(a + i * math.pi / n)) for i in range(n * 2)], fill=cc)
+    def flame(d, x, y, s, cs=('c83418', 'f47a20', 'ffd050')):
+        for c, k in zip(cs, (1, .72, .42)): poly(d, [(x + px * s * k, y + 14 * s + (py - 14) * s * k) for px, py in [(-13, 4), (-9, -8), (-4, -2), (0, -20), (6, -8), (10, -12), (13, 4), (8, 14), (-8, 14)]], fill=hx(c))
+    def leaf(d, x, y, r, a, c='7cc850'):
+        u = (math.cos(a), math.sin(a)); v = (-u[1], u[0])
+        for k, cc in ((1.18, INK), (1, hx(c))): poly(d, [(x + u[0] * r * k * t + v[0] * r * k * b, y + u[1] * r * k * t + v[1] * r * k * b) for t, b in ((-1, 0), (-.4, .42), (.3, .4), (1, 0), (.3, -.4), (-.4, -.42))], fill=cc)
+    def hex_(d, x, y, r, c, c2): poly(d, [(x + (r + 2.5) * math.cos(i * math.pi / 3), y + (r + 2.5) * math.sin(i * math.pi / 3)) for i in range(6)], fill=INK); poly(d, [(x + r * math.cos(i * math.pi / 3), y + r * math.sin(i * math.pi / 3)) for i in range(6)], fill=hx(c)); poly(d, [(x, y)] + [(x + r * math.cos(i * math.pi / 3), y + r * math.sin(i * math.pi / 3)) for i in range(3, 6)], fill=hx(c2))
+    NAVY, NIGHT, JADE, DARK, GREEN, EARTH, FOX = [(hx(a), hx(b)) for a, b in (('4a6ea8', '0e1830'), ('5a3c90', '120a26'), ('3c9080', '0a241e'), ('50507a', '0e0e18'), ('7aa850', '14260e'), ('9a7040', '241408'), ('a8502c', '280c0a'))]
+    def T(n, k, bg, *f):
+        i, d = base(*bg)
+        for g in f: g(d)
+        done(i, f'ic_{k}_{n}.png')
+    T(1, 'q', NAVY, lambda d: sweep(d, 48, 48, 36, 0.4, 6.0, 'bfe6ff', 12), lambda d: blade(d, 46, 50, -0.8, 24))
+    T(1, 'r', NAVY, lambda d: [sweep(d, 20 - k * 7, 48, 40, -0.7, 0.7, 'bfe6ff', 5) for k in (0, 1)], lambda d: (poly(d, [(36, 22), (78, 22), (78, 52), (57, 78), (36, 52)], fill=INK), poly(d, [(39, 25), (75, 25), (75, 51), (57, 73), (39, 51)], fill=hx('b4c2d0')), poly(d, [(57, 25), (75, 25), (75, 51), (57, 73)], fill=hx('7a8aa2')), star(d, 57, 45, 11)))
+    T(1, 't', NAVY, lambda d: [sweep(d, 20 + k * 13, 48, 32, -1.05, 1.05, c, 13) for k, c in ((0, '5a9ce0'), (1, '9ad4ff'), (2, 'f0fcff'))])
+    T(2, 'q', NIGHT, lambda d: [star(d, 48 + 29 * math.cos(a), 48 + 29 * math.sin(a), 8) for a in np.arange(8) * math.pi / 4], lambda d: star(d, 48, 48, 11, 'ffffff'))
+    T(2, 'r', NIGHT, lambda d: [poly(d, [(12 + o, 10), (22 + o, 8), (62, 50), (50, 62)], fill=hx(c)) for o, c in ((0, 'c8602c'), (8, 'f4a040'))], lambda d: star(d, 58, 60, 21))
+    T(2, 't', NIGHT, lambda d: d.ellipse([16 * S, 66 * S, 80 * S, 84 * S], outline=hx('c8a8ff'), width=3 * S), lambda d: [star(d, x, y, r) for x, y, r in ((30, 28, 10), (64, 24, 8), (48, 50, 13), (72, 52, 7), (24, 56, 6))])
+    def lance(d, x, y, a, L): arrow(d, x, y, a, L, 'f0f6fa', 5)
+    T(3, 'q', JADE, lambda d: [lance(d, 44, 48 + k * 19, 0, 27) for k in (-1, 1, 0)])
+    T(3, 'r', JADE, lambda d: lance(d, 48, 40, 1.57, 27), lambda d: [sweep(d, 48, 62, 30 - k * 9, 0.35, 2.8, 'a8ffe0', 6) for k in (0, 1)])
+    T(3, 't', JADE, lambda d: [sweep(d, 48, 48, r, a, a + 4.2, c, 8) for r, a, c in ((38, 0, '7ae0c0'), (27, 2, 'b8ffe4'), (16, 4, 'ffffff'))])
+    T(4, 'q', DARK, lambda d: [star(d, x, y, r, 'd0d4e8', 4, .32, .3) for x, y, r in ((30, 62, 15), (50, 32, 15), (68, 62, 15))])
+    T(4, 'r', DARK, lambda d: [poly(d, [(x - 15, 80), (x - 12, 42), (x, 34), (x + 12, 42), (x + 15, 80)], fill=c) or circ(d, x, 28, 11, fill=c) for x, c in ((34, hx('30305a')), (50, hx('181828')))], lambda d: [circ(d, x, 27, 2, fill=hx('ff6a6a')) for x in (46, 54)], lambda d: blade(d, 66, 58, -1.1, 18, w=4))
+    T(4, 't', DARK, lambda d: sweep(d, 48, 48, 38, 0.3, 3.0, 'b8b0ff', 11), lambda d: sweep(d, 48, 48, 38, 3.44, 6.14, 'b8b0ff', 11), lambda d: blade(d, 44, 52, -0.8, 22, w=4), lambda d: blade(d, 52, 52, -2.34, 22, w=4))
+    T(5, 'q', GREEN, lambda d: [([circ(d, x + 8 * math.cos(a), y + 8 * math.sin(a), 6, fill=hx(c)) for a in np.arange(5) * math.tau / 5], circ(d, x, y, 5, fill=hx('ffe070'))) for x, y, c in ((28, 62, 'ff9ac0'), (44, 30, 'ffffff'), (70, 50, 'ff9ac0'))])
+    T(5, 'r', GREEN, lambda d: (poly(d, [(39, 20), (57, 20), (57, 39), (76, 39), (76, 57), (57, 57), (57, 76), (39, 76), (39, 57), (20, 57), (20, 39), (39, 39)], fill=INK), poly(d, [(42, 23), (54, 23), (54, 42), (73, 42), (73, 54), (54, 54), (54, 73), (42, 73), (42, 54), (23, 54), (23, 42), (42, 42)], fill=hx('c8ffb0'))), lambda d: leaf(d, 70, 26, 13, -0.8))
+    T(5, 't', GREEN, lambda d: [poly(d, [(x - 7, 82), (x + o - 2, 50), (x + o * 2, t), (x + o + 5, 52), (x + 7, 82)], fill=hx(c)) for x, t, o, c in ((26, 26, 5, '2c6a30'), (70, 24, -5, '2c6a30'), (48, 12, 3, '4c9a3c'))], lambda d: [leaf(d, x, y, 9, a) for x, y, a in ((34, 52, -.5), (62, 46, -2.6), (56, 64, -.4), (40, 30, -2.5))])
+    T(6, 'q', EARTH, lambda d: [sweep(d, 48, 68, r, math.pi * 1.05, math.pi * 1.95, c, 6) for r, c in ((40, 'c89858'), (29, 'f0c888'))], lambda d: (poly(d, [(44, 14), (52, 14), (52, 48), (44, 48)], fill=hx('8a5434')), poly(d, [(26, 44), (70, 44), (70, 72), (26, 72)], fill=INK), poly(d, [(29, 47), (67, 47), (67, 69), (29, 69)], fill=hx('98a4ac')), poly(d, [(44, 47), (52, 47), (52, 69), (44, 69)], fill=MI)))
+    T(6, 'r', EARTH, lambda d: [hex_(d, 48 + x, 48 + y, 15, '7c8890', 'b8c4c8') for x, y in ((0, -27), (23, -13), (23, 14), (0, 27), (-23, 14), (-23, -13), (0, 0))])
+    T(6, 't', EARTH, lambda d: (poly(d, [(8, 62), (26, 54), (38, 62), (54, 50), (68, 58), (90, 44), (84, 62), (66, 72), (52, 66), (36, 76), (24, 68)], fill=INK), poly(d, [(14, 62), (26, 57), (38, 66), (54, 54), (68, 62), (84, 50), (66, 68), (52, 62), (36, 72), (24, 64)], fill=hx('ffb050'))), lambda d: [hex_(d, x, y, r, '8a7460', 'c8ac88') for x, y, r in ((26, 38, 8), (48, 30, 10), (68, 32, 8))])
+    T(7, 'q', FOX, lambda d: [flame(d, x, y, s) for x, y, s in ((28, 58, .95), (68, 58, .95), (48, 36, 1.1))])
+    T(7, 'r', FOX, lambda d: (circ(d, 48, 50, 25, fill=INK), circ(d, 48, 50, 22, fill=hx('e6b042')), circ(d, 41, 42, 7, fill=hx('ffe9a0')), poly(d, [(28, 54), (68, 54), (68, 58), (28, 58)], fill=INK), circ(d, 48, 64, 4, fill=INK), circ(d, 48, 22, 6, fill=hx('d03a38'))), lambda d: [sweep(d, 48, 50, 38, a, a + 1, 'ffe0a0', 5) for a in (-.5, 2.64)])
+    T(7, 't', FOX, lambda d: [flame(d, 48 + 28 * math.cos(a), 46 + 28 * math.sin(a), .58) for a in np.arange(7) * math.tau / 7], lambda d: star(d, 48, 48, 10, 'fff0c0', 4, .4))
     i = Image.new('RGBA', (10, 10)); d = ImageDraw.Draw(i); d.ellipse([0, 0, 9, 9], fill=hx('7a4a18')); d.ellipse([1, 1, 8, 8], fill=hx('e8aa3c')); d.rectangle([3, 2, 4, 6], fill=hx('fff0a8')); i.resize((20, 20), 0).save(ART / 'ic_gold.png')
 
 foliage(); leaves(); ui()

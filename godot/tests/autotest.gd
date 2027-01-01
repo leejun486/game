@@ -57,6 +57,14 @@ func _run() -> void:
 		g.start(); g.step = 1; g.side.cook.s = 1; await _craft_shots(); get_tree().quit(); return
 	if only == "views":
 		g.start(); go(44.5, 11.5); ticks(20); await shot("village"); go(38.6, 15.4); await shot("pen"); g.hour = 21.5; go(45, 11); ticks(20); await shot("village_night"); g.hour = 11.0; g.step = 6; go(3, -46); g.boss._rest = 0.0; ticks(22); await shot("boss"); get_tree().quit(); return
+	if only.begins_with("hero"): await _hero(int(only.substr(4))); print("실패 %d개" % failed); get_tree().quit(1 if failed else 0); return
+	if only == "fresh": _fresh(); return
+	if only == "pick":
+		await shot("p_title"); tap(KEY_ENTER); await shot("p_0")
+		for i in [1, 2, 4, 6]: g.pick = i; ticks(40); await shot("p_%d" % i)
+		get_tree().quit(); return
+	tap(KEY_ENTER); check("캐릭터 고르기 화면", g.page == "pick" and not g.started); tap(KEY_D); tap(KEY_S); var at := g.pick; tap(KEY_ESCAPE); var back := g.page; tap(KEY_ENTER)
+	check("방향키와 뒤로 가기", at == 5 and back == "title" and g.pick == 0); _mouse_pick()
 	tap(KEY_ENTER); check("마을에서 시작", g.started and World.region(g.pos.x, g.pos.z) == "솔마루 마을")
 	_reach()
 	var x := g.pos.x; key(KEY_A); ticks(20); key(KEY_A, false); check("왼쪽으로 이동", g.pos.x < x - 2.0)
@@ -122,9 +130,9 @@ func _dodge(dt: float) -> void:
 		else:
 			var side := Vector3(cos(m.d.rotation.y), 0, -sin(m.d.rotation.y)); v += side * (1.0 if o.dot(side) >= 0.0 else -1.0)
 	if v == Vector3.ZERO:
-		var close := fmod(g._time, 16.0) > 9.0 # 가끔 바짝 붙어 근접 공격도 끌어낸다
+		var near: bool = g.kit().reach < 5.0; var close: bool = near or fmod(g._time, 16.0) > 9.0 # 가끔 바짝 붙어 근접 공격도 끌어낸다
 		if away.length() < (2.5 if close else 6.0): v = away.normalized()
-		elif away.length() > (4.0 if close else 10.0): v = -away.normalized()
+		elif away.length() > (2.7 if near else 4.0 if close else 10.0): v = -away.normalized()
 	g.pos = g.world.collide(g.pos + v.normalized() * 4.0 * dt, 0.33)
 
 const DOCK_END := Vector2(16.9, -10.1)
@@ -211,3 +219,54 @@ func _seasons() -> void:
 		for m in re.search_all(FileAccess.get_file_as_string("res://scripts/" + f)):
 			if not g.sfx.has(m.get_string(1)): miss.append(m.get_string(1))
 	check("쓰는 효과음이 모두 있음 %s" % [miss], miss.is_empty() and g.sfx._amb.size() == 7)
+
+func _mouse_pick() -> void:
+	var ok := true
+	for i in 8: g._page_click(g.hud.page_at(g.hud._card(i).get_center())); ok = ok and g.pick == i
+	g._page_click(g.hud.page_at(g.hud._back().get_center())); ok = ok and g.page == "title"; g._page_click(g.hud.page_at(g.hud.size / 2 + Vector2(0, 108))); ok = ok and g.page == "pick"; g.pick = 0
+	check("마우스로 고르기", ok and g.hud.page_at(g.hud._go().get_center()) == 8)
+
+## 캐릭터 한 명: 평타와 기술 셋이 적을 맞히는지, 회복 없이 보스를 이기는지 본다
+func _hero(i: int) -> void:
+	tap(KEY_ENTER); g.pick = i; tap(KEY_ENTER); var h := g.kit(); print("── %s" % h.name); check("고른 캐릭터로 시작", g.started and g.who == i and g.hp == g.max_hp() and g.hero._cells.x == 16)
+	g.step = 5; var foe: Dictionary = g.mobs.filter(func(e: Dictionary) -> bool: return e.kind == "boar")[0]; var spot := Vector3(2.6, 0, 2.2); var far: float = minf(h.reach - 0.3, 5.0) + foe.d.r
+	for k: String in ["a", "q", "r", "t"]:
+		for e in g.mobs: e.p = Vector3(-50, 0, -50); e.home = Vector2(-50, -50); e.state = "idle"; e.goal = null; e.wait = 99.0
+		foe.home = Vector2(spot.x, spot.z); ticks(40); g.arts.clear(); foe.hp = 9999.0; foe.p = spot; g.pos = spot + Vector3(-(minf(far, 2.6 + foe.d.r) if k != "a" else far), 0, 0); g.hero.position = g.pos; g._look = Vector3.INF; g.face = PI / 2; g._mouse_used = false; g.mp = g.max_mp(); g.cds = {"a": 0.0, "q": 0.0, "r": 0.0, "t": 0.0, "dash": 0.0}; g.hp = g.max_hp() * 0.5; var hp0 := g.hp; var mp0 := g.mp
+		if k == "a": g.attack(true)
+		else: g.skill(k)
+		var hero_moved := g.pos
+		for n in 90:
+			foe.state = "idle"; foe.wait = 99.0; foe.goal = null; foe.k = Vector3.ZERO; foe.p = spot; ticks(1)
+			if dir != "" and n == {"a": 1, "q": 6, "r": 9, "t": 22}[k]: await shot("h%d_%s" % [i, k])
+		var did: float = (9999.0 - foe.hp) / g.power(); var name: String = "공격" if k == "a" else h[k].name; var helped: bool = k == "r" and (i == 6 or i == 5 or i == 7)
+		check("%s: 위력 %.1f%s" % [name, did, ", 체력 +%d" % (g.hp - hp0) if helped else ""], (did > 0.5 and did < 12.0 or helped) and (k == "a" or g.mp < mp0 + 9.0) and absf(g.hero.mesh.center_offset.y - ((h.cell * 0.5 - 5.0) * 0.036 + 0.05)) < 0.01)
+		if k == "r":
+			if i == 5 or i == 7: check("체력 회복", g.hp > hp0 + g.max_hp() * 0.14)
+			if i == 7: check("공격력 오름", g.arts.boost > 0.0)
+			if i == 6: var was := g.hp; g._dash = 0.0; g.hurt(40); check("피해 절반", is_equal_approx(was - g.hp, 20.0))
+	if dir != "": return # 화면만 찍을 때는 여기까지
+	# 보스: 그때쯤 다다르는 레벨 4로 세 번 싸운다
+	foe.home = Vector2(-50, -50); foe.p = Vector3(-50, 0, -50); foe.hp = float(foe.d.hp); foe.state = "idle"
+	g.lv = 4; var wins := 0; var line := ""
+	for n in 3:
+		g.step = 6; g.count = 0; g.arts.clear(); g.hp = g.max_hp(); g.mp = g.max_mp()
+		if g.boss: g.boss.e.dead = 0.0; g.boss.reset(); g.boss.e.a.visible = true; g.boss.e.a.scale = Vector3.ONE
+		go(2, -45); g.lv = 4; g.xp = 0; var t := 0; var low := 1.0; key(KEY_SPACE)
+		while g.step == 6 and t < 3000 and g.dead <= 0.0:
+			t += 1; _dodge(0.033); low = minf(low, g.hp / g.max_hp())
+			if t % 15 == 0 and Vector2(g.pos.x - g.boss.e.p.x, g.pos.z - g.boss.e.p.z).length() < 8.0: g.skill(["q", "r", "t"][t / 15 % 3])
+			g.tick(0.033)
+		key(KEY_SPACE, false); wins += int(g.step == 7); line += " %s %d초/체력 %d%%" % ["승" if g.step == 7 else "패", t * 0.033, low * 100]; g.dead = 0.0
+	check("보스전%s" % line, wins >= 2)
+
+## 기록이 있을 때: 바꾸기는 진행을 지키고, 새로 시작은 기록을 옮겨 둔 뒤 장면을 다시 연다
+static var _stage := 0
+func _fresh() -> void:
+	var p := "user://fresh.json"; var old := "user://fresh_old.json"; _stage += 1
+	if _stage == 1:
+		g.become(0); g.gold = 77; g.lv = 3; g.step = 4; g.fresh = false; g.hp = g.max_hp(); g.save(); g.gold = 0; g.lv = 1; g._load(); check("기록이 있으면 메뉴 셋", g.choices().size() == 3 and g.gold == 77)
+		tap(KEY_S); tap(KEY_ENTER); check("바꾸기 화면", g.page == "pick" and not g.renew); g.pick = 6; tap(KEY_ENTER); check("진행을 지키며 바꿈", g.started and g.who == 6 and g.gold == 77 and g.step == 4 and g.lv == 3 and g.hp == g.max_hp())
+		g.who = 0; g._load(); check("캐릭터 저장", g.who == 6); g.started = false; g.page = "title"; g.menu = 0; tap(KEY_W); tap(KEY_ENTER); check("새로 시작 화면", g.page == "pick" and g.renew); g.pick = 3; tap(KEY_ENTER); return
+	check("새로 시작: 하늬, 레벨 1, 금화 0", g.started and g.who == 3 and g.gold == 0 and g.lv == 1 and g.step == 0 and g.hp == g.max_hp()); check("지난 기록 보관", FileAccess.file_exists(old) and "77" in FileAccess.get_file_as_string(old))
+	DirAccess.remove_absolute(p); DirAccess.remove_absolute(old); print("실패 %d개" % failed); get_tree().quit(1 if failed else 0)
