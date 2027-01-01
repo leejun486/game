@@ -10,6 +10,7 @@ var g: Game
 var fire := PackedFloat32Array(); var wet := PackedFloat32Array(); var ice := PackedFloat32Array(); var burnt := PackedFloat32Array(); var heat := PackedFloat32Array()
 var fuel := PackedFloat32Array(); var gen := PackedFloat32Array(); var vx := PackedFloat32Array(); var vz := PackedFloat32Array(); var dug := PackedFloat32Array(); var shock := PackedFloat32Array()
 var act := {}; var burning := 0; var origin := Vector2(-80, -80)
+var _quiet := 0.0 # 김 소리가 겹치지 않게
 var steams := 0 # 지금까지 물과 열이 만난 횟수
 var _place: Place; var _acc := 0.0
 var _a := Image.create_empty(N, N, false, Image.FORMAT_RGBA8); var _b := Image.create_empty(N, N, false, Image.FORMAT_RGBA8); var _ta: ImageTexture; var _tb: ImageTexture
@@ -82,6 +83,7 @@ func _out(k: int) -> void:
 
 ## 뜨거운 곳과 물이 닿은 바로 그 칸에서만 김이 난다
 func _hiss(k: int, v: float) -> void:
+	if Time.get_ticks_msec() * 0.001 > _quiet: _quiet = Time.get_ticks_msec() * 0.001 + 0.9; g.sfx.play("steam", 0.7)
 	steams += 1; var p := spot3(k)
 	if randf() < 0.3 + v * 0.3: puff(p + Vector3(randf_range(-0.2, 0.2), 0.2, randf_range(-0.2, 0.2)), Color(0.9, 0.95, 1.0, 0.5), randf_range(0.7, 1.3) * (0.7 + v * 0.5), randf_range(1.4, 2.6), 1.5 + v, Vector2(vx[k], vz[k]) * 1.6)
 

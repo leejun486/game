@@ -21,7 +21,7 @@ var g: Game; var f: Field
 var cds := {}; var held := ""; var charge := 0.0; var last := "water"; var label := ""; var label_t := 0.0; var seen := 0.0
 var jets: Array[Dictionary] = []; var drops: Array[Dictionary] = []; var lines: Array[Dictionary] = []; var whirls: Array[Dictionary] = []; var blades: Array[Dictionary] = []
 var spikes: Array[Dictionary] = []; var rocks: Array[Dictionary] = []; var props: Array[Dictionary] = []; var _bolts: Array[Dictionary] = []; var _later: Array = []
-var _foam: MultiMesh; var _meshes := {}; var _ice: ShaderMaterial; var _stone: ShaderMaterial; var _ring: MeshInstance3D; var _t := 0.0; var _hurts := {}; var _told := false
+var _foam: MultiMesh; var _meshes := {}; var _ice: ShaderMaterial; var _stone: ShaderMaterial; var _ring: MeshInstance3D; var _t := 0.0; var marks: Array[Dictionary] = []; var _paint := {}; var _hurts := {}; var _told := false
 
 func setup(game: Game) -> void:
 	g = game; f = g.field; _foam = f._sheet("puff", 420); for k: String in KINDS: cds[k] = 0.0
@@ -57,7 +57,7 @@ func smash(p: Dictionary, dir: Vector2) -> void:
 	p.broken = true; p.t = 0.0; p.node.queue_free(); var a: Vector2 = p.a; var b: Vector2 = p.b
 	for i in 7: var q := a.lerp(b, i / 6.0); g.world.unblock(q.x, q.y, 0.18)
 	for i in 14: var q := a.lerp(b, randf()); _chunk(Vector3(q.x, g.world.height(q.x, q.y) + randf_range(0.3, 0.9), q.y), Vector3(dir.x * randf_range(2, 6) + randf_range(-1.5, 1.5), randf_range(2, 5), dir.y * randf_range(2, 6) + randf_range(-1.5, 1.5)), "plank" if p.ice <= 0.0 else "shard")
-	g.sfx.play("boom", 0.7); g._shake = maxf(g._shake, 0.15)
+	g.sfx.play("splinter"); g._shake = maxf(g._shake, 0.15)
 
 ## p 가까이의 벽이나 울타리
 func prop_at(p: Vector2, r: float) -> Dictionary:
@@ -93,19 +93,19 @@ func cast(k: String, big: bool) -> void:
 	match k:
 		"water":
 			if big: whirl("water", _reach(at, 6.0), dir)
-			else: jets.append({"t": 0.0, "n": 0.0, "side": 0.0}); g.sfx.play("splash")
+			else: jets.append({"t": 0.0, "n": 0.0, "side": 0.0}); g.sfx.play("surge")
 		"ice":
 			if big: _blades("ice", 5)
 			else: lines.append({"kind": "ice", "p": _flat(g.pos) + _flat(dir) * 0.6, "gone": 0.0, "max": 9.0, "v": 13.0, "dir": _flat(dir), "aim": true, "step": 0.0}); g.sfx.play("cast")
 		"fire":
 			if big: _blades("fire", 7)
-			else: lines.append({"kind": "fire", "p": _flat(g.pos) + _flat(dir) * 0.8, "gone": 0.0, "max": 9.0, "v": 12.0, "dir": _flat(dir), "aim": true, "step": 0.0, "hot": 1.0}); g.sfx.play("cast", 0.8)
+			else: lines.append({"kind": "fire", "p": _flat(g.pos) + _flat(dir) * 0.8, "gone": 0.0, "max": 9.0, "v": 12.0, "dir": _flat(dir), "aim": true, "step": 0.0, "hot": 1.0}); g.sfx.play("flare")
 		"wind":
 			if big: whirl("", _reach(at, 6.0), dir)
 			else: _gust(dir)
 		"earth":
 			for o: float in ([-0.42, 0.0, 0.42] if big else [0.0]): var d := _flat(dir.rotated(Vector3.UP, o)); lines.append({"kind": "earth", "p": _flat(g.pos) + d * 0.8, "gone": 0.0, "max": 10.0 if big else 9.0, "v": 15.0, "dir": d, "aim": false, "step": 0.0})
-			g.sfx.play("boom", 0.7); g._shake = 0.25
+			g.sfx.play("quake"); g._shake = 0.25
 		"bolt":
 			if big:
 				for i in 7: var o := Vector3(randf_range(-3, 3), 0, randf_range(-3, 3)); _later.append([i * 0.16, func() -> void: thunder(at + o, 2)])
@@ -135,7 +135,7 @@ func _gust(dir: Vector3) -> void:
 		f.vx[k] = d.x; f.vz[k] = d.y; f.act[k] = true
 		if f.fire[k] > 0.25: hot += p; hots += 1
 		elif f.wet[k] > 0.35 and f.ice[k] < 0.3: damp += p; damps += 1
-	g.sfx.play("roll")
+	g.sfx.play("gust")
 	for i in 26: var s := randf_range(0.5, 6.5); var p := me + d * s + Vector2(-d.y, d.x) * randf_range(-1, 1) * (0.5 + s * 0.3); g.fx._p.append({"x": _up(p, randf_range(0.2, 1.3)), "v": Vector3(d.x, randf_range(0.02, 0.2), d.y) * randf_range(7, 12), "g": 1.0, "s": randf_range(0.05, 0.1), "l": randf_range(0.3, 0.7), "t": 0.0, "c": Color([0.5, 0.7, 0.35][i % 3], [0.75, 0.6, 0.5][i % 3], 0.3)})
 	for e in _near(me + d * 3.6, 3.8): e.k = dir * 9.0; _hit(e, 0.8, "gust", 0.3)
 	if hots >= 6: whirl("fire", _up(hot / hots), dir); say("wind", "불 회오리")
@@ -163,7 +163,9 @@ func whirl(kind: String, at: Vector3, dir: Vector3) -> Dictionary:
 		m.set_shader_parameter("dark", c[0]); m.set_shader_parameter("light", c[1]); m.set_shader_parameter("body", [0.5, 0.9][i] if kind != "wind" else 0.14); mats.append(m)
 		var n := MeshInstance3D.new(); n.mesh = _cone(); n.material_override = m; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.scale = Vector3.ONE * [1.0, 0.72][i]; n.scale.y = 1.0; node.add_child(n)
 	var w := {"kind": kind, "p": _flat(at), "dir": _flat(dir), "t": 0.0, "life": 5.5, "node": node, "mats": mats, "froze": 0.0, "shock": 0.0, "clock": 0.0, "size": 1.0}
-	whirls.append(w); g.sfx.play("roar" if kind == "fire" else "splash" if kind == "water" else "roll"); return w
+	whirls.append(w); g.sfx.play("twister")
+	if kind != "wind": g.sfx.play("flare" if kind == "fire" else "surge", 0.7)
+	return w
 
 func _whirl(w: Dictionary, dt: float) -> bool:
 	w.t += dt; w.shock = maxf(0.0, w.shock - dt); var p: Vector2 = w.p
@@ -184,6 +186,8 @@ func _whirl(w: Dictionary, dt: float) -> bool:
 				if w.kind == "wind": hot += int(f.fire[k] > 0.3)
 		if hot > 5: _turn(w, "fire")
 		if w.kind == "fire" and randf() < dt * 30.0: var a := randf() * TAU; g.fx.burst(at + Vector3(cos(a), randf_range(0.5, 5.0), sin(a)) * Vector3(1.2, 1, 1.2), 1, "#ffb050", {"spd": 2.0, "up": 2.0, "g": -1.0, "size": 0.09, "glow": 2.6, "life": 0.8})
+		w.ripple = w.get("ripple", 0.0) + dt
+		if w.kind == "water" and w.ripple > 0.4: w.ripple = 0.0; mark("ring_water", p, 6.5, 0.9, 1.1)
 		if w.kind == "water" and randf() < dt * 30.0: var a := randf() * TAU; g.fx.burst(at + Vector3(cos(a) * 1.4, 0.2, sin(a) * 1.4), 2, "#c8ecff", {"spd": 2.0, "up": 3.5, "size": 0.09, "life": 0.6})
 		for e in _near(p, 2.6):
 			if not e.boss:
@@ -210,7 +214,7 @@ func _freeze_whirls(p: Vector2) -> void:
 
 func shatter(w: Dictionary) -> void:
 	if w.node == null: return
-	w.node.queue_free(); w.node = null; g.sfx.play("boom", 0.9); g._shake = maxf(g._shake, 0.3)
+	mark("mark_ice", w.p, 3.6, 7.0); w.node.queue_free(); w.node = null; g.sfx.play("shatter"); g.sfx.play("boom", 0.7); g._shake = maxf(g._shake, 0.3)
 	for i in 46: var y := randf(); var a := randf() * TAU; var r := 0.3 + pow(y, 1.5) * 1.8; _chunk(_up(w.p, y * 4.5) + Vector3(cos(a) * r, 0, sin(a) * r), Vector3(cos(a) * randf_range(1, 5), randf_range(0, 3), sin(a) * randf_range(1, 5)), "shard")
 	for e in _near(w.p, 4.0): var v := Vector2(e.p.x, e.p.z) - (w.p as Vector2); e.k = Vector3(v.x, 0, v.y).normalized() * 7.0; e.froze = 0.0; g.damage(e, 2.6, false)
 	w.froze = 0.0; w.t = 99.0
@@ -263,7 +267,7 @@ func _line(l: Dictionary, dt: float) -> bool:
 				if l.gone < 4.2: smash(pr, d); _shards(at, 10); return false # 가까이서 쏘면 부서지고
 				pr.ice = 8.0; _shards(at, 6); for i in 7: var q: Vector2 = (pr.a as Vector2).lerp(pr.b, i / 6.0); spike(q + Vector2(randf_range(-0.1, 0.1), 0.12), randf_range(0.5, 1.0), 7.0, Vector2.ZERO); for c in f.around(_up(q), 0.8): f.chill(c, 0.8)
 				return false # 멀리서 닿으면 얼어붙기만 한다
-			if pr or ob.z > 0.3: _shards(at, 26); g.sfx.play("hit"); return false # 돌벽에는 얼음이 산산이 깨진다
+			if pr or ob.z > 0.3: _shards(at, 26); g.sfx.play("shatter"); return false # 돌벽에는 얼음이 산산이 깨진다
 			if l.step > 0.5:
 				l.step -= 0.5; var grow: float = l.gone / l.max
 				for i in 4: var s := randf_range(-0.5, 0.5); spike(p + side * s * (0.9 + grow * 0.9), (0.7 + grow * 2.0) * randf_range(0.7, 1.25) * (1.0 - absf(s) * 0.5), 3.4, d * 0.35 + side * s * 0.6)
@@ -289,7 +293,11 @@ func _line(l: Dictionary, dt: float) -> bool:
 				if randi() % 2 == 0: f.puff(at + Vector3.UP * 0.2, Color(0.45, 0.36, 0.27, 0.5), 1.2, 1.2, 0.6)
 			for e in _near(p, 0.9):
 				if _hit(e, 1.7, "earth", 0.7): e.k = Vector3(d.x, 0, d.y) * 3.0; if not e.boss: e.vy = 6.0; e.air = maxf(e.get("air", 0.0), 0.05); e.daze = 0.9
-	return l.gone < l.max
+	if l.gone < l.max: return true
+	if l.kind == "earth":
+		mark("mark_earth", p, 3.0, 9.0); for c in f.around(at, 1.25): f.split(c, 1.0)
+		g.sfx.play("boom", 0.6); g.fx.burst(at, 26, "#8a6644", {"spd": 4.5, "up": 5.0, "size": 0.15, "life": 0.8})
+	return false
 
 func spike(p: Vector2, h: float, life: float, lean: Vector2) -> void:
 	if spikes.size() > 220: return
@@ -301,9 +309,20 @@ func spike(p: Vector2, h: float, life: float, lean: Vector2) -> void:
 	var n := MeshInstance3D.new(); n.mesh = _meshes.ice; n.material_override = _ice; add_child(n); n.position = _up(p, -0.08); n.rotation = Vector3(lean.y * 0.6, randf() * TAU, -lean.x * 0.6) if lean != Vector2.ZERO else Vector3(0, randf() * TAU, randf_range(-0.1, 0.1)); n.scale = Vector3(0.01, 0.01, 0.01)
 	spikes.append({"n": n, "t": 0.0, "h": h, "w": randf_range(0.9, 1.5) * (0.65 + h * 0.5), "life": life * randf_range(0.9, 1.15)})
 
+## 땅에 남는 자국(mark_*)과 퍼지는 고리(ring_*). 그림은 openvfx.ai의 CC0 에셋
+func mark(id: String, p: Vector2, size: float, life: float, glow := 0.0) -> void:
+	if marks.size() > 40: marks[0].n.queue_free(); marks.pop_front()
+	var ring := id.begins_with("ring")
+	if not _paint.has(id):
+		var m := ShaderMaterial.new(); m.shader = load("res://shaders/mark.gdshader"); m.set_shader_parameter("tex", load("res://art/%s.png" % id)); m.set_shader_parameter("cells", 4.0 if ring else 1.0); m.set_shader_parameter("glow", glow); _paint[id] = m
+	if not _meshes.has("flat"): var q := PlaneMesh.new(); q.size = Vector2.ONE; _meshes.flat = q
+	var n := MeshInstance3D.new(); n.mesh = _meshes.flat; n.material_override = _paint[id]; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(n)
+	var w := g.world; var up := Vector3(w.height(p.x - 0.5, p.y) - w.height(p.x + 0.5, p.y), 1.0, w.height(p.x, p.y - 0.5) - w.height(p.x, p.y + 0.5)).normalized(); var side := up.cross(Vector3.BACK).normalized() # 비탈에 맞춰 눕힌다
+	n.transform = Transform3D(Basis(side, up, side.cross(up)) * Basis(Vector3.UP, 0.0 if ring else randf() * TAU) * Basis.from_scale(Vector3(size, 1, size)), _up(p, 0.3 if ring else 0.05 + randf() * 0.02)); marks.append({"n": n, "t": 0.0, "life": life, "ring": ring})
+
 func _shards(at: Vector3, n: int) -> void:
 	for i in n: _chunk(at + Vector3(randf_range(-0.3, 0.3), randf_range(0.3, 1.2), randf_range(-0.3, 0.3)), Vector3(randf_range(-4, 4), randf_range(1, 5), randf_range(-4, 4)), "shard")
-	g.fx.burst(at + Vector3.UP * 0.6, 20, "#dff4ff", {"spd": 4.0, "up": 3.0, "glow": 1.8, "size": 0.09}); g.sfx.play("hit")
+	g.fx.burst(at + Vector3.UP * 0.6, 20, "#dff4ff", {"spd": 4.0, "up": 3.0, "glow": 1.8, "size": 0.09}); g.sfx.play("shatter", 0.8)
 
 func rock(p: Vector2, h: float) -> void:
 	if not _meshes.has("rock0"):
@@ -321,8 +340,9 @@ func thunder(at: Vector3, jumps: int) -> void:
 	for e in _near(_flat(at), 3.2): var d := Vector2(e.p.x - at.x, e.p.z - at.z).length(); if d < far: far = d; first = e
 	var hit := Vector3(at.x, g.world.height(at.x, at.z), at.z) if first.is_empty() else first.a.position as Vector3
 	_bolt([hit + Vector3(randf_range(-1, 1), 11, -1.5), hit], 0.34); g.sfx.play("thunder", 0.6); g._shake = maxf(g._shake, 0.18); g.fx.burst(hit + Vector3.UP * 0.3, 24, "#c8d8ff", {"spd": 5.0, "up": 4.0, "glow": 2.8, "life": 0.4}); _break(_flat(hit), 1.0)
-	var k := f.at(hit.x, hit.z)
-	if k >= 0 and f.wet[k] < 0.12: for c in f.around(hit, 0.7): f.burnt[c] = maxf(f.burnt[c], 0.5); f.act[c] = true
+	var k := f.at(hit.x, hit.z); mark("ring_bolt", _flat(hit), 4.2, 0.55, 2.2)
+	if k >= 0 and f.wet[k] < 0.12 and f.ice[k] < 0.3: mark("mark_stone", _flat(hit), 1.8, 7.0)
+	if k >= 0 and f.wet[k] < 0.12: for c in f.around(hit, 0.9): f.burnt[c] = 1.0; f.act[c] = true
 	for w in whirls: if w.kind == "water" and w.froze <= 0.0 and _flat(hit).distance_to(w.p) < 6.0: w.shock = 3.5; say("bolt", "번개 품은 회오리"); _bolt([hit + Vector3.UP * 7, _up(w.p, 3)], 0.3)
 	var pool := f.wetland(k); var done := [] # 물이 이어진 곳에는 전기가 모두 퍼진다
 	if pool.size() > 3:
@@ -371,7 +391,7 @@ func _blades(kind: String, n: int) -> void:
 		if kind == "ice": m.material_override = _ice
 		else: var s := StandardMaterial3D.new(); s.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; s.albedo_color = Color(2.6, 1.05, 0.25); m.material_override = s
 		blades.append({"n": m, "kind": kind, "i": i, "of": n, "t": 0.0, "fly": false, "v": Vector3.ZERO, "to": Vector3.ZERO})
-	g.sfx.play("cast")
+	g.sfx.play("flare" if kind == "fire" else "cast")
 
 func _blade(b: Dictionary, dt: float) -> bool:
 	b.t += dt; var n: MeshInstance3D = b.n; var wait: float = (1.0 if b.kind == "fire" else 0.55) + b.i * 0.11; var me := g.hero.position
@@ -392,11 +412,11 @@ func _blade(b: Dictionary, dt: float) -> bool:
 	var at := _up(p)
 	if b.kind == "ice":
 		_shards(at, 12); _freeze_whirls(p); _break(p, 0.8)
-		for c in f.around(at, 1.1): f.chill(c, 0.9)
+		mark("mark_ice", p, 2.0, 7.0); for c in f.around(at, 1.1): f.chill(c, 0.95)
 		for e in _near(p, 1.1): g.damage(e, 1.1, false); freeze(e, 1.6)
 	else:
-		g.fx.burst(at + Vector3.UP * 0.3, 26, "#ff8a30", {"spd": 4.0, "up": 4.0, "size": 0.15, "glow": 2.6, "life": 0.5}); g.sfx.play("boom", 0.5)
-		for c in f.around(at, 0.9): f.ignite(c, 5.0, true)
+		g.fx.burst(at + Vector3.UP * 0.3, 26, "#ff8a30", {"spd": 4.0, "up": 4.0, "size": 0.15, "glow": 2.6, "life": 0.5}); g.sfx.play("flare", 0.8)
+		mark("mark_lava", p, 1.9, 8.0, 2.4); for c in f.around(at, 0.9): f.ignite(c, 5.0, true); f.burnt[c] = 1.0
 		for e in _near(p, 1.3): g.damage(e, 1.0, false); e.burn = 3.0
 	return false
 
@@ -448,6 +468,9 @@ func tick(dt: float) -> void:
 	for r in rocks.duplicate():
 		r.t += dt; var up := minf(1.0, r.t * 7.0) - clampf((r.t - 7.0) / 1.2, 0.0, 1.0); r.n.position.y = g.world.height(r.p.x, r.p.y) - 1.2 + up * (0.95 + r.h * 0.35)
 		if r.t > 8.2: g.world.unblock(r.p.x, r.p.y, 0.34); r.n.queue_free(); rocks.erase(r)
+	for q in marks.duplicate():
+		q.t += dt; var t: float = q.t / q.life; q.n.set_instance_shader_parameter("age", t); q.n.set_instance_shader_parameter("fade", 1.0 if q.ring else clampf((1.0 - t) * 3.0, 0.0, 1.0))
+		if t >= 1.0: q.n.queue_free(); marks.erase(q)
 	for b in _bolts.duplicate():
 		b.t += dt; b.next -= dt
 		if b.next <= 0.0: b.next = 0.05; _zig(b); b.l.light_energy = randf_range(2.0, 6.0)

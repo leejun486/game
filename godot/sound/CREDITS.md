@@ -39,3 +39,25 @@
 | 모닥불 | [Fireplace Sound loop](https://opengameart.org/content/fireplace-sound-loop) | PagDev |
 | 양 | [Sheep Baa](https://opengameart.org/content/sheep-baa) | AntumDeluge |
 | 강아지 | [Dog barking mono](https://opengameart.org/content/dog-barking-mono) | Brandon Morris |
+
+## openvfx.ai (CC0 1.0)
+
+사이트 설명에 따르면 합성으로 만든 소리입니다. 소리 크기와 끝부분만 다듬었습니다.
+
+| 쓰인 곳 | 파일 | 원본 |
+|---|---|---|
+| 불 마법 | `flare_0.ogg` | [Fireball Ignition Cast](https://openvfx.ai/assets/files/audio-elemental-arcane-spellcraft/sfx-magic-fireball-cast-whoosh.wav) |
+| 불 마법 | `flare_1.ogg` | [Fire whoosh flare](https://openvfx.ai/assets/files/wave10-sfx-nature-weather/sfx-nat-fire-whoosh-flare.wav) |
+| 불 마법 | `flare_2.ogg` | [Flaming Torch Toss Whoosh](https://openvfx.ai/assets/files/wave23-sfx-medieval-siege-battlefield/sfx-sg23-torch-volley-whoosh.wav) |
+| 물 마법 | `surge_0.ogg` | [Wx wave splash rock](https://openvfx.ai/assets/files/wave15-sfx-weather-ambient/sfx-wx-wave-splash-rock.wav) |
+| 물 마법 | `surge_1.ogg` | [Swollen Storm Creek Wave Splash](https://openvfx.ai/assets/files/wave21-sfx-weather-storms-rain/sfx-stm-creek-surge-splash.wav) |
+| 물 마법 | `surge_2.ogg` | [Tidal Water-Orb Splash](https://openvfx.ai/assets/files/audio-elemental-arcane-spellcraft/sfx-magic-water-surge-splash-cast.wav) |
+| 바람 마법 | `gust_0.ogg` | [Wx wind gust whoosh](https://openvfx.ai/assets/files/wave15-sfx-weather-ambient/sfx-wx-wind-gust-whoosh.wav) |
+| 바람 마법 | `gust_1.ogg` | [Wind gust slash](https://openvfx.ai/assets/files/wave9-sfx-magic-arcane/sfx-wind-gust-slash.wav) |
+| 바람 마법 | `gust_2.ogg` | [Sudden Alpine Wind Gust](https://openvfx.ai/assets/files/audio-weather-storms-water-ambience/sfx-wx-mountain-wind-gust.wav) |
+| 회오리 | `twister_0.ogg` | [Cyclone Funnel Wind Whoosh](https://openvfx.ai/assets/files/wave23-sfx-weather-storms-blizzards/sfx-wb23-tornado-funnel-whoosh.wav) |
+| 땅 마법 | `quake_0.ogg` | [Golem stomp rumble](https://openvfx.ai/assets/files/wave9-sfx-creatures-droids/sfx-golem-stomp-rumble.wav) |
+| 물과 불이 만날 때의 김 | `steam_0.ogg` | [Pyro steam vent hiss](https://openvfx.ai/assets/files/wave17-sfx-fire-steam/sfx-pyro-steam-vent-hiss.wav) |
+| 얼음이 깨짐 | `shatter_0.ogg` | [Glass break shatter](https://openvfx.ai/assets/files/common-game-action-sci-fi-sfx/glass-break-shatter-01.wav) |
+| 얼음이 깨짐 | `shatter_1.ogg` | [Impact glass shatter](https://openvfx.ai/assets/files/wave9-sfx-combat-weapons/sfx-impact-glass-shatter.wav) |
+| 울타리가 부서짐 | `splinter_0.ogg` | [Mainmast Timber Splinter](https://openvfx.ai/assets/files/h7-sfx-pirate-maritime-naval/h7-nav-mast-splinter-crack.wav) |

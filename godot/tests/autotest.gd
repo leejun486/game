@@ -564,6 +564,9 @@ func _magic_shots() -> void:
 	_yard(50, 34); _cast("water", true); ticks(50); await shot("g_whirl"); _cast("bolt"); ticks(4); await shot("g_whirl_bolt"); ticks(20); _cast("ice"); ticks(40); await shot("g_whirl_ice")
 	_yard(53, 34); _cast("earth"); ticks(45); await shot("g_earth"); _yard(50, 33); _cast("fire", true); ticks(40); await shot("g_blades"); _yard(50, 33); _cast("ice", true); ticks(28); await shot("g_iceblades")
 	_yard(50, 32); _cast("bolt"); ticks(4); await shot("g_bolt")
+	_yard(58, 36); _put(0, 58, 32); _cast("fire", true); ticks(100); g.field._flames.visible_instance_count = 0; await shot("h_lava"); _yard(58, 36); _put(0, 58, 32); _cast("ice", true); ticks(48); await shot("h_ice"); ticks(200); await shot("h_ice2")
+	_yard(58, 36); _put(3, 58, 32); ticks(2); _cast("bolt"); ticks(5); await shot("h_bolt"); ticks(40); await shot("h_bolt2"); _yard(58, 37); _put(4, 58, 32); _cast("earth"); ticks(45); await shot("h_earth"); _yard(58, 36); _put(0, 58, 31); _cast("water", true); ticks(40); await shot("h_water")
+	if "--marks" in OS.get_cmdline_user_args(): return
 	g.hour = 21.5; _yard(51, 33); _cast("fire"); ticks(70); await shot("g_night"); _yard(50, 34); _cast("water", true); ticks(30); _cast("bolt"); ticks(4); await shot("g_night2"); g.hour = 10.5
 	_yard(46, 31); g.weather.rain = 1.0; _cast("water"); ticks(40); _cast("bolt"); ticks(4); await shot("g_rain"); g.weather.rain = 0.0
 
