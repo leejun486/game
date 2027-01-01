@@ -100,14 +100,16 @@ func _ready() -> void:
 		if a == "--only=fresh": save_path = "user://fresh.json"
 		if a == "--light": light = true
 		if a == "--ok": _ok_path = OS.get_executable_path().get_base_dir().path_join("ok.txt")
+	if "--blank" in OS.get_cmdline_user_args(): _blank(); return
+	_mark("기록 읽기")
 	if not autotest or save_path == "user://fresh.json": _load()
 	if pick_now >= 0: who = pick_now
-	_stage(); world = World.new()
+	_mark("무대"); _stage(); _mark("땅"); world = World.new()
 	if light: _ease()
 	deep = world.deep; deep.g = self; deep.chests = _chests; deep.plan(); grove = world.grove; grove.g = self; grove.chests = deep.chests; grove.plan(); add_child(world); world.build(); world.add_child(deep); deep.build(self); world.add_child(grove); grove.build(self); foes = Foes.new(self)
-	fx = Fx.new(); add_child(fx); sfx = Sfx.new(); add_child(sfx)
-	hero = Actor.new(); add_child(hero); add_child(arts); arts.g = self; add_child(field); field.setup(self); add_child(magic); magic.setup(self); become(who)
-	favors = Favors.new(); folk = Folk.new(); add_child(folk); folk.setup(self); add_child(favors); favors.setup(self); add_child(craft); craft.setup(self); add_child(weather); weather.setup(self); music = Music.new(); add_child(music)
+	_mark("소리"); fx = Fx.new(); add_child(fx); sfx = Sfx.new(); add_child(sfx)
+	_mark("주인공"); hero = Actor.new(); add_child(hero); add_child(arts); arts.g = self; add_child(field); field.setup(self); add_child(magic); magic.setup(self); become(who)
+	_mark("마을"); favors = Favors.new(); folk = Folk.new(); add_child(folk); folk.setup(self); add_child(favors); favors.setup(self); add_child(craft); craft.setup(self); add_child(weather); weather.setup(self); music = Music.new(); add_child(music)
 	for kind: String in SPAWNS:
 		for p: Vector2 in SPAWNS[kind]: _spawn(kind, p)
 	for p: Vector2 in [Vector2(46, 24), Vector2(47.6, 23.4), Vector2(51, 24.6), Vector2(52.6, 23.6), Vector2(54.4, 24.8), Vector2(49.4, 22.6)]: _spawn("moss", p)
@@ -117,11 +119,20 @@ func _ready() -> void:
 		for p: Vector2 in Grove.SPAWNS[kind]: _spawn(kind, p)
 	_arrow = _make_arrow()
 	_arrow_mat = StandardMaterial3D.new(); _arrow_mat.vertex_color_use_as_albedo = true; _fire_mat = StandardMaterial3D.new(); _fire_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; _fire_mat.albedo_color = Color(4.0, 1.3, 0.25)
-	var layer := CanvasLayer.new(); add_child(layer); var r := ColorRect.new(); r.mouse_filter = Control.MOUSE_FILTER_IGNORE; grade = ShaderMaterial.new(); grade.shader = load("res://shaders/grade.gdshader"); r.material = grade; layer.add_child(r); r.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_mark("화면 글자"); var layer := CanvasLayer.new(); add_child(layer); var r := ColorRect.new(); r.mouse_filter = Control.MOUSE_FILTER_IGNORE; grade = ShaderMaterial.new(); grade.shader = load("res://shaders/grade.gdshader"); r.material = grade; layer.add_child(r); r.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	hud = Hud.new(); hud.game = self; var l2 := CanvasLayer.new(); l2.layer = 2; add_child(l2); l2.add_child(hud)
 	hero.position = Vector3(pos.x, world.floor_y(pos.x, pos.z), pos.z)
 	if pick_now >= 0: pick_now = -1; hp = max_hp(); mp = max_mp(); start()
 	if autotest: add_child(load("res://tests/autotest.gd").new())
+	_mark("준비 끝")
+
+## 켜지지 않는 PC에서 어디까지 갔는지 알 수 있게 남긴다
+func _mark(s: String) -> void: if not autotest: print("[단계] ", s)
+## 게임 내용 없이 빈 창만 띄워 본다(PLAY.bat의 점검용)
+func _blank() -> void:
+	set_process(false); set_process_unhandled_input(false); print("[단계] 빈 창")
+	for i in 90: await get_tree().process_frame
+	print("[단계] 빈 창 정상"); get_tree().quit()
 
 func become(i: int) -> void:
 	var was := max_hp(); var wm := max_mp(); who = i; pick = i; hero.setup("hero" if i == 0 else "hero_%d" % i, Vector2i.ONE * kit().cell, 0.036); gear.look(); arts.clear(); magic.clear(); hp = maxf(1.0, hp * max_hp() / was); mp = mp * max_mp() / wm
@@ -459,6 +470,7 @@ func interact() -> void:
 # ── 매 프레임 ────────────────────────────────
 func _process(dt: float) -> void:
 	_frames += 1
+	if _frames in [1, 2, 10, 30, 60]: _mark("그림 %d장째" % _frames)
 	if _frames == 60 and _ok_path != "": # 화면이 무사히 떴다고 PLAY.bat에 알린다
 		var f := FileAccess.open(_ok_path, FileAccess.WRITE)
 		if f: f.store_string("ok"); f.close()
