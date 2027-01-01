@@ -220,11 +220,12 @@ func _unhandled_input(e: InputEvent) -> void:
 			elif not started: _page_click(hud.page_at(e.position))
 			elif talk_lines: next_talk()
 			elif craft.active(): craft.click(e.position)
-		elif e.button_index == MOUSE_BUTTON_RIGHT: _drag = e.pressed
+		elif e.button_index == MOUSE_BUTTON_MIDDLE: _drag = e.pressed # 오른쪽 클릭은 마법이라 휠 버튼으로 돌린다
 		elif e.button_index == MOUSE_BUTTON_WHEEL_UP: cam_dist = maxf(12.0, cam_dist - 1.0)
 		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN: cam_dist = minf(30.0, cam_dist + 1.0)
 	elif e is InputEventMouseMotion:
 		if not started and hud.page_at(e.position) >= 0: _hover(hud.page_at(e.position))
+		if _drag and not e.button_mask & MOUSE_BUTTON_MASK_MIDDLE: _drag = false # 창 밖에서 뗐을 때
 		if _drag and started: cam_yaw -= e.relative.x * 0.004; cam_pitch = clampf(cam_pitch + e.relative.y * 0.0025, 0.18, 0.95)
 
 # ── 첫 화면과 캐릭터 고르기 ─────────────────────
@@ -656,6 +657,7 @@ func _sky() -> void:
 var _lift := 0.0
 func _camera(dt: float) -> void:
 	if not started: cam_yaw = sin(_time * 0.12) * 0.3
+	elif not craft.active() and talk_lines.is_empty(): cam_yaw += (float(Input.is_physical_key_pressed(KEY_F)) - float(Input.is_physical_key_pressed(KEY_G))) * dt * 1.6
 	var want := Vector3(pos.x, hero.position.y + 0.35, pos.z); _look = want if _look == Vector3.INF else _look.lerp(want, minf(1.0, dt * 7.0))
 	_high = move_toward(_high, 1.0 if started and not here() and (Vector2(pos.x, pos.z).distance_to(Magic.YARD) < 11.0 or magic.seen > 0.0) else 0.0, dt * 0.7) # 마법을 쓸 때는 바뀐 땅이 보이게 카메라를 올린다
 	var tilt := maxf(cam_pitch, here().tilt) if here() else maxf(cam_pitch, lerpf(cam_pitch, 0.56, smoothstep(0.0, 1.0, _high))) # 땅속에서는 더 위에서 내려다본다

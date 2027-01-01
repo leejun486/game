@@ -223,7 +223,7 @@ func _draw_pick() -> void:
 func _force(h: Dictionary) -> float: return [1.0, 1.4, 1.25, 1.3, 0.85, 1.05, 2.2, 1.2][Heroes.LIST.find(h)] * h.atk * (1.0 + h.crit * 0.8) / h.cd / 4.3
 
 func _draw_help() -> void:
-	_over.draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.5)); var r := Rect2(size / 2 - Vector2(340, 316), Vector2(680, 632)); _over.draw_style_box(_panel, r); _txt(_over, _bold, r.position + Vector2(48, 66), "조작 안내", 36, Color("#ffd98a")); var y := 120.0
-	for q: Array in [["W A S D", "이동"], ["Shift", "구르기 (공격을 피할 수 있음)"], ["왼쪽 클릭", "공격 (누르고 있으면 계속)"], ["Space", "가까운 적 공격"], ["Q · R · T", "%s · %s · %s" % [game.kit().q.name, game.kit().r.name, game.kit().t.name]], ["3 ~ 8", "물 · 얼음 · 불 · 바람 · 땅 · 번개 마법 (길게 누르면 큰 마법)"], ["E", "말 걸기, 낚시, 요리, 채집"], ["1 · 2 · I · C", "물약 · 요리 먹기 · 가방 · 장비"], ["오른쪽 드래그", "시점 회전"], ["휠 · F11", "확대 · 전체 화면"], ["F2 · F3", "계절 · 날씨 바꿔 보기"]]:
+	_over.draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.5)); var r := Rect2(size / 2 - Vector2(340, 338), Vector2(680, 676)); _over.draw_style_box(_panel, r); _txt(_over, _bold, r.position + Vector2(48, 66), "조작 안내", 36, Color("#ffd98a")); var y := 120.0
+	for q: Array in [["W A S D", "이동"], ["Shift", "구르기 (공격을 피할 수 있음)"], ["왼쪽 클릭", "공격 (누르고 있으면 계속)"], ["Space", "가까운 적 공격"], ["Q · R · T", "%s · %s · %s" % [game.kit().q.name, game.kit().r.name, game.kit().t.name]], ["3 ~ 8", "원소 마법 (길게 누르면 큰 마법)"], ["E", "말 걸기, 낚시, 요리, 채집"], ["1 · 2 · I · C", "물약 · 요리 먹기 · 가방 · 장비"], ["F · G", "시점 회전 (휠 버튼 드래그도 됨)"], ["오른쪽 클릭", "마지막에 쓴 마법"], ["휠 · F11", "확대 · 전체 화면"], ["F2 · F3", "계절 · 날씨 바꿔 보기"]]:
 		_txt(_over, _bold, r.position + Vector2(48, y), q[0], 24, BRASS); _txt(_over, _bold, r.position + Vector2(240, y), q[1], 24, CREAM); y += 43.0
-	_txt(_over, _small, r.position + Vector2(48, 602), "F1 또는 클릭으로 닫기", 20, Color("#c9b898"))
+	_txt(_over, _small, r.position + Vector2(48, 646), "F1 또는 클릭으로 닫기", 20, Color("#c9b898"))

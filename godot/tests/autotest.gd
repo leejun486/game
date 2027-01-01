@@ -279,6 +279,9 @@ func _fresh() -> void:
 		g.become(0); g.gold = 77; g.lv = 3; g.step = 4; g.fresh = false; g.hp = g.max_hp(); g.save(); g.gold = 0; g.lv = 1; g._load(); check("기록이 있으면 메뉴 셋", g.choices().size() == 3 and g.gold == 77)
 		tap(KEY_S); tap(KEY_ENTER); check("바꾸기 화면", g.page == "pick" and not g.renew); g.pick = 6; tap(KEY_ENTER); check("진행을 지키며 바꿈", g.started and g.who == 6 and g.gold == 77 and g.step == 4 and g.lv == 3 and g.hp == g.max_hp())
 		var world_deep := g.deep; g.deep = null; g.gear.own = []; g.who = 0; g._load(); g.deep = world_deep; check("켜질 때처럼 수로가 없을 때 기록 읽기", g.who == 6 and "w0" in g.gear.own and g.gear.on.w == "w0")
+		var was := g.started; g.started = true; g.cam_yaw = 0.0; var b := InputEventMouseButton.new(); b.button_index = MOUSE_BUTTON_MIDDLE; b.pressed = true; g._unhandled_input(b)
+		var mv := InputEventMouseMotion.new(); mv.relative = Vector2(100, 0); mv.button_mask = MOUSE_BUTTON_MASK_MIDDLE; g._unhandled_input(mv); var turned := g.cam_yaw; mv.button_mask = 0; g._unhandled_input(mv); check("휠 버튼 드래그로 시점 회전", turned < -0.3 and g.cam_yaw == turned and not g._drag)
+		g.cam_yaw = 0.0; g.started = was
 		g.who = 0; g._load(); check("캐릭터 저장", g.who == 6); g.started = false; g.page = "title"; g.menu = 0; tap(KEY_W); tap(KEY_ENTER); check("새로 시작 화면", g.page == "pick" and g.renew); g.pick = 3; tap(KEY_ENTER); return
 	check("새로 시작: 하늬, 레벨 1, 금화 0", g.started and g.who == 3 and g.gold == 0 and g.lv == 1 and g.step == 0 and g.hp == g.max_hp()); check("지난 기록 보관", FileAccess.file_exists(old) and "77" in FileAccess.get_file_as_string(old))
 	DirAccess.remove_absolute(p); DirAccess.remove_absolute(old); print("실패 %d개" % failed); get_tree().quit(1 if failed else 0)
@@ -564,6 +567,9 @@ func _magic_shots() -> void:
 	_yard(50, 34); _cast("water", true); ticks(50); await shot("g_whirl"); _cast("bolt"); ticks(4); await shot("g_whirl_bolt"); ticks(20); _cast("ice"); ticks(40); await shot("g_whirl_ice")
 	_yard(53, 34); _cast("earth"); ticks(45); await shot("g_earth"); _yard(50, 33); _cast("fire", true); ticks(40); await shot("g_blades"); _yard(50, 33); _cast("ice", true); ticks(28); await shot("g_iceblades")
 	_yard(50, 32); _cast("bolt"); ticks(4); await shot("g_bolt")
+	if "--turn" in OS.get_cmdline_user_args():
+		_yard(50, 34); ticks(20); await shot("v_0"); key(KEY_F); ticks(30); key(KEY_F, false); print("F 1초 ", g.cam_yaw); await shot("v_f"); key(KEY_G); ticks(60); key(KEY_G, false); print("G 2초 ", g.cam_yaw); await shot("v_g")
+		var p0 := g.pos; var c0 := g.cam.unproject_position(g.pos); key(KEY_W); ticks(15); key(KEY_W, false); print("W 이동 ", g.pos - p0); g.help_open = true; ticks(2); await shot("v_help"); return
 	_yard(58, 36); _put(0, 58, 32); _cast("fire", true); ticks(100); g.field._flames.visible_instance_count = 0; await shot("h_lava"); _yard(58, 36); _put(0, 58, 32); _cast("ice", true); ticks(48); await shot("h_ice"); ticks(200); await shot("h_ice2")
 	_yard(58, 36); _put(3, 58, 32); ticks(2); _cast("bolt"); ticks(5); await shot("h_bolt"); ticks(40); await shot("h_bolt2"); _yard(58, 37); _put(4, 58, 32); _cast("earth"); ticks(45); await shot("h_earth"); _yard(58, 36); _put(0, 58, 31); _cast("water", true); ticks(40); await shot("h_water")
 	if "--marks" in OS.get_cmdline_user_args(): return
