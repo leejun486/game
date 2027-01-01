@@ -33,10 +33,10 @@ func shot(name: String) -> void:
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(dir.path_join(name + ".png"))
 
-func hunt(kind: String, want: int) -> void:
+func hunt(kind: String, want: int, until := Callable()) -> void:
 	key(KEY_SPACE)
 	for i in 400:
-		if g.step != want: break
+		if until.call() if until.is_valid() else g.step != want: break
 		var near := g.mobs.filter(func(e: Dictionary) -> bool: return e.dead <= 0.0 and e.kind == kind)
 		if near and i % 6 == 0: g.pos = near[0].p + Vector3(4, 0, 0); g.hp = g.max_hp()
 		if i % 20 == 3: tap(KEY_Q)
@@ -63,6 +63,7 @@ func _run() -> void:
 	if only == "fresh": _fresh(); return
 	if only.begins_with("grove"): await _grove_shots(); get_tree().quit(); return
 	if only.begins_with("deep"): await _deep_shots(); get_tree().quit(); return
+	if only == "favors": await _favor_shots(); get_tree().quit(); return
 	if only == "gear": await _gear_shots(); get_tree().quit(); return
 	if only == "pick":
 		await shot("p_title"); tap(KEY_ENTER); await shot("p_0")
@@ -94,7 +95,7 @@ func _run() -> void:
 	while g.step == 6 and t < 2500:
 		t += 1; seen[g.boss._state] = true; low = minf(low, g.hp); _dodge(0.033); g.tick(0.033)
 	key(KEY_SPACE, false); check("보스 처치 (%.0f초, 체력 최저 %d/%d, 공격 %s)" % [t * 0.033, int(low), int(g.max_hp()), " ".join(seen.keys())], g.step == 7 and seen.has("charge") and seen.has("rear")); ticks(60)
-	meet("maru"); finish(); check("첫 장 완료", g.step == 8); _fish_cook(); await _craft_shots(); meet("bori"); g.hour = 20.0; finish(); check("여관에서 쉬기", absf(g.hour - 8.0) < 0.1)
+	meet("maru"); finish(); check("첫 장 완료", g.step == 8); _fish_cook(); await _craft_shots(); _favors(); g.day += 0; g.hour = 20.0; meet("bori"); finish(); check("여관에서 쉬기", absf(g.hour - 8.0) < 0.1)
 	g.save_path = "user://autotest.json"; g.save(); var was := [g.step, g.gold, g.bow, g.potions, g.side.sheep.s, g.side.herb.s, g.side.cook.s, g.craft.data().duplicate(true)]; g.craft.restore({}); g.side.cook.s = 0; g.step = 0; g.gold = 0; g.bow = 0; g.potions = 0; g.side.sheep.s = 0; g.side.herb.s = 0; g._load(); DirAccess.remove_absolute(g.save_path); g.save_path = "user://save2.json"; check("저장하고 이어하기", was.slice(0, 7) == [g.step, g.gold, g.bow, g.potions, g.side.sheep.s, g.side.herb.s, g.side.cook.s] and was[7].bag == g.craft.bag and was[7].dex == g.craft.dex and was[7].garden == g.craft.garden)
 	go(13, -8.6); check("나루터 위에 섬", absf(g.hero.position.y - 0.27) < 0.03); go(21, -11); check("물에 들어가지 않음", Vector2(g.pos.x - 21, g.pos.z + 11).length() > 8.0)
 	go(44.8, -4.4); check("집 안으로 못 들어감", Vector2(g.pos.x - 44.8, g.pos.z + 4.4).length() > 2.0)
@@ -118,6 +119,9 @@ func _reach() -> void:
 			if Vector2(q.x - p.x, q.z - p.z).length() < 0.02: seen[n] = true; todo.append(n)
 	var goals := {"표식석 1": World.STONES[0], "표식석 2": World.STONES[1], "솔숲": Vector2(0, 34), "등성이": Vector2(3, -41), "바람뿔": Boss.HOME + Vector2(0, 6), "속 빈 거목": Grove.DOOR + Vector2(0, 1.0), "수로 돌문": Deep.DOOR + Vector2(0, 1.5), "나루터 끝": World.DOCK_A + World.DOCK_DIR * 6.0, "텃밭 당근": Vector2(48.85, 17.2), "텃밭 무": Vector2(51.15, 17.2), "모닥불": Village.CENTER + Vector2(0, 1.5)}
 	for id: String in g.folk.at: goals[id] = g.folk.at[id]
+	for i in 5: goals["길가 등불 %d" % i] = Favors.ROAD[i]
+	for i in 3: goals["숨은 곳 %d" % i] = Favors.HIDE[i]
+	goals["게시판"] = Favors.BOARD + Vector2(0, 1.0)
 	for i in 3: goals["양 %d" % i] = Vector2(g.folk._sheep[i].p.x, g.folk._sheep[i].p.z)
 	for h in g.folk._herbs: goals["바람풀 %d" % h.i] = Vector2(h.n.position.x, h.n.position.z)
 	var miss := []
@@ -294,7 +298,7 @@ func _gear() -> void:
 		for i in 5:
 			if not is_equal_approx(now[i], want[i]): bad.append("%s/%d" % [id, i])
 	check("능력치가 설명대로 %s" % [bad], bad.is_empty())
-	q.on = {"w": "w0", "a": "a0", "c": ""}; tap(KEY_C); check("장비 화면 열기", g.craft.mode == "gear"); ticks(2); tap(KEY_S); tap(KEY_E); tap(KEY_D); tap(KEY_S); tap(KEY_E); tap(KEY_D); tap(KEY_E); check("키로 갈아입기 %s" % [q.on], q.on == {"w": "w1", "a": "a1", "c": "c1"}); tap(KEY_E); check("장신구 빼기", q.on.c == ""); tap(KEY_C); check("장비 화면 닫기", not g.craft.active())
+	q.on = {"w": "w0", "a": "a0", "c": ""}; tap(KEY_C); check("장비 화면 열기", g.craft.mode == "gear"); ticks(2); tap(KEY_S); tap(KEY_E); tap(KEY_D); tap(KEY_S); tap(KEY_E); tap(KEY_D); tap(KEY_E); check("키로 갈아입기 %s" % [q.on], q.on == {"w": "w1", "a": "a1", "c": "c0"}); tap(KEY_E); check("장신구 빼기", q.on.c == ""); tap(KEY_C); check("장비 화면 닫기", not g.craft.active())
 	q.equip("a3"); g.arts.guard = 0.0; g._dash = 0.0; g.hp = 100.0; g.hurt(40); check("피해 15% 감소", is_equal_approx(g.hp, 66.0)); q.equip("c4"); g.cds.q = 0.0; g.mp = 60.0; g.skill("q"); check("기술 대기 15% 감소", is_equal_approx(g.cds.q, g.kit().q.cd * 0.85))
 	var e: Dictionary = g.mobs[0]; e.dead = 0.0; e.hp = 9999.0; q.equip("w2"); g.damage(e, 1.0); var hp0: float = e.hp; for i in 110: q.tick(0.033)
 	var burnt: float = (hp0 - e.hp) / g.power(); check("불씨: 3초 동안 위력 %.2f" % burnt, burnt > 0.5 and burnt < 1.1 and e.burn <= 0.0); q.equip("w3"); g.damage(e, 1.0); check("서리: 느려짐", e.slow > 2.0); e.hp = float(e.d.hp)
@@ -411,6 +415,73 @@ func _oak_shots() -> void:
 			for i in 3: for k in [8, 13, 18][i]: var t: float = TAU * k / [8, 13, 18][i]; if absf(angle_difference(t, 1.0)) > 0.62: b._root(b.e.p + Vector3(cos(t), 0, sin(t)) * (3.3 + i * 2.6), 2.5, 1.0 + i * 0.55)
 		if st == "acorn": for i in 8: b._root(g.pos + Vector3(cos(i * 2.0), 0, sin(i * 2.0)) * i * 0.8, 3.0, 1.0 + i * 0.13, "acorn")
 		ticks({"slam": 24, "ring": 34, "roots": 44, "acorn": 35}[st]); await shot("g_boss_" + st)
+
+## 수프 나르기: 가장 느린 걸음으로 격자 길을 따라 세 사람에게 차례로 걸어간다
+func _walk_to(to: Vector2) -> void:
+	var from := Vector2i(roundi(g.pos.x * 2), roundi(g.pos.z * 2)); var goal := from; var prev := {from: from}; var todo: Array[Vector2i] = [from]; var i := 0
+	while i < todo.size():
+		var c := todo[i]; i += 1
+		if (Vector2(c) * 0.5).distance_to(to) < 1.9: goal = c; break
+		for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1)]:
+			var n := c + d; var p := Vector3(n.x * 0.5, 0, n.y * 0.5)
+			if not prev.has(n) and absi(n.x) < 150 and absi(n.y) < 150 and g.world.collide(p, 0.33).distance_to(p) < 0.05: prev[n] = c; todo.append(n)
+	var path: Array[Vector2i] = []
+	while goal != from: path.push_front(goal); goal = prev[goal]
+	for c in path: var q := Vector3(c.x * 0.5, 0, c.y * 0.5); var t := Vector2(q.x - g.pos.x, q.z - g.pos.z).length() / (5.2 * 0.85); g.pos = q; g.hp = g.max_hp(); g.tick(t)
+
+func _favors() -> void:
+	var f := g.favors; var sd := g.side; var xs := func(ids: Array) -> Array: return ids.map(func(id: String) -> String: return g.sign_of(id))
+	check("새 부탁 느낌표", xs.call(["bori", "smith", "dalrae", "sori", "haru", "dodam", "mulsae"]).all(func(q: String) -> bool: return q == "!") and f.board_sign() == "!")
+	# 편지
+	meet("dodam"); finish(); check("편지 받음", sd.mail.s == 1 and f.targets("mail").size() == 3)
+	for id: String in ["bori", "smith", "maru"]: meet(id); finish()
+	check("편지 세 통 전함", sd.mail.s == 2 and g.sign_of("dodam") == "?" and g.step == 8); var gold := g.gold; meet("dodam"); finish(); check("부탁 완료: 편지", sd.mail.s == 3 and g.gold == gold + 90)
+	# 등불
+	check("길가 등불은 꺼져 있음", not f._light[0].visible); meet("haru"); finish()
+	for p: Vector2 in Favors.ROAD: go(p.x, p.y + 1.1); tap(KEY_E); ticks(1)
+	check("길가 등불 다섯 개", sd.lamp.s == 2 and f._light[4].visible); meet("haru"); finish(); check("부탁 완료: 등불", sd.lamp.s == 3)
+	# 숨바꼭질
+	meet("sori"); finish(); ticks(2); var seen := []
+	for i in 3:
+		var p: Vector2 = g.folk.at.sori; seen.append(p); go(p.x + 0.9, p.y); tap(KEY_E); finish(); ticks(2)
+	check("숨바꼭질 세 번", seen == Favors.HIDE and sd.hide.s == 3 and g.folk.at.sori == Folk.PEOPLE.sori[2])
+	# 수프: 한 번은 식히고, 한 번은 걸어서 전한다
+	meet("bori"); finish(); check("수프 나르기 시작", f.soup > 24.0); ticks(1300); check("늦으면 식음", f.soup == 0.0 and sd.soup.s == 1 and g.sign_of("bori") == "!"); meet("bori"); finish()
+	for id: String in ["haru", "mulsae"]: _walk_to(g.folk.at[id]); tap(KEY_E); finish()
+	_walk_to(g.folk.at.maru); var left := f.soup; tap(KEY_E); finish(); check("느린 걸음으로도 제때 전함 (남은 시간 %.1f초)" % left, left > 3.0 and sd.soup.s == 2); meet("bori"); finish(); check("부탁 완료: 수프", sd.soup.s == 3 and g.craft.have("soup") == 2)
+	# 물고기
+	meet("mulsae"); finish(); f.note("fish", 49); check("작은 물고기는 안 됨", sd.fish.s == 1); f.note("fish", 61); meet("mulsae"); finish(); check("부탁 완료: 큰 물고기", sd.fish.s == 3)
+	# 요리
+	meet("dalrae"); finish(); g.craft.bag = {"soup": 1}; ticks(1); var half: int = sd.dish.s; g.craft.add("stir+"); ticks(1); check("요리 두 가지를 갖추면", half == 1 and sd.dish.s == 2); meet("dalrae"); finish(); check("부탁 완료: 가게 요리", sd.dish.s == 3 and g.craft.bag.is_empty())
+	# 돌비늘
+	meet("smith"); finish(); var bow := g.bow; hunt("boar", 999, func() -> bool: return sd.hunt.s != 1); meet("smith"); finish(); check("부탁 완료: 돌비늘", sd.hunt.s == 3 and g.bow == bow + 1)
+	# 게시판: 다섯 가지 쪽지를 모두
+	var jobs := {}; gold = g.gold
+	for i in 5:
+		go(Favors.BOARD.x, Favors.BOARD.y + 1.2); tap(KEY_E); finish(); var k: int = sd.board.k; jobs[k] = true
+		for n in Favors.JOBS[k].n: f.note(Favors.JOBS[k].k, 10)
+		tap(KEY_E); finish(); tap(KEY_E); finish(); g.day += 1
+	check("게시판 쪽지 다섯 가지, 하루 한 장", jobs.size() == 5 and sd.board.s == 0 and g.gold == gold + 400)
+	# 잔치
+	check("모두 도우면 잔치 소식", f.offer("bori") == "party" and not "c0" in g.gear.own); meet("bori"); finish(); ticks(3); check("밤의 잔치", sd.party.s == 1 and f.fest() and g.hour > 20.0 and g.folk.at.values().all(func(p: Vector2) -> bool: return p.distance_to(Village.CENTER) < 5.0))
+	for id: String in ["sori", "smith", "haru", "mulsae"]: var p: Vector2 = g.folk.at[id]; var out := (p - Village.CENTER).normalized(); go(p.x + out.x, p.y + out.y); tap(KEY_E); finish()
+	check("이웃 네 명과 이야기", sd.party.s == 2 and g.sign_of("maru") == "?"); var m: Vector2 = g.folk.at.maru; go(m.x, m.y - 1.0); tap(KEY_E); finish(); check("마을 잔치와 마을의 등불", sd.party.s == 3 and "c0" in g.gear.own and f.fest())
+	g.save_path = "user://autotest2.json"; g.save(); var was := JSON.stringify(sd); g.side = Game._sides(); g._load(); DirAccess.remove_absolute(g.save_path); g.save_path = "user://save2.json"; check("부탁 저장하고 이어하기", JSON.stringify(g.side) == was)
+	g.hour = 9.0; ticks(3); check("아침이면 모두 제자리로", not f.fest() and g.folk.at.maru == Folk.PEOPLE.maru[2] and f._flags.visible)
+
+func _favor_shots() -> void:
+	g.start(); g.step = 8; g.lv = 9; g.weather.set_process(false); g.hour = 10.5
+	for id: String in ["sheep", "herb", "cook"]: g.side[id].s = 3
+	go(42.6, 5.4); ticks(20); await shot("f_board"); go(33.6, 8.6); ticks(20); await shot("f_west"); meet("dodam"); await shot("f_dodam"); finish()
+	go(10.2, -4.6); ticks(20); await shot("f_mulsae"); meet("haru"); finish(); meet("sori"); finish(); go(46.0, -3.0 - 2.0); ticks(20); go(40.0, 24.8); g.side.hide.got = [0, 1]; ticks(60); await shot("f_hide")
+	meet("bori"); finish(); meet("bori"); finish(); g.hud._toast_t = 0.0; go(37.5, 7.0); ticks(5); await shot("f_soup"); g.favors.soup = 0.0
+	g.hour = 21.0; go(20.5, 9.2); ticks(30); await shot("f_dark"); g.side.lamp.s = 3; ticks(30); await shot("f_lamps")
+	for id: String in Folk.SIDE: if id not in ["party", "board"]: g.side[id].s = 3
+	meet("bori"); finish(); ticks(90)
+	for i in 3: g.favors._rocket = 2.0; ticks(8)
+	await shot("f_fest"); g.side.party.s = 2; go(43.0, 3.4); tap(KEY_E); finish(); g.hud._toast_t = 0.0; go(44, 13.5); ticks(50)
+	for i in 4: g.favors._rocket = 2.0; ticks(7)
+	await shot("f_fest2"); g.hour = 10.5; ticks(40); await shot("f_flags")
 
 ## 가장 느린 캐릭터의 걸음으로 빛 씨앗을 나른다. 도착했을 때 남은 시간(초)을 돌려준다
 func _carry(to: Vector2) -> float:

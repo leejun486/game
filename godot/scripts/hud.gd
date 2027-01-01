@@ -64,7 +64,7 @@ func _draw() -> void:
 	_txt(self, _small, Vector2(52, 254), where, 20, BRASS); _txt(self, _small, Vector2(52, 281), q.d, 20, Color("#eee4d0")); var y := 322.0
 	for id: String in Folk.SIDE:
 		var s: Dictionary = game.side[id]; var d: Dictionary = Folk.SIDE[id]
-		if s.s == 1 or s.s == 2: draw_circle(Vector2(28, y - 8), 7, INK); draw_circle(Vector2(28, y - 8), 5, Color("#7fd0c0")); _txt(self, _small, Vector2(52, y), "%s (%d/%d)" % [d.t, s.got.size(), d.n] if s.s == 1 else d.back, 20, Color("#c8f4e8")); y += 30.0
+		if s.s == 1 or s.s == 2: draw_circle(Vector2(28, y - 8), 7, INK); draw_circle(Vector2(28, y - 8), 5, Color("#7fd0c0")); _txt(self, _small, Vector2(52, y), ("%s (%d/%d)" % [d.t, s.got.size(), d.n] if s.s == 1 else d.back) if id in ["sheep", "herb", "cook"] else game.favors.line(id), 20, Color("#c8f4e8")); y += 30.0
 	draw_texture(_tex.ic_potion, Vector2(size.x / 2 - 262, size.y - 128), Color.WHITE if game.potions > 0 else Color(0.4, 0.4, 0.4)); draw_texture(_tex.ui_skill, Vector2(size.x / 2 - 290, size.y - 156)); _txt(self, _bold, Vector2(size.x / 2 - 218, size.y - 62), str(game.potions), 24, CREAM); draw_texture(_tex.ui_key, Vector2(size.x / 2 - 282, size.y - 46)); _mid(self, _small, Vector2(size.x / 2 - 226, size.y - 22), "1 물약", 20, CREAM)
 	var dish := game.craft.quick(); draw_circle(Vector2(size.x / 2 - 350, size.y - 92), 37, Color("#3a2a34")); draw_texture(_tex.ui_skill, Vector2(size.x / 2 - 414, size.y - 156)); draw_texture(_tex.ui_key, Vector2(size.x / 2 - 406, size.y - 46)); _mid(self, _small, Vector2(size.x / 2 - 350, size.y - 22), "2 요리", 20, CREAM)
 	if dish != "": game.craft.icon(self, dish, Vector2(size.x / 2 - 374, size.y - 116), 2.0); _txt(self, _bold, Vector2(size.x / 2 - 342, size.y - 62), str(game.craft.have(dish)), 24, CREAM)
@@ -133,6 +133,10 @@ func _world_marks() -> void:
 		var p := cam.unproject_position(at).round(); _over.draw_rect(Rect2(p - Vector2(36, 5), Vector2(72, 10)), INK); _over.draw_rect(Rect2(p - Vector2(34, 3), Vector2(68.0 * maxf(0.0, e.hp / e.d.hp), 6)), Color("#f0483c"))
 	if game.grove.seed > 0.0: # 빛 씨앗이 꺼질 때까지 남은 시간
 		var p := cam.unproject_position(game.hero.position + Vector3.UP * 2.75).round(); var f := game.grove.seed / Grove.SEED; _over.draw_rect(Rect2(p - Vector2(54, 8), Vector2(108, 16)), INK); _over.draw_rect(Rect2(p - Vector2(50, 4), Vector2(100.0 * f, 8)), Color("#ffd94a") if f > 0.3 else Color("#ff7a50"))
+	if game.favors.soup > 0.0: # 수프가 식을 때까지 남은 시간
+		var p := cam.unproject_position(game.hero.position + Vector3.UP * 2.75).round(); var f := game.favors.soup / Favors.SOUP; _over.draw_rect(Rect2(p - Vector2(54, 8), Vector2(108, 16)), INK); _over.draw_rect(Rect2(p - Vector2(50, 4), Vector2(100.0 * f, 8)), Color("#ffb050") if f > 0.3 else Color("#ff6a50")); _mid(_over, _small, p + Vector2(0, -14), "수프 %d초" % ceili(game.favors.soup), 20, CREAM)
+	var note := game.favors.board_sign(); var board := Vector3(Favors.BOARD.x, game.world.height(Favors.BOARD.x, Favors.BOARD.y) + 2.5, Favors.BOARD.y)
+	if note != "" and not cam.is_position_behind(board) and board.distance_to(game.pos) < 24.0: _mid(_over, _bold, cam.unproject_position(board) + Vector2(0, sin(_t * 4.0) * 4.0), note, 48, Color("#9ae8d8"))
 	for id: String in game.folk.at: # 할 말이 있는 주민 머리 위 표시
 		var sign: String = game.sign_of(id); var q: Vector2 = game.folk.at[id]; var a3 := Vector3(q.x, game.world.floor_y(q.x, q.y) + 2.25, q.y)
 		if sign != "" and not cam.is_position_behind(a3) and q.distance_to(Vector2(game.pos.x, game.pos.z)) < 24.0: _mid(_over, _bold, cam.unproject_position(a3) + Vector2(0, sin(_t * 4.0) * 4.0), sign, 48, Color("#ffd94a"))

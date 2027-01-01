@@ -28,7 +28,7 @@ MAT = {
     'shell': ramp('24383c', '3e5c58', '668878', 'a0b89c'), 'skinT': ramp('2c4440', '4c6c5c', '7c9a78', 'b4c89c'), 'slab': ramp('44505c', '6a7a84', '98a8a8', 'ccd4c8'),
     'burr': ramp('3c1c20', '74382c', 'b06238', 'e6a058'), 'capP': ramp('2c1450', '5a2c94', '9a58d0', 'dca8fa'), 'stemP': ramp('5c4a78', '9080ac', 'c8b8dc', 'f4ecff'), 'wisp': ramp('b8301c', 'f4702c', 'ffb040', 'fff0a0'),
     'bark': ramp('2a1a24', '4c3030', '785040', 'a87c58'), 'barkL': ramp('5a3c30', '8c6444', 'c0945c', 'ecc88c'), 'maple': ramp('5c1438', 'a42c4c', 'e0584c', 'ffa060'), 'mapleB': ramp('7c2030', 'c84838', 'f49044', 'ffd070'),
-    'glow': ramp('e08a20', 'ffc040', 'ffe070', 'fff4b0'), 'tusk': ramp('a89878', 'd8caa4', 'f6ecd0', 'ffffff'),
+    'foxR': ramp('6a2410', 'a84420', 'd8743a', 'f8ac68'), 'glow': ramp('e08a20', 'ffc040', 'ffe070', 'fff4b0'), 'tusk': ramp('a89878', 'd8caa4', 'f6ecd0', 'ffffff'),
 }
 
 # 장비로 색이 바뀌는 곳은 재질 이름 앞에 c:(옷), w:(무기)를 붙인다. 알파에 CODE + 밝기 단계(0~3) + 틈새면 4를 적어 게임에서 알아본다
@@ -377,6 +377,14 @@ SMITH = dict(body='leather', hem='leather', hair='hairB', beard='hairB', scarf='
 SORI = dict(body='sun', hem='red', hair='hairB', tails=True, sleeve='sun')
 DALRAE = dict(body='red', hem='gold', hair='hairR', scarf='sun', sleeve='linen', bun=True)
 HERO = dict(streak='streak', body='leather', hem='red', cloak=True, scarf='red', hair='hair', sleeve='c:leafB', bow=True)
+# 등지기, 나루지기, 편지꾼: 모자와 들고 다니는 물건
+def brim(hz, m, y=1.5, r=0.44, n=5): return [ell((0, y + i * 0.055, hz - 0.02), (r - i * 0.075, 0.045, r - i * 0.075), m) for i in range(n)]
+def lantern(pose, z, hz): return [cap((-0.34, 0.5, 0.12), (-0.36, 1.16, 0.3), 0.026, 0.026, 'wood'), cap((-0.36, 1.16, 0.3), (-0.36, 1.1, 0.46), 0.022, 0.022, 'wood'), ell((-0.36, 1.03, 0.46), (0.09, 0.03, 0.09), 'leather'), ell((-0.36, 0.92, 0.46), (0.085, 0.1, 0.085), 'glow'), ell((-0.36, 0.81, 0.46), (0.08, 0.03, 0.08), 'leather'), ell((0, 1.52, hz - 0.06), (0.33, 0.17, 0.32), 'leafB'), cap((0.05, 1.64, hz - 0.1), (0.24, 1.72, hz - 0.28), 0.12, 0.05, 'leafB'), ell((0, 1.43, hz - 0.03), (0.345, 0.055, 0.33), 'leafC')]
+def angler(pose, z, hz): return brim(hz, 'straw', 1.47, 0.5, 6) + [cap((-0.34, 0.03, 0.16), (-0.36, 1.1, 0.12), 0.028, 0.022, 'wood'), cap((-0.36, 1.1, 0.12), (-0.33, 1.75, 0.06), 0.022, 0.014, 'wood'), ell((-0.33, 0.44, 0.17), (0.055, 0.055, 0.055), 'steel'), ell((0.33, 0.5, 0.0), (0.13, 0.12, 0.13), 'straw'), ell((0.33, 0.6, 0.0), (0.145, 0.035, 0.145), 'wood')]
+def postie(pose, z, hz): return [ell((0, 1.55, hz - 0.05), (0.33, 0.15, 0.32), 'drop'), ell((0, 1.46, hz - 0.03), (0.34, 0.05, 0.33), 'leather'), ell((0, 1.45, hz + 0.25), (0.2, 0.03, 0.14), 'leather'), ell((0, 1.56, hz + 0.25), (0.06, 0.06, 0.04), 'gold'), cap((0.18, 0.96, 0.13), (-0.26, 0.56, 0.16), 0.035, 0.035, 'wood'), cap((0.18, 0.96, -0.13), (-0.26, 0.56, -0.16), 0.035, 0.035, 'wood'), ('b', V(-0.33, 0.5, 0.02), V(0.09, 0.14, 0.19), (0.04, None), 'leather'), ('b', V(-0.4, 0.57, 0.02), V(0.05, 0.07, 0.2), (0.03, None), 'wood'), ('b', V(-0.33, 0.68, 0.04), V(0.03, 0.09, 0.12), (0.01, None), 'linen')]
+HARU = dict(body='leafC', hem='leather', hair='foxR', scarf='sun', sleeve='linen', extra=lantern)
+MULSAE = dict(body='teal', hem='drop', hair='beard', scarf='drop', sleeve='teal', extra=angler)
+DODAM = dict(body='drop', hem='leather', hair='hair', scarf='red', sleeve='drop', extra=postie)
 ELDER = dict(body='robe', hem='gold', hair='beard', hat=True, staff=True, sleeve='robe')
 W6 = [dict(leg=math.sin(i / 6 * math.tau), arm=math.sin(i / 6 * math.tau), bob=abs(math.cos(i / 6 * math.tau)) * 0.045, lean=0.7) for i in range(6)]
 JOBS = {
@@ -387,6 +395,9 @@ JOBS = {
     'smith': (lambda p: human(p, SMITH), [dict(), dict(bob=-0.03)], 64, 64, 0.035),
     'dalrae': (lambda p: human(p, DALRAE), [dict(), dict(bob=-0.03)], 64, 64, 0.035),
     'sori': (lambda p: human(p, SORI), [dict(), dict(bob=-0.03)] + W6, 64, 64, 0.035),
+    'haru': (lambda p: human(p, HARU), [dict(), dict(bob=-0.03)], 64, 64, 0.035),
+    'mulsae': (lambda p: human(p, MULSAE), [dict(), dict(bob=-0.03)], 64, 64, 0.035),
+    'dodam': (lambda p: human(p, DODAM), [dict(), dict(bob=-0.03)], 64, 64, 0.035),
     'dog': (dog, [dict(wag=-1), dict(wag=1, bob=-0.01)] + [dict(leg=math.sin(i / 4 * math.tau + .4), bob=abs(math.cos(i / 4 * math.tau)) * 0.05, wag=(-1) ** i) for i in range(4)], 48, 48, 0.028),
     'sheep': (sheep, [dict(), dict(graze=1)] + [dict(leg=math.sin(i / 4 * math.tau + .4), bob=abs(math.cos(i / 4 * math.tau)) * 0.03) for i in range(4)], 48, 48, 0.03),
     'ram': (ram, [dict(), dict(bob=-0.03)] + [dict(leg=math.sin(i / 4 * math.tau + .4), bob=abs(math.cos(i / 4 * math.tau)) * 0.07) for i in range(4)] + [dict(lean=1.3, bob=-0.1), dict(lean=1.6, leg=1), dict(rear=1), dict(lean=.8, bob=-0.16)], 112, 96, 0.033),

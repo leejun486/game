@@ -1,6 +1,6 @@
 class_name Folk
 extends Node3D
-## 주민과 동물, 말 걸기, 주민이 부탁하는 일(잃어버린 양, 약초)
+## 주민과 동물, 말 걸기, 처음 부탁 세 가지(양, 약초, 꼬치). 나머지 부탁은 favors.gd
 
 const PEOPLE := {
 	"maru": ["언덕지기 마루", "elder", Vector2(8.3, 2.9), 0.036],
@@ -8,6 +8,9 @@ const PEOPLE := {
 	"smith": ["대장장이 쇠돌", "smith", Vector2(38.0, 5.6), 0.037],
 	"dalrae": ["상인 달래", "dalrae", Vector2(49.4, 4.6), 0.035],
 	"sori": ["꼬마 소리", "sori", Vector2(41.6, 14.6), 0.027],
+	"haru": ["등지기 하루", "haru", Vector2(32.6, 6.2), 0.035],
+	"dodam": ["편지꾼 도담", "dodam", Vector2(35.2, 11.4), 0.035],
+	"mulsae": ["나루지기 물새", "mulsae", Vector2(9.2, -6.6), 0.036],
 }
 const LOST := [Vector2(27, 15), Vector2(18, 17), Vector2(30, -22)]
 const HERBS := [Vector2(13.5, -17.5), Vector2(20.5, -24), Vector2(28.5, -21), Vector2(32.8, -12), Vector2(30.6, -4.4), Vector2(15.2, 0.6)]
@@ -15,6 +18,15 @@ const SIDE := {
 	"sheep": {"t": "소리의 잃어버린 양을 찾자", "n": 3, "who": "sori", "back": "소리에게 양을 찾았다고 알리자"},
 	"herb": {"t": "달래에게 줄 바람풀을 모으자", "n": 5, "who": "dalrae", "back": "달래에게 바람풀을 전하자"},
 	"cook": {"t": "피라미를 낚아 모닥불에서 꼬치를 굽자", "n": 1, "who": "bori", "back": "보리에게 생선 꼬치구이를 가져가자"},
+	"lamp": {"t": "광장까지 길가 등불을 켜자", "n": 5, "who": "haru", "back": "하루에게 등불을 켰다고 알리자"},
+	"mail": {"t": "도담의 편지를 전하자", "n": 3, "who": "dodam", "back": "도담에게 편지를 다 전했다고 알리자"},
+	"hide": {"t": "소리를 찾자", "n": 3, "who": "sori", "back": ""},
+	"soup": {"t": "식기 전에 수프를 전하자", "n": 3, "who": "bori", "back": "보리에게 수프를 다 전했다고 알리자"},
+	"fish": {"t": "50cm가 넘는 물고기를 낚자", "n": 1, "who": "mulsae", "back": "물새에게 큰 물고기를 자랑하자"},
+	"dish": {"t": "달래에게 줄 요리를 만들자", "n": 1, "who": "dalrae", "back": "달래에게 요리 두 가지를 가져가자"},
+	"hunt": {"t": "돌등 멧돼지의 비늘을 모으자", "n": 6, "who": "smith", "back": "쇠돌에게 돌비늘을 가져가자"},
+	"party": {"t": "잔치에서 이웃들과 이야기하자", "n": 4, "who": "maru", "back": "마루와 이야기하자"},
+	"board": {"t": "게시판", "n": 1, "who": "", "back": "게시판에 다 했다고 적자"},
 }
 var g: Game
 var at := {}
@@ -27,7 +39,7 @@ var _t := 0.0
 func setup(game: Game) -> void:
 	g = game
 	for id: String in PEOPLE:
-		var q: Array = PEOPLE[id]; var a := Actor.new().setup(q[1], Vector2i(64, 64), q[3]); add_child(a); var p: Vector2 = q[2]; a.position = Vector3(p.x, g.world.floor_y(p.x, p.y), p.y); a.facing = -1.0 if id == "maru" else 0.0; _actors[id] = a; at[id] = p; g.world.block(p.x, p.y, 0.34)
+		var q: Array = PEOPLE[id]; var a := Actor.new().setup(q[1], Vector2i(64, 64), q[3]); add_child(a); var p: Vector2 = q[2]; a.position = Vector3(p.x, g.world.floor_y(p.x, p.y), p.y); a.facing = -1.0 if id == "maru" else 0.0; _actors[id] = a; at[id] = p
 	for i in 5:
 		var lost := i < 3; var c: Vector2 = LOST[i] if lost and g.side.sheep.s < 3 and not i in g.side.sheep.got else Village.PEN.get_center() + Vector2(i - 2, 0)
 		_sheep.append(_beast("sheep", Vector2i(48, 48), 0.03, c, i if lost else -1))
@@ -38,6 +50,13 @@ func setup(game: Game) -> void:
 	var mesh := m.commit(); var mat := StandardMaterial3D.new(); mat.vertex_color_use_as_albedo = true; mat.emission_enabled = true; mat.emission = Color("#3ac8a8"); mat.emission_energy_multiplier = 0.5
 	for i in HERBS.size():
 		var n := MeshInstance3D.new(); n.mesh = mesh; n.material_override = mat; add_child(n); var c := g.world.collide(Vector3(HERBS[i].x, 0, HERBS[i].y), 0.5); n.position = Vector3(c.x, g.world.height(c.x, c.z), c.z); _herbs.append({"n": n, "i": i})
+
+## 주민을 뚫고 지나가지 못하게 민다
+func push(p: Vector3) -> Vector3:
+	for id: String in at:
+		var d := Vector2(p.x - at[id].x, p.z - at[id].y); var l := d.length()
+		if l < 0.67 and l > 0.001: d *= 0.67 / l; p.x = at[id].x + d.x; p.z = at[id].y + d.y
+	return p
 
 func _beast(sheet: String, cell: Vector2i, px: float, c: Vector2, lost: int) -> Dictionary:
 	var a := Actor.new().setup(sheet, cell, px); add_child(a); var p := g.world.collide(Vector3(c.x, 0, c.y), 0.4); a.facing = randf() * TAU
@@ -73,7 +92,9 @@ func near() -> Dictionary:
 	var p := Vector2(g.pos.x, g.pos.z); var best := 2.3; var out := {}
 	for id: String in at:
 		var d := p.distance_to(at[id])
-		if d < best: best = d; out = {"label": PEOPLE[id][0] + "에게 말 걸기", "npc": id}
+		if d < best: best = d; out = {"label": "소리 찾았다!" if id == "sori" and g.side.hide.s == 1 else PEOPLE[id][0] + "에게 말 걸기", "npc": id}
+	if out: return out
+	out = g.favors.near(p)
 	if out: return out
 	for s in _sheep:
 		var d := p.distance_to(Vector2(s.p.x, s.p.z))
@@ -85,6 +106,7 @@ func near() -> Dictionary:
 
 func use(t: Dictionary) -> void:
 	if t.has("npc"): _talk(t.npc)
+	elif t.has("lamp") or t.has("board"): g.favors.use(t)
 	elif t.has("herb"):
 		g.side.herb.got.append(t.herb.i); g.sfx.play("pick"); g.fx.burst(t.herb.n.position + Vector3.UP * 0.4, 16, "#8dffe0", {"glow": 1.8, "up": 2.5}); _progress("herb")
 	elif t.has("beast"):
@@ -103,6 +125,8 @@ func _give(id: String, coin: int, xp: int, extra: String) -> void:
 
 func _talk(id: String) -> void:
 	var who: String = PEOPLE[id][0]; var a: Actor = _actors[id]; g.face = atan2(a.position.x - g.pos.x, a.position.z - g.pos.z)
+	var main: bool = g.sign_of(id, true) != "" # 큰 이야기와 처음 부탁이 먼저
+	if (not main or g.favors.fest() or g.favors.parcel(id) != "" or id == "sori" and g.side.hide.s == 1) and g.favors.talk(id, who): return
 	match id:
 		"bori":
 			if g.step == 0: g.say(who, ["일어났구나! 마침 잘됐다. 수프를 끓였는데 언덕지기 마루 어르신이 벌써 사흘째 안 내려오셔.", "식기 전에 이 도시락을 광장까지 가져다줄래? 마을에서 서쪽으로 길을 따라가면 돼.", "가기 전에 꼬마 소리랑 달래도 만나 봐. 다들 도움이 필요한 눈치더라."], g.advance)

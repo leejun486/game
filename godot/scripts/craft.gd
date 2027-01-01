@@ -19,7 +19,7 @@ const RECIPES := {
 }
 ## 물고기: 크기 범위(cm), 힘(도망치는 속도)
 const FISH := {"minnow": [8, 16, 0.55], "carp": [32, 68, 0.85], "catfish": [45, 90, 1.05], "gold": [38, 62, 1.35]}
-const WINDOW := 1.0 # 입질에 반응할 수 있는 시간(초)
+const WINDOW := 1.0 # 입질에 반응할 수 있는 시간(초). 물새의 찌가 있으면 1.6배
 const ZONE := 0.3
 const INK := Color("#1a100c"); const CREAM := Color("#fff6e2"); const BRASS := Color("#ffe3a3"); const GOLD := Color("#ffd98a")
 
@@ -104,7 +104,7 @@ func near() -> Dictionary:
 func use(t: Dictionary) -> void:
 	match t.craft:
 		"cook": mode = "menu"; _pick = 0; _rows.clear(); g.sfx.play("talk"); g.face = atan2(Village.CENTER.x - g.pos.x, Village.CENTER.y - g.pos.z)
-		"plant": garden[str(t.plant.i)] = g.day; add(t.plant.id); g.sfx.play("pick"); g.hud.pop(t.plant.n.position + Vector3.UP * 0.5, ITEMS[t.plant.id][0] + " +1", Color("#c8f4a8")); g.fx.burst(t.plant.n.position, 10, "#6a4630", {"up": 2.0}); g.save()
+		"plant": garden[str(t.plant.i)] = g.day; add(t.plant.id); g.sfx.play("pick"); g.hud.pop(t.plant.n.position + Vector3.UP * 0.5, ITEMS[t.plant.id][0] + " +1", Color("#c8f4a8")); g.fx.burst(t.plant.n.position, 10, "#6a4630", {"up": 2.0}); g.favors.note("plant"); g.save()
 		"fish":
 			if g.side.cook.s == 0: g.hud.toast("낚싯대가 없습니다. 여관 주인 보리에게 물어봅시다"); return
 			_cast()
@@ -131,7 +131,7 @@ func _lose(why: String) -> void: g.hud.toast(why); cancel()
 
 func _caught() -> void:
 	var f: Array = FISH[fish]; _size = randi_range(f[0], f[1]); var best: bool = _size > int(dex.get(fish, 0)); dex[fish] = maxi(_size, int(dex.get(fish, 0))); add(fish); mode = "show"; _t = 0.0; _result = "%s %dcm%s" % [ITEMS[fish][0], _size, " · 최고 기록!" if best else ""]
-	g.gain_xp(8 if fish == "minnow" else 16); g.sfx.play("level" if fish == "gold" else "quest"); g.fx.burst(_float_at, 34, "#c8f0ff", {"up": 5.0, "spd": 2.0}); _catch.frame = ITEMS[fish][1]; g.save()
+	g.gain_xp(8 if fish == "minnow" else 16); g.sfx.play("level" if fish == "gold" else "quest"); g.fx.burst(_float_at, 34, "#c8f0ff", {"up": 5.0, "spd": 2.0}); _catch.frame = ITEMS[fish][1]; g.favors.note("fish", _size); g.save()
 
 func _held() -> bool: return Input.is_physical_key_pressed(KEY_E) or Input.is_physical_key_pressed(KEY_SPACE) or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 
@@ -156,6 +156,7 @@ func _stop_needle() -> void:
 	if round_ < 3: _next_round(); return
 	var id := "burnt" if good == 0 else dish + ("+" if good == 3 else ""); add(id); mode = "done"; _t = 0.0; _result = "%s 완성!" % title(id) if good else "태워 버렸습니다"; _catch.frame = ITEMS[plain(id)][1]; g.sfx.play("level" if good == 3 else "quest" if good else "hurt"); g.gain_xp(6 + good * 4)
 	if dish == "grill" and good > 0 and g.side.cook.s == 1: g.side.cook.got = [1]; g.folk._progress("cook")
+	if good > 0: g.favors.note("cook")
 	g.save()
 
 # ── 입력 ─────────────────────────────────────
@@ -220,7 +221,7 @@ func tick(dt: float) -> void:
 		"wait":
 			if _t > _wait: mode = "bite"; _t = 0.0; g.sfx.play("bite"); g.fx.burst(_float_at, 14, "#ffffff", {"up": 2.4, "spd": 1.4})
 		"bite":
-			if _t > WINDOW: _lose("물고기가 미끼만 먹고 갔습니다")
+			if _t > WINDOW * (1.6 if g.side.fish.s == 3 else 1.0): _lose("물고기가 미끼만 먹고 갔습니다")
 		"reel": _reel(dt)
 		"show":
 			if _t > 2.6: cancel()
@@ -236,7 +237,7 @@ func _reel(dt: float) -> void:
 	if zone < 0.0 or zone > 1.0 - ZONE: zone = clampf(zone, 0.0, 1.0 - ZONE); _vel = 0.0
 	_next -= dt; var sp: float = FISH[fish][2]
 	if _next <= 0.0: _next = randf_range(0.7, 1.7) / sp; _goal = clampf(spot + randf_range(-0.45, 0.45), 0.04, 0.96)
-	spot = move_toward(spot, _goal, dt * sp * 0.55); var on := spot >= zone and spot <= zone + ZONE; hold = clampf(hold + dt * (0.27 if on else -0.16), 0.0, 1.0)
+	spot = move_toward(spot, _goal, dt * sp * 0.55); var on := spot >= zone and spot <= zone + ZONE; hold = clampf(hold + dt * (0.27 if on else -0.1 if g.side.fish.s == 3 else -0.16), 0.0, 1.0)
 	if randf() < dt * 12.0: g.fx.burst(_float_at, 3, "#e8faff", {"up": 2.0, "spd": 1.2})
 	if hold >= 1.0: _caught()
 	elif hold <= 0.0: _lose("물고기가 달아났습니다")

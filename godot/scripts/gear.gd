@@ -21,6 +21,7 @@ const ITEMS := {
 	"a4": ["바람결 옷", {"hp": 35.0, "spd": 0.1}, "최대 체력 35, 이동 속도 10%", 240, "대장간"],
 	"a5": ["수로지기 갑옷", {"hp": 70.0, "def": 0.2}, "최대 체력 70, 받는 피해 20% 감소", 0, "고대 수로의 이끼 석상"],
 	"a6": ["단풍잎 외투", {"hp": 65.0, "def": 0.12, "spd": 0.08}, "최대 체력 65, 받는 피해 12% 감소, 이동 속도 8%", 0, "천년 뿌리숲의 그루터기 정령"],
+	"c0": ["마을의 등불", {"hp": 40.0, "regen": 1.0, "gold": 0.25, "spd": 0.05}, "최대 체력 40, 체력이 조금씩 회복, 금화 25%, 이동 속도 5%", 0, "마을 잔치"],
 	"c1": ["바람풀 목걸이", {"mp": 20.0, "mpr": 2.0}, "최대 기력 20, 기력이 빨리 회복", 0, "달래의 부탁"],
 	"c2": ["양털 부적", {"hp": 20.0, "gold": 0.25}, "최대 체력 20, 금화를 25% 더 얻음", 0, "소리의 부탁"],
 	"c3": ["푸른 눈 반지", {"crit": 0.08}, "치명타 8%", 120, "달래의 가게"],
@@ -73,7 +74,7 @@ func drop(kind: String) -> void:
 
 ## 이미 마친 일의 보상을 빠짐없이 챙긴다 (장비가 생기기 전의 기록도)
 func catch_up(tell := false) -> void:
-	for q: Array in [["c1", g.side.herb.s == 3], ["c2", g.side.sheep.s == 3], ["w4", g.step >= 7], ["c4", g.step >= 8], ["w5", g.step >= 12], ["c5", 1 in g.deep.chests], ["w6", g.step >= 17], ["c6", 4 in g.deep.chests]]:
+	for q: Array in [["c0", g.side.party.s == 3], ["c1", g.side.herb.s == 3], ["c2", g.side.sheep.s == 3], ["w4", g.step >= 7], ["c4", g.step >= 8], ["w5", g.step >= 12], ["c5", 1 in g.deep.chests], ["w6", g.step >= 17], ["c6", 4 in g.deep.chests]]:
 		if q[1]: gain(q[0], tell)
 
 func data() -> Dictionary: return {"own": own, "on": on, "miss": miss, "unseen": unseen}

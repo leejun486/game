@@ -52,10 +52,16 @@ const SKY := [
 	[9.0, "#9fc8ac", "#ffeac8", 1.75, "#bcdcff", 0.62], [15.0, "#a4caa4", "#ffe6bc", 1.75, "#bcdcff", 0.62], [18.0, "#dc9f74", "#ff9a55", 1.6, "#c9aee0", 0.62],
 	[19.6, "#2b3560", "#98a6e0", 0.65, "#7488bc", 0.72], [24.0, "#16264a", "#8ea6e0", 0.6, "#7088bc", 0.72]]
 
+static func _sides() -> Dictionary:
+	var out := {}
+	for id: String in Folk.SIDE: out[id] = {"s": 0, "got": []}
+	out.board.k = 0; out.board.day = 0
+	return out
+
 static var pick_now := -1 # 새로 시작할 때 고른 캐릭터를 장면을 다시 여는 동안 넘겨준다
 var who := 0; var page := "title"; var menu := 0; var pick := 0; var renew := false # page: title, pick
 var lv := 1; var xp := 0; var gold := 0; var hp := 120.0; var mp := 60.0
-var bow := 0; var potions := 2; var side := {"sheep": {"s": 0, "got": []}, "herb": {"s": 0, "got": []}, "cook": {"s": 0, "got": []}}; var fresh := true
+var bow := 0; var potions := 2; var side := _sides(); var fresh := true
 var step := 0; var count := 0; var read: Array = []; var hour := 10.5; var day := 1
 var pos := START; var face := 2.75; var started := false; var dead := 0.0; var night := 0.0
 var cds := {"a": 0.0, "q": 0.0, "r": 0.0, "t": 0.0, "dash": 0.0}
@@ -64,7 +70,7 @@ var talk_name := ""; var talk_lines: Array = []; var talk_ask := false; var help
 var mobs: Array[Dictionary] = []
 var autotest := false; var _chests: Array = []
 
-var world: World; var hud: Hud; var fx: Fx; var sfx: Sfx; var hero: Actor; var folk: Folk; var boss: Boss; var turtle: Boss; var treant: Boss; var deep: Deep; var grove: Grove; var foes: Foes; var craft := Craft.new(); var arts := Heroes.new(); var gear := Gear.new(self); var weather := Weather.new(); var music: Music; var cam: Camera3D; var sun: DirectionalLight3D; var env: Environment; var attr: CameraAttributesPractical; var grade: ShaderMaterial
+var world: World; var hud: Hud; var fx: Fx; var sfx: Sfx; var hero: Actor; var folk: Folk; var favors: Favors; var boss: Boss; var turtle: Boss; var treant: Boss; var deep: Deep; var grove: Grove; var foes: Foes; var craft := Craft.new(); var arts := Heroes.new(); var gear := Gear.new(self); var weather := Weather.new(); var music: Music; var cam: Camera3D; var sun: DirectionalLight3D; var env: Environment; var attr: CameraAttributesPractical; var grade: ShaderMaterial
 var _look := Vector3.INF; var _speed := 0.0; var _shoot := 0.0; var _dash := 0.0; var _dir := Vector3.ZERO; var _hurt := 0.0; var _shake := 0.0; var _time := 0.0; var _walk := 0.0; var _save_t := 0.0; var _mote := 0.0; var _fire := 0.0; var _drag := false; var _mouse_used := false; var _talk_done := Callable()
 var _shots: Array[Dictionary] = []; var _rains: Array[Dictionary] = []; var _falling: Array[MeshInstance3D] = []; var _arrow: ArrayMesh; var _arrow_mat: StandardMaterial3D; var _fire_mat: StandardMaterial3D
 
@@ -86,7 +92,7 @@ func _ready() -> void:
 	_stage(); world = World.new(); deep = world.deep; deep.g = self; deep.chests = _chests; deep.plan(); grove = world.grove; grove.g = self; grove.chests = deep.chests; grove.plan(); add_child(world); world.build(); world.add_child(deep); deep.build(self); world.add_child(grove); grove.build(self); foes = Foes.new(self)
 	fx = Fx.new(); add_child(fx); sfx = Sfx.new(); add_child(sfx)
 	hero = Actor.new(); add_child(hero); add_child(arts); arts.g = self; become(who)
-	folk = Folk.new(); add_child(folk); folk.setup(self); add_child(craft); craft.setup(self); add_child(weather); weather.setup(self); music = Music.new(); add_child(music)
+	favors = Favors.new(); folk = Folk.new(); add_child(folk); folk.setup(self); add_child(favors); favors.setup(self); add_child(craft); craft.setup(self); add_child(weather); weather.setup(self); music = Music.new(); add_child(music)
 	for kind: String in SPAWNS:
 		for p: Vector2 in SPAWNS[kind]: _spawn(kind, p)
 	for kind: String in Deep.SPAWNS:
@@ -134,6 +140,7 @@ func _load() -> void:
 	craft.restore(d.get("craft", {})); weather.g = self; weather.restore(d.get("weather", {})); fresh = false; bow = int(d.get("bow", 0)); potions = int(d.get("potions", 0))
 	for id: String in side:
 		var q: Dictionary = d.get("side", {}).get(id, {}); side[id] = {"s": int(q.get("s", 0)), "got": (q.get("got", []) as Array).map(func(v: Variant) -> int: return int(v))}
+		if id == "board": side[id].k = clampi(int(q.get("k", 0)), 0, Favors.JOBS.size() - 1); side[id].day = int(q.get("day", 0))
 	_chests = (d.get("chests", []) as Array).map(func(v: Variant) -> int: return int(v))
 	if deep: deep.chests = _chests; grove.chests = _chests
 	gear.restore(d.get("gear", {}))
@@ -311,6 +318,7 @@ func damage(e: Dictionary, mul: float, touch := true) -> void:
 	if e.d.has("wild"): foes.calm(e)
 	craft.drop(e.kind, top + Vector3.UP); gear.drop(e.kind)
 	if QUEST[step].get("kill", "") == e.kind: count += 1; _check()
+	favors.note(e.kind)
 
 func gain_xp(n: int) -> void:
 	xp += n
@@ -352,8 +360,8 @@ func targets() -> Array:
 
 func _goals() -> Array:
 	match step:
-		0: return [Folk.PEOPLE.bori[2]]
-		1, 4, 7, 8, 12, 13, 17: return [World.ELDER]
+		0: return [folk.at.bori]
+		1, 4, 7, 8, 12, 13, 17: return [folk.at.maru]
 		2: return range(2).filter(func(i: int) -> bool: return not i in read).map(func(i: int) -> Vector2: return World.STONES[i])
 		3: return [Vector2(0, 34)]
 		5: return [Vector2(3, -41)]
@@ -382,19 +390,23 @@ func drink() -> void:
 	potions -= 1; hp = minf(max_hp(), hp + max_hp() * 0.5); sfx.play("read"); fx.burst(hero.position + Vector3.UP, 20, "#ff8a8a", {"glow": 1.6, "up": 3.0})
 
 ## 머리 위 표시: ! 새 이야기, ? 끝낸 부탁
-func sign_of(id: String) -> String:
+func sign_of(id: String, old := false) -> String:
+	var out := ""
 	match id:
-		"bori": return "!" if step == 0 or side.cook.s == 0 else "?" if side.cook.s == 2 else ""
-		"maru": return "!" if step in [1, 8, 13] else "?" if step in [4, 7, 12, 17] else ""
-		"sori", "dalrae": var s: int = side["sheep" if id == "sori" else "herb"].s; return "!" if s == 0 else "?" if s == 2 else ""
-	return ""
+		"bori": out = "!" if step == 0 or side.cook.s == 0 else "?" if side.cook.s == 2 else ""
+		"maru": out = "!" if step in [1, 8, 13] else "?" if step in [4, 7, 12, 17] else ""
+		"sori", "dalrae": var s: int = side["sheep" if id == "sori" else "herb"].s; out = "!" if s == 0 else "?" if s == 2 else ""
+	if old: return out
+	return favors.sign(id) if favors.fest() or out == "" else out
 
 func side_targets() -> Array:
 	var out := []
 	for id: String in side:
-		if side[id].s == 2: out.append(Folk.PEOPLE[Folk.SIDE[id].who][2])
-		elif side[id].s == 1 and id == "cook": out.append(Village.CENTER if craft.have("minnow") else World.DOCK_A + World.DOCK_DIR * 6.0)
-		elif side[id].s == 1:
+		if not side[id].s in [1, 2]: continue
+		if not id in ["sheep", "herb", "cook"]: out.append_array(favors.targets(id))
+		elif side[id].s == 2: out.append(folk.at[Folk.SIDE[id].who])
+		elif id == "cook": out.append(Village.CENTER if craft.have("minnow") else World.DOCK_A + World.DOCK_DIR * 6.0)
+		else:
 			var all: Array = Folk.LOST if id == "sheep" else Folk.HERBS
 			for i in all.size():
 				if not i in side[id].got: out.append(all[i])
@@ -454,6 +466,7 @@ func _play(dt: float) -> void:
 		if e.dead > 0.0 or dead > 0.0 or e.hide: continue
 		var d := Vector2(pos.x - e.p.x, pos.z - e.p.z); var r: float = e.d.r + 0.25
 		if d.length() < r and d.length() > 0.01: d = d.normalized() * (r - d.length()); pos.x += d.x; pos.z += d.y
+	if not here(): pos = world.collide(folk.push(pos), 0.33)
 	hero.position = Vector3(pos.x, lerpf(hero.position.y, world.floor_y(pos.x, pos.z), minf(1.0, dt * 14.0)), pos.z); RenderingServer.global_shader_parameter_set("player_pos", hero.position)
 	var was := floori(_walk / 3.0); _walk += dt * 10.5 * _speed
 	if floori(_walk / 3.0) != was and _dash <= 0.0: sfx.play(_ground(), 0.8)
@@ -472,9 +485,10 @@ func _play(dt: float) -> void:
 	if step == 16 and treant == null: _spawn("treant", Grove.ARENA); treant = Treant.new(self); treant.e = mobs[-1]; treant.e.boss = treant; treant.reset()
 	var spot := here()
 	for e in mobs.duplicate():
-		if world.place(e.home.x) == spot: _mob(e, dt)
+		if spot == null and world.place(e.home.x) == null: e.hide = favors.fest() # 잔치 동안에는 몬스터도 쉰다
+		if world.place(e.home.x) == spot and not (spot == null and e.hide): _mob(e, dt)
 		else: e.a.visible = false
-	foes.tick(dt); deep.tick(dt); grove.tick(dt); folk.tick(dt); music.want("boss" if lord() else spot.song if spot else "night" if night > 0.6 else "village" if Vector2(pos.x, pos.z).distance_to(Village.CENTER) < 17.0 else ["spring", "summer", "autumn", "winter"][weather.season()])
+	foes.tick(dt); deep.tick(dt); grove.tick(dt); folk.tick(dt); favors.tick(dt); music.want("boss" if lord() else spot.song if spot else "night" if night > 0.6 else "village" if Vector2(pos.x, pos.z).distance_to(Village.CENTER) < 17.0 else ["spring", "summer", "autumn", "winter"][weather.season()])
 	_arrows(dt); _ambient(dt); world.thin(pos)
 
 ## 발밑에 맞는 발소리
@@ -600,6 +614,7 @@ func _sky() -> void:
 	for l in world.lamps: l.light_energy = (0.35 + night * 5.5) * f; l.visible = l.position.distance_to(hero.position) < 45.0
 	world.lamp_mat.emission_energy_multiplier = 0.25 + night * 3.0
 
+var _lift := 0.0
 func _camera(dt: float) -> void:
 	if not started: cam_yaw = sin(_time * 0.12) * 0.3
 	var want := Vector3(pos.x, hero.position.y + 0.35, pos.z); _look = want if _look == Vector3.INF else _look.lerp(want, minf(1.0, dt * 7.0))
@@ -607,5 +622,6 @@ func _camera(dt: float) -> void:
 	var c := _look + Vector3(sin(cam_yaw) * cos(tilt), sin(tilt), cos(cam_yaw) * cos(tilt)) * cam_dist
 	c.y = maxf(c.y, world.height(c.x, c.z) + 1.4)
 	if _shake > 0.0: c += Vector3(randf_range(-0.5, 0.5), randf_range(-0.5, 0.5), 0) * _shake
-	cam.look_at_from_position(c, _look)
+	_lift = move_toward(_lift, 1.7 if started and favors.fest() and Vector2(pos.x, pos.z).distance_to(Village.CENTER) < 16.0 else 0.0, dt * 1.2) # 잔치에서는 밤하늘이 보이게
+	cam.look_at_from_position(c, _look + Vector3.UP * _lift)
 	var d := c.distance_to(_look); attr.dof_blur_far_distance = d + 6.0; attr.dof_blur_far_transition = 20.0; attr.dof_blur_near_distance = d - 5.0; attr.dof_blur_near_transition = 6.5
