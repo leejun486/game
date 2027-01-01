@@ -207,9 +207,9 @@ func _draw_pick() -> void:
 		var r := _card(i); var on := i == game.pick; _over.draw_rect(r, Color("#ffd98a") if on else Color("#4a382c")); _over.draw_rect(r.grow(-4), Color("#5f8052") if on else Color("#35402f")); _over.draw_rect(Rect2(r.position + Vector2(4, 272), Vector2(206, 80)), Color("#2a1e18"))
 		var t := fmod(_t, 3.0); var col := int(_t * 1.6 + i * 0.5) % 2
 		if on: col = 2 + int(_t * 9.0) % 6 if t < 1.8 else 9 if fmod(t, 0.4) < 0.2 else 8
-		_over.draw_circle(r.position + Vector2(107, 250), 46, Color(0, 0, 0, 0.0)); _doll(i, r.position + Vector2(107, 254), 3.0, col, 1 if on else 0)
+		_over.draw_circle(r.position + Vector2(107, 250), 46, Color(0, 0, 0, 0.0)); _doll(i, r.position + Vector2(107, 258), 4.0, col, 1 if on else 0)
 		_mid(_over, _bold, r.position + Vector2(107, 312), Heroes.LIST[i].name, 36, CREAM if on else Color("#d8ccb8")); _mid(_over, _small, r.position + Vector2(107, 340), Heroes.LIST[i].job, 20, BRASS if on else Color("#a89880"))
-	var x := f.position.x + 980; var y := f.position.y; _over.draw_rect(Rect2(x, y + 112, 250, 330), Color("#4a382c")); _over.draw_rect(Rect2(x + 4, y + 116, 242, 322), Color("#5f8052")); _doll(game.pick, Vector2(x + 125, y + 412), 4.0, int(_t * 1.6) % 2, int(_t * 1.2) % 8)
+	var x := f.position.x + 980; var y := f.position.y; _over.draw_rect(Rect2(x, y + 112, 250, 330), Color("#4a382c")); _over.draw_rect(Rect2(x + 4, y + 116, 242, 322), Color("#5f8052")); _doll(game.pick, Vector2(x + 125, y + 418), 4.9, int(_t * 1.6) % 2, int(_t * 1.2) % 8)
 	_txt(_over, _bold, Vector2(x + 274, y + 152), h.name, 48, CREAM); _txt(_over, _bold, Vector2(x + 274, y + 190), h.job, 24, BRASS)
 	var bars := [["체력", h.hp / 1.6], ["기력", h.mp / 1.5], ["공격", _force(h)], ["속도", (h.spd - 0.6) / 0.6]]
 	for i in 4: var b := Vector2(x + 274, y + 228 + i * 36); _txt(_over, _small, b + Vector2(0, 16), bars[i][0], 20, CREAM); _over.draw_rect(Rect2(b + Vector2(58, 0), Vector2(320, 18)), INK); _over.draw_rect(Rect2(b + Vector2(61, 3), Vector2(314 * clampf(bars[i][1], 0.05, 1.0), 12)), [Color("#e8584c"), Color("#5a9cf0"), Color("#f0a040"), Color("#8cd060")][i])

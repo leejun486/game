@@ -574,7 +574,9 @@ func _magic_shots() -> void:
 			g.become(0); g.craft.mode = "wait"; g.craft._float_at = g.pos + Vector3(3, 0, -3); g.face = 2.3; ticks(3); await shot("p_fish"); g.craft.cancel()
 			if "--town" in OS.get_cmdline_user_args(): await get_tree().process_frame
 			else: g.started = false; g.page = "pick"; g.pick = 0; ticks(8); await shot("p_pick"); g.pick = 3; ticks(70); await shot("p_pick3"); g.started = true
-			if "--brief" in OS.get_cmdline_user_args(): return
+			if "--brief" in OS.get_cmdline_user_args():
+				g.page = ""; for q: Array in [[0, "w2", "a2"], [1, "w3", "a5"], [2, "w5", "a4"]]: g.become(q[0]); g.gear.on.w = q[1]; g.gear.on.a = q[2]; g.gear.look(); _yard(50, 34); g.cam_dist = 13.0; g.face = 0.5; ticks(20); await shot("g_%d" % q[0])
+				tap(KEY_C); ticks(10); await shot("g_bag"); tap(KEY_C); return
 			g.cam_dist = 15.0; var k := 0
 			for q: Array in [[7.0, 4.6], [46.3, 2.6], [38.0, 7.6], [41.2, 16.4], [32.9, 8.0], [9.2, -4.6]]: go(q[0], q[1]); g.face = PI; ticks(20); await shot("n_%d" % k); k += 1
 			return

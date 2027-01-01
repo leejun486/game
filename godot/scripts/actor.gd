@@ -6,7 +6,7 @@ var facing := 0.0
 var _cells: Vector2; var _h := 0.0; var _px := 0.0
 
 func setup(sheet: String, cell: Vector2i, px: float) -> Actor:
-	_h = cell.y; _px = px; var tex: Texture2D = load(("res://art/%s.webp" if ResourceLoader.exists("res://art/%s.webp" % sheet) else "res://art/%s.png").replace("%s", sheet)); var q := QuadMesh.new(); q.size = Vector2(cell) * px; q.center_offset = Vector3(0, _base(), 0); mesh = q
+	_h = cell.y; _px = px; var tex: Texture2D = load("res://art/%s.webp" % sheet); var q := QuadMesh.new(); q.size = Vector2(cell) * px; q.center_offset = Vector3(0, _base(), 0); mesh = q
 	_cells = Vector2(roundf(tex.get_width() * cell.y / (tex.get_height() / 8.0 * cell.x)), 8) # 그림은 cell보다 몇 배 촘촘하다
 	var m := ShaderMaterial.new(); m.shader = load("res://shaders/sprite.gdshader"); m.set_shader_parameter("atlas", tex); m.set_shader_parameter("cells", _cells); if ResourceLoader.exists("res://art/%s_m.webp" % sheet): m.set_shader_parameter("dye", load("res://art/%s_m.webp" % sheet))
 	material_override = m
