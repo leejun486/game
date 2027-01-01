@@ -278,6 +278,7 @@ func _fresh() -> void:
 	if _stage == 1:
 		g.become(0); g.gold = 77; g.lv = 3; g.step = 4; g.fresh = false; g.hp = g.max_hp(); g.save(); g.gold = 0; g.lv = 1; g._load(); check("기록이 있으면 메뉴 셋", g.choices().size() == 3 and g.gold == 77)
 		tap(KEY_S); tap(KEY_ENTER); check("바꾸기 화면", g.page == "pick" and not g.renew); g.pick = 6; tap(KEY_ENTER); check("진행을 지키며 바꿈", g.started and g.who == 6 and g.gold == 77 and g.step == 4 and g.lv == 3 and g.hp == g.max_hp())
+		var world_deep := g.deep; g.deep = null; g.gear.own = []; g.who = 0; g._load(); g.deep = world_deep; check("켜질 때처럼 수로가 없을 때 기록 읽기", g.who == 6 and "w0" in g.gear.own and g.gear.on.w == "w0")
 		g.who = 0; g._load(); check("캐릭터 저장", g.who == 6); g.started = false; g.page = "title"; g.menu = 0; tap(KEY_W); tap(KEY_ENTER); check("새로 시작 화면", g.page == "pick" and g.renew); g.pick = 3; tap(KEY_ENTER); return
 	check("새로 시작: 하늬, 레벨 1, 금화 0", g.started and g.who == 3 and g.gold == 0 and g.lv == 1 and g.step == 0 and g.hp == g.max_hp()); check("지난 기록 보관", FileAccess.file_exists(old) and "77" in FileAccess.get_file_as_string(old))
 	DirAccess.remove_absolute(p); DirAccess.remove_absolute(old); print("실패 %d개" % failed); get_tree().quit(1 if failed else 0)

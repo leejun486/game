@@ -74,7 +74,8 @@ func drop(kind: String) -> void:
 
 ## 이미 마친 일의 보상을 빠짐없이 챙긴다 (장비가 생기기 전의 기록도)
 func catch_up(tell := false) -> void:
-	for q: Array in [["c0", g.side.party.s == 3], ["c1", g.side.herb.s == 3], ["c2", g.side.sheep.s == 3], ["w4", g.step >= 7], ["c4", g.step >= 8], ["w5", g.step >= 12], ["c5", 1 in g.deep.chests], ["w6", g.step >= 17], ["c6", 4 in g.deep.chests]]:
+	var open: Array = g.deep.chests if g.deep else g._chests # 기록은 수로가 만들어지기 전에 읽는다
+	for q: Array in [["c0", g.side.party.s == 3], ["c1", g.side.herb.s == 3], ["c2", g.side.sheep.s == 3], ["w4", g.step >= 7], ["c4", g.step >= 8], ["w5", g.step >= 12], ["c5", 1 in open], ["w6", g.step >= 17], ["c6", 4 in open]]:
 		if q[1]: gain(q[0], tell)
 
 func data() -> Dictionary: return {"own": own, "on": on, "miss": miss, "unseen": unseen}
