@@ -12,21 +12,24 @@ const ITEMS := {
 	"w2": ["불씨 %s", {"atk": 0.14, "burn": 1.0}, "공격력 14%, 맞은 적이 3초 동안 불탐", 0, "돌등 멧돼지"],
 	"w3": ["서리 %s", {"atk": 0.14, "slow": 1.0}, "공격력 14%, 맞은 적이 느려짐 (보스 제외)", 0, "버섯돌이"],
 	"w4": ["바람뿔 %s", {"atk": 0.3, "crit": 0.1}, "공격력 30%, 치명타 10%", 0, "바람뿔"],
+	"w5": ["수정 %s", {"atk": 0.4, "crit": 0.05, "mpr": 1.0}, "공격력 40%, 치명타 5%, 기력이 조금 빨리 회복", 0, "고대 수로의 돌거북"],
 	"a0": ["여행자 옷", {}, "길을 떠날 때부터 입던 것", 0, ""],
 	"a1": ["가죽 옷", {"hp": 25.0}, "최대 체력 25", 50, "대장간"],
 	"a2": ["이끼 외투", {"hp": 30.0, "regen": 1.5}, "최대 체력 30, 체력이 조금씩 회복", 0, "버섯돌이"],
 	"a3": ["돌비늘 갑옷", {"hp": 50.0, "def": 0.15, "spd": -0.05}, "최대 체력 50, 받는 피해 15% 감소, 조금 느려짐", 0, "돌등 멧돼지"],
 	"a4": ["바람결 옷", {"hp": 35.0, "spd": 0.1}, "최대 체력 35, 이동 속도 10%", 240, "대장간"],
+	"a5": ["수로지기 갑옷", {"hp": 70.0, "def": 0.2}, "최대 체력 70, 받는 피해 20% 감소", 0, "고대 수로의 이끼 석상"],
 	"c1": ["바람풀 목걸이", {"mp": 20.0, "mpr": 2.0}, "최대 기력 20, 기력이 빨리 회복", 0, "달래의 부탁"],
 	"c2": ["양털 부적", {"hp": 20.0, "gold": 0.25}, "최대 체력 20, 금화를 25% 더 얻음", 0, "소리의 부탁"],
 	"c3": ["푸른 눈 반지", {"crit": 0.08}, "치명타 8%", 120, "달래의 가게"],
 	"c4": ["산양뿔 조각", {"cd": 0.15}, "기술 대기 시간 15% 감소", 0, "언덕지기 마루"],
+	"c5": ["물의 심장", {"hp": 30.0, "mp": 30.0, "regen": 1.0, "mpr": 2.0}, "최대 체력 30, 기력 30, 둘 다 조금씩 회복", 0, "고대 수로의 상자"],
 }
-const DROPS := {"mushroom": ["w3", "a2"], "boar": ["w2", "a3"]}
+const DROPS := {"mushroom": ["w3", "a2"], "boar": ["w2", "a3"], "golem": ["a5"]}
 # 어두운 색부터 네 단계. tools/bake_characters.py의 WEAPON, ARMOR와 같다
 const RAMPS := {
-	"w1": ["#3c4250", "#6a7484", "#a0acb8", "#dfe8ee"], "w2": ["#7a1c10", "#c8401c", "#f88a30", "#ffe080"], "w3": ["#1c4478", "#3c84c4", "#84ccf4", "#e4faff"], "w4": ["#14645c", "#2cae9c", "#7cecd4", "#f0fff8"],
-	"a1": ["#46281a", "#7a4828", "#ac7440", "#d8a868"], "a2": ["#1c3c24", "#34683a", "#5c9a48", "#9cd068"], "a3": ["#3a3e4c", "#626a7a", "#949eaa", "#d0d8dc"], "a4": ["#1c5470", "#3494ac", "#78d0d8", "#dcfcf8"],
+	"w1": ["#3c4250", "#6a7484", "#a0acb8", "#dfe8ee"], "w2": ["#7a1c10", "#c8401c", "#f88a30", "#ffe080"], "w3": ["#1c4478", "#3c84c4", "#84ccf4", "#e4faff"], "w4": ["#14645c", "#2cae9c", "#7cecd4", "#f0fff8"], "w5": ["#3a1c70", "#7c48cc", "#bc98f8", "#f8ecff"],
+	"a1": ["#46281a", "#7a4828", "#ac7440", "#d8a868"], "a2": ["#1c3c24", "#34683a", "#5c9a48", "#9cd068"], "a3": ["#3a3e4c", "#626a7a", "#949eaa", "#d0d8dc"], "a4": ["#1c5470", "#3494ac", "#78d0d8", "#dcfcf8"], "a5": ["#1c2450", "#384c98", "#6c8cdc", "#d0e0ff"],
 }
 var g: Game
 var own: Array = ["w0", "a0"]; var on := {"w": "w0", "a": "a0", "c": ""}; var miss := {}; var unseen := false
@@ -58,7 +61,7 @@ func gain(id: String, tell := true) -> void:
 
 ## 아직 없는 장비만 떨어진다. 안 나올수록 확률이 오른다
 func drop(kind: String) -> void:
-	if kind == "ram": gain("w4"); g.save(); return
+	if kind in ["ram", "turtle"]: gain("w4" if kind == "ram" else "w5"); g.save(); return
 	var left: Array = DROPS.get(kind, []).filter(func(id: String) -> bool: return not id in own)
 	if left.is_empty(): return
 	if randf() < 0.06 + 0.04 * float(miss.get(kind, 0)): miss[kind] = 0; gain(left[randi() % left.size()]); g.save()
@@ -66,7 +69,7 @@ func drop(kind: String) -> void:
 
 ## 이미 마친 일의 보상을 빠짐없이 챙긴다 (장비가 생기기 전의 기록도)
 func catch_up(tell := false) -> void:
-	for q: Array in [["c1", g.side.herb.s == 3], ["c2", g.side.sheep.s == 3], ["w4", g.step >= 7], ["c4", g.step >= 8]]:
+	for q: Array in [["c1", g.side.herb.s == 3], ["c2", g.side.sheep.s == 3], ["w4", g.step >= 7], ["c4", g.step >= 8], ["w5", g.step >= 12], ["c5", 1 in g.deep.chests]]:
 		if q[1]: gain(q[0], tell)
 
 func data() -> Dictionary: return {"own": own, "on": on, "miss": miss, "unseen": unseen}
@@ -87,13 +90,13 @@ func _dye(m: ShaderMaterial) -> void:
 		if r: m.set_shader_parameter(s + "_ramp", PackedColorArray(r.map(func(h: String) -> Color: return Color(h))))
 
 func look() -> void:
-	var m := g.hero.material_override as ShaderMaterial; _dye(m); m.set_shader_parameter("w_glow", {"w2": 0.9, "w3": 0.5, "w4": 0.6}.get(on.w, 0.0))
+	var m := g.hero.material_override as ShaderMaterial; _dye(m); m.set_shader_parameter("w_glow", {"w2": 0.9, "w3": 0.5, "w4": 0.6, "w5": 0.8}.get(on.w, 0.0))
 	if _doll: var d := _doll.material as ShaderMaterial; _dye(d); d.set_shader_parameter("atlas", m.get_shader_parameter("atlas"))
 
 ## 맞은 적에게 붙는 효과
 func touch(e: Dictionary) -> void:
 	if stat("burn") > 0.0: e.burn = 3.0
-	if stat("slow") > 0.0 and e.kind != "ram": e.slow = 2.5; g.fx.burst(e.a.position + Vector3.UP * 0.6, 6, "#bfeaff", {"glow": 1.6, "up": 1.2})
+	if stat("slow") > 0.0 and e.boss == null: e.slow = 2.5; g.fx.burst(e.a.position + Vector3.UP * 0.6, 6, "#bfeaff", {"glow": 1.6, "up": 1.2})
 
 func tick(dt: float) -> void:
 	if g.started and g.dead <= 0.0: g.hp = minf(g.max_hp(), g.hp + stat("regen") * dt); g.mp = minf(g.max_mp(), g.mp + stat("mpr") * dt)
@@ -177,7 +180,7 @@ func draw(h: Hud) -> void:
 		if d != 0.0: h._txt(o, h._bold, p + Vector2(84, 30), "▶ " + now[i][2] % then[i][1], 24, Color("#9dff9a") if d > 0.0 else Color("#ff8a7a"))
 	# 오른쪽: 가진 장비
 	var x := r.position.x + 452; h._txt(o, h._bold, Vector2(x, r.position.y + 62), "%s%s" % [SLOT_NAMES[SLOTS[slot]], " · 벼림 %d단계" % g.bow if slot == 0 and g.bow > 0 else ""], 24, Craft.BRASS)
-	for i in l.size(): _row(h, Rect2(x, r.position.y + 90 + i * 90, 708, 82), l[i], i, "착용 중" if on[l[i][0]] == l[i] else "")
+	for i in l.size(): _row(h, Rect2(x, r.position.y + 90 + i * 86, 708, 80), l[i], i, "착용 중" if on[l[i][0]] == l[i] else "")
 	if l.is_empty(): h._txt(o, h._small, Vector2(x, r.position.y + 124), "아직 장신구가 없습니다. 마을 사람들의 부탁을 들어주세요.", 20, Color("#a89880"))
 	var hint := ITEMS.keys().filter(func(id: String) -> bool: return id[0] == SLOTS[slot] and not id in own).map(func(id: String) -> String: return ITEMS[id][4]); var places := []
 	for p: String in hint:

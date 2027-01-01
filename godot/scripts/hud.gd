@@ -14,13 +14,15 @@ func _ready() -> void:
 		_tex["ui_portrait_%d" % i] = load("res://art/ui_portrait_%d.png" % i)
 		for k: String in ["q", "r", "t"]: _tex["ic_%s_%d" % [k, i]] = load("res://art/ic_%s_%d.png" % [k, i])
 	_panel = StyleBoxTexture.new(); _panel.texture = _tex.ui_panel; _panel.set_texture_margin_all(22)
-	_map = ColorRect.new(); _map.size = Vector2(254, 254); _map.mouse_filter = MOUSE_FILTER_IGNORE; var m := ShaderMaterial.new(); m.shader = load("res://shaders/minimap.gdshader"); m.set_shader_parameter("surface", load("res://art/surface.png")); _map.material = m; add_child(_map)
+	_map = ColorRect.new(); _map.size = Vector2(254, 254); _map.mouse_filter = MOUSE_FILTER_IGNORE; var m := ShaderMaterial.new(); m.shader = load("res://shaders/minimap.gdshader"); m.set_shader_parameter("surface", load("res://art/surface.png")); _map.material = m; m.set_shader_parameter("plan", game.deep.chart()); add_child(_map)
 	_over = Control.new(); _over.mouse_filter = MOUSE_FILTER_IGNORE; _over.draw.connect(_draw_over); add_child(_over); _over.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 
 func toast(s: String) -> void: _toast = s; _toast_t = 2.2
 func pop(at: Vector3, s: String, c: Color) -> void: _pops.append({"at": at + Vector3(randf_range(-0.25, 0.25), 0, 0), "s": s, "c": c, "t": 0.0})
 
+var fade := 0.0
 func step(dt: float) -> void:
+	fade = maxf(0.0, fade - dt * 1.4)
 	_t += dt; _toast_t = maxf(0.0, _toast_t - dt)
 	for p in _pops: p.t += dt
 	_pops = _pops.filter(func(p: Dictionary) -> bool: return p.t < 0.95)
@@ -66,8 +68,9 @@ func _draw() -> void:
 	if dish != "": game.craft.icon(self, dish, Vector2(size.x / 2 - 374, size.y - 116), 2.0); _txt(self, _bold, Vector2(size.x / 2 - 342, size.y - 62), str(game.craft.have(dish)), 24, CREAM)
 	var food: Dictionary = game.craft.food
 	if food.id != "": game.craft.icon(self, food.id, Vector2(470, 56), 2.0); _txt(self, _small, Vector2(526, 78), Craft.RECIPES[food.id][4], 20, Color("#c8f4a8")); _txt(self, _small, Vector2(526, 103), "%d:%02d" % [int(food.t) / 60, int(food.t) % 60], 20, CREAM)
-	if game.boss and game.boss.awake():
-		var w := 720.0; var x := size.x / 2 - w / 2; draw_rect(Rect2(x - 5, 61, w + 10, 26), INK); draw_rect(Rect2(x - 3, 63, w + 6, 22), Color("#b98850")); draw_rect(Rect2(x, 66, w, 16), INK); draw_rect(Rect2(x, 66, w * maxf(0.0, game.boss.e.hp / game.boss.e.d.hp), 16), Color("#d8403a")); draw_rect(Rect2(x, 66, w * maxf(0.0, game.boss.e.hp / game.boss.e.d.hp), 6), Color("#f47a5c")); _mid(self, _bold, Vector2(size.x / 2, 50), "등성이의 주인 바람뿔", 24, CREAM)
+	var lord := game.lord()
+	if lord:
+		var w := 720.0; var x := size.x / 2 - w / 2; draw_rect(Rect2(x - 5, 61, w + 10, 26), INK); draw_rect(Rect2(x - 3, 63, w + 6, 22), Color("#b98850")); draw_rect(Rect2(x, 66, w, 16), INK); draw_rect(Rect2(x, 66, w * maxf(0.0, lord.e.hp / lord.e.d.hp), 16), Color("#d8403a")); draw_rect(Rect2(x, 66, w * maxf(0.0, lord.e.hp / lord.e.d.hp), 6), Color("#f47a5c")); _mid(self, _bold, Vector2(size.x / 2, 50), lord.name, 24, CREAM)
 	_txt(self, _small, Vector2(18, size.y - 24), "F1 조작 안내 · C 장비", 20, CREAM)
 	if game.gear.unseen: _txt(self, _small, Vector2(244, size.y - 24), "새 장비!", 20, Color("#ffd94a"))
 	_skills()
@@ -86,6 +89,7 @@ func _skills() -> void:
 		var kp := Vector2(c.x - 56, y + 46); draw_texture(_tex.ui_key, kp); _txt(self, _small, kp + Vector2(22, 24), String(q[0]).to_upper(), 20, CREAM); var dp := kp + Vector2(52, 17); draw_colored_polygon(PackedVector2Array([dp + Vector2(0, -8), dp + Vector2(5, 2), dp + Vector2(0, 7), dp + Vector2(-5, 2)]), Color("#6ab8ff")); _txt(self, _small, kp + Vector2(61, 24), str(s.mp), 20, CREAM)
 
 func _draw_over() -> void:
+	if fade > 0.0: _over.draw_rect(Rect2(Vector2.ZERO, size), Color(0.01, 0.02, 0.03, minf(1.0, fade * 1.3)))
 	if game.started: _map_marks(); _world_marks()
 	if _toast_t > 0.0 and game.started: _mid(_over, _bold, Vector2(size.x / 2, size.y * 0.25), _toast, 36, Color(1.0, 0.92, 0.7, minf(1.0, _toast_t * 2.0)))
 	if game.talk_lines:
@@ -116,12 +120,12 @@ func _map_marks() -> void:
 	var w := Vector2(size.x - 306, 288); var day_c := Color("#6fb0e0").lerp(Color("#1c2a58"), game.night); _over.draw_circle(w, 62, day_c); _over.draw_circle(w + Vector2(0, 62 * 0.1), 52, Color(day_c.lightened(0.2), 0.5)); _over.draw_texture(_tex.ui_clock, w - Vector2(78, 78)); var sun_c := Color("#ffd35c") if game.night < 0.5 else Color("#eef3ff"); _over.draw_circle(w + Vector2(0, -32), 12, INK); _over.draw_circle(w + Vector2(0, -32), 10, sun_c)
 	if game.night >= 0.5: _over.draw_circle(w + Vector2(5, -35), 8, day_c)
 	_mid(_over, _bold, w + Vector2(0, 12), "%02d:%02d" % [int(game.hour), int(fmod(game.hour, 1.0) * 6) * 10], 24, CREAM); _mid(_over, _small, w + Vector2(0, 38), game.weather.date(), 20, CREAM)
-	_over.draw_texture(_tex.ui_plate, Vector2(size.x - 284, 330)); _mid(_over, _small, Vector2(size.x - 150, 361), "%s · %s" % [_region, game.weather.title()], 20, CREAM)
+	_over.draw_texture(_tex.ui_plate, Vector2(size.x - 284, 330)); _mid(_over, _small, Vector2(size.x - 150, 361), "%s · %s" % [_region, "땅속" if game.deep.inside() else game.weather.title()], 20, CREAM)
 
 func _world_marks() -> void:
 	var cam := game.cam
 	for e in game.mobs:
-		if e.dead > 0.0 or e.hp >= e.d.hp or e.kind == "ram": continue
+		if e.dead > 0.0 or e.hp >= e.d.hp or e.boss: continue
 		var at: Vector3 = e.a.position + Vector3.UP * (e.d.h + 0.25)
 		if cam.is_position_behind(at): continue
 		var p := cam.unproject_position(at).round(); _over.draw_rect(Rect2(p - Vector2(36, 5), Vector2(72, 10)), INK); _over.draw_rect(Rect2(p - Vector2(34, 3), Vector2(68.0 * maxf(0.0, e.hp / e.d.hp), 6)), Color("#f0483c"))

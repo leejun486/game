@@ -6,6 +6,11 @@ var save_path := "user://save2.json" # 자동 검사는 다른 파일을 쓴다
 const KINDS := {
 	"mushroom": {"hp": 46, "dmg": 8, "speed": 2.3, "xp": 18, "gold": [4, 11], "r": 0.42, "h": 1.15, "cell": Vector2i(48, 48), "px": 0.033},
 	"boar": {"hp": 105, "dmg": 15, "speed": 3.3, "xp": 38, "gold": [10, 22], "r": 0.6, "h": 1.5, "cell": Vector2i(72, 64), "px": 0.036},
+	"slime": {"hp": 88, "dmg": 14, "speed": 2.2, "xp": 34, "gold": [8, 18], "r": 0.45, "h": 1.15, "cell": Vector2i(48, 48), "px": 0.033, "wild": true},
+	"frog": {"hp": 76, "dmg": 15, "speed": 1.9, "xp": 38, "gold": [10, 20], "r": 0.42, "h": 1.1, "cell": Vector2i(48, 48), "px": 0.034, "wild": true},
+	"bat": {"hp": 54, "dmg": 12, "speed": 4.2, "xp": 30, "gold": [7, 15], "r": 0.36, "h": 1.7, "cell": Vector2i(64, 48), "px": 0.034, "wild": true},
+	"golem": {"hp": 330, "dmg": 27, "speed": 1.5, "xp": 95, "gold": [30, 48], "r": 0.75, "h": 2.5, "cell": Vector2i(80, 80), "px": 0.037, "wild": true},
+	"turtle": {"hp": 3800, "dmg": 28, "speed": 1.7, "xp": 420, "gold": [220, 260], "r": 1.35, "h": 2.9, "cell": Vector2i(112, 96), "px": 0.04},
 	"ram": {"hp": 1500, "dmg": 26, "speed": 2.6, "xp": 260, "gold": [120, 150], "r": 1.15, "h": 2.9, "cell": Vector2i(112, 96), "px": 0.036},
 }
 const SPAWNS := {
@@ -21,7 +26,12 @@ const QUEST := [
 	{"t": "돌등 멧돼지를 물리치자", "d": "북쪽 등성이의 멧돼지들이 바람길을 막고 있다.", "n": 3, "kill": "boar"},
 	{"t": "등성이의 주인 바람뿔을 잠재우자", "d": "북쪽 끝 마당에 거대한 산양이 버티고 있다. 붉은 자리를 피하자.", "n": 1, "kill": "ram"},
 	{"t": "마루에게 바람 소식을 전하자", "d": "바람뿔이 물러났다. 광장의 마루에게 돌아가자."},
-	{"t": "언덕을 자유롭게 둘러보자", "d": "첫 장을 마쳤다. 마을 사람들의 부탁을 들어주자."},
+	{"t": "마루에게 못의 소문을 듣자", "d": "광장의 마루가 줄어드는 물을 걱정하고 있다."},
+	{"t": "동북쪽 골짜기의 돌문으로 들어가자", "d": "마을 서쪽 집 옆길을 따라 북쪽으로 가면 수도교가 보인다."},
+	{"t": "수문 바퀴 세 개를 돌리자", "d": "바퀴를 돌리면 물에 잠긴 돌다리가 떠오른다.", "n": 3},
+	{"t": "물길의 주인 돌거북을 잠재우자", "d": "가장 깊은 저수조에 돌거북이 웅크리고 있다. 붉은 자리를 피하자.", "n": 1, "kill": "turtle"},
+	{"t": "마루에게 물 소식을 전하자", "d": "물길이 다시 흐른다. 광장의 마루에게 돌아가자."},
+	{"t": "언덕을 자유롭게 둘러보자", "d": "둘째 장을 마쳤다. 마을 사람들의 부탁을 들어주자."},
 ]
 const STONE_NAMES := ["바람 문양 표식석", "뿌리 문양 표식석"]
 const START := Vector3(1.5, 0, -1.1)
@@ -42,9 +52,9 @@ var cds := {"a": 0.0, "q": 0.0, "r": 0.0, "t": 0.0, "dash": 0.0}
 var cam_yaw := 0.0; var cam_pitch := 0.245; var cam_dist := 21.5
 var talk_name := ""; var talk_lines: Array = []; var talk_ask := false; var help_open := false
 var mobs: Array[Dictionary] = []
-var autotest := false
+var autotest := false; var _chests: Array = []
 
-var world: World; var hud: Hud; var fx: Fx; var sfx: Sfx; var hero: Actor; var folk: Folk; var boss: Boss; var craft := Craft.new(); var arts := Heroes.new(); var gear := Gear.new(self); var weather := Weather.new(); var music: Music; var cam: Camera3D; var sun: DirectionalLight3D; var env: Environment; var attr: CameraAttributesPractical; var grade: ShaderMaterial
+var world: World; var hud: Hud; var fx: Fx; var sfx: Sfx; var hero: Actor; var folk: Folk; var boss: Boss; var turtle: Boss; var deep: Deep; var foes: Foes; var craft := Craft.new(); var arts := Heroes.new(); var gear := Gear.new(self); var weather := Weather.new(); var music: Music; var cam: Camera3D; var sun: DirectionalLight3D; var env: Environment; var attr: CameraAttributesPractical; var grade: ShaderMaterial
 var _look := Vector3.INF; var _speed := 0.0; var _shoot := 0.0; var _dash := 0.0; var _dir := Vector3.ZERO; var _hurt := 0.0; var _shake := 0.0; var _time := 0.0; var _walk := 0.0; var _save_t := 0.0; var _mote := 0.0; var _fire := 0.0; var _drag := false; var _mouse_used := false; var _talk_done := Callable()
 var _shots: Array[Dictionary] = []; var _rains: Array[Dictionary] = []; var _falling: Array[MeshInstance3D] = []; var _arrow: ArrayMesh; var _arrow_mat: StandardMaterial3D; var _fire_mat: StandardMaterial3D
 
@@ -63,12 +73,14 @@ func _ready() -> void:
 		if a == "--only=fresh": save_path = "user://fresh.json"
 	if not autotest or save_path == "user://fresh.json": _load()
 	if pick_now >= 0: who = pick_now
-	_stage(); world = World.new(); add_child(world); world.build()
+	_stage(); world = World.new(); deep = world.deep; deep.g = self; deep.chests = _chests; deep.plan(); add_child(world); world.build(); world.add_child(deep); deep.build(self); foes = Foes.new(self)
 	fx = Fx.new(); add_child(fx); sfx = Sfx.new(); add_child(sfx)
 	hero = Actor.new(); add_child(hero); add_child(arts); arts.g = self; become(who)
 	folk = Folk.new(); add_child(folk); folk.setup(self); add_child(craft); craft.setup(self); add_child(weather); weather.setup(self); music = Music.new(); add_child(music)
 	for kind: String in SPAWNS:
 		for p: Vector2 in SPAWNS[kind]: _spawn(kind, p)
+	for kind: String in Deep.SPAWNS:
+		for p: Vector2 in Deep.SPAWNS[kind]: _spawn(kind, p)
 	_arrow = _make_arrow()
 	_arrow_mat = StandardMaterial3D.new(); _arrow_mat.vertex_color_use_as_albedo = true; _fire_mat = StandardMaterial3D.new(); _fire_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; _fire_mat.albedo_color = Color(4.0, 1.3, 0.25)
 	var layer := CanvasLayer.new(); add_child(layer); var r := ColorRect.new(); r.mouse_filter = Control.MOUSE_FILTER_IGNORE; grade = ShaderMaterial.new(); grade.shader = load("res://shaders/grade.gdshader"); r.material = grade; layer.add_child(r); r.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -99,7 +111,7 @@ func _make_arrow() -> ArrayMesh:
 func save() -> void:
 	if autotest and save_path == "user://save2.json": return
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
-	if f: f.store_string(JSON.stringify({"hero": who, "lv": lv, "xp": xp, "gold": gold, "hp": hp, "mp": mp, "step": step, "count": count, "read": read, "hour": hour, "day": day, "bow": bow, "potions": potions, "side": side, "craft": craft.data(), "gear": gear.data(), "weather": weather.data(), "x": pos.x, "z": pos.z}))
+	if f: f.store_string(JSON.stringify({"hero": who, "lv": lv, "xp": xp, "gold": gold, "hp": hp, "mp": mp, "step": step, "count": count, "read": read, "hour": hour, "day": day, "bow": bow, "potions": potions, "side": side, "chests": deep.chests, "craft": craft.data(), "gear": gear.data(), "weather": weather.data(), "x": pos.x, "z": pos.z}))
 
 func _load() -> void:
 	if not FileAccess.file_exists(save_path): return
@@ -110,6 +122,8 @@ func _load() -> void:
 	craft.restore(d.get("craft", {})); weather.g = self; weather.restore(d.get("weather", {})); fresh = false; bow = int(d.get("bow", 0)); potions = int(d.get("potions", 0))
 	for id: String in side:
 		var q: Dictionary = d.get("side", {}).get(id, {}); side[id] = {"s": int(q.get("s", 0)), "got": (q.get("got", []) as Array).map(func(v: Variant) -> int: return int(v))}
+	_chests = (d.get("chests", []) as Array).map(func(v: Variant) -> int: return int(v))
+	if deep: deep.chests = _chests
 	gear.restore(d.get("gear", {}))
 	if hero: gear.look()
 
@@ -221,7 +235,7 @@ func nearest(reach: float) -> Dictionary:
 	for e in mobs:
 		if e.dead > 0.0: continue
 		var d := Vector2(e.p.x - pos.x, e.p.z - pos.z).length()
-		if d < reach: reach = d; best = e
+		if d < reach and deep.sight(pos, e.p): reach = d; best = e
 	return best
 
 func aim(auto := false) -> Dictionary:
@@ -268,20 +282,21 @@ func rain(at: Vector3, r: float, mul: float, mesh: Mesh = null, mat: Material = 
 
 func _spawn(kind: String, at: Vector2) -> void:
 	var d: Dictionary = KINDS[kind]; var a := Actor.new().setup(kind, d.cell, d.px); add_child(a)
-	mobs.append({"kind": kind, "d": d, "a": a, "home": at, "p": world.collide(Vector3(at.x, 0, at.y), d.r), "hp": float(d.hp), "face": randf() * TAU, "t": randf() * 9.0, "state": "idle", "wait": randf() * 3.0, "goal": null, "atk": 0.0, "hit": 0.0, "dead": 0.0, "burn": 0.0, "slow": 0.0, "k": Vector3.ZERO, "mv": 0.0})
+	mobs.append({"kind": kind, "d": d, "a": a, "home": at, "p": world.collide(Vector3(at.x, 0, at.y), d.r), "hp": float(d.hp), "face": randf() * TAU, "t": randf() * 9.0, "state": "idle", "wait": randf() * 3.0, "goal": null, "atk": 0.0, "hit": 0.0, "dead": 0.0, "burn": 0.0, "slow": 0.0, "k": Vector3.ZERO, "mv": 0.0, "boss": null, "once": false, "struck": false, "mark": null})
 
 func damage(e: Dictionary, mul: float, touch := true) -> void:
 	if e.dead > 0.0: return
 	var lucky: bool = touch and randf() < crit(); var n := roundi(power() * mul * randf_range(0.88, 1.12) * (1.8 if lucky else 1.0)); var top: Vector3 = e.a.position + Vector3.UP * e.d.h
 	e.hp -= n; e.hit = 1.0
-	if e.kind == "ram": boss.wake()
+	if e.boss: e.boss.wake()
 	elif e.state == "idle": e.state = "chase"
-	hud.pop(top, str(n) + ("!" if lucky else ""), Color("#ffc93c") if lucky else Color.WHITE); fx.burst(e.a.position + Vector3.UP * 0.7, 7, "#a0764f" if e.kind == "boar" else "#ff8b6b")
+	hud.pop(top, str(n) + ("!" if lucky else ""), Color("#ffc93c") if lucky else Color.WHITE); fx.burst(e.a.position + Vector3.UP * 0.7, 7, {"boar": "#a0764f", "slime": "#8fdcff", "frog": "#a8e070", "bat": "#a684c0", "golem": "#a8b4b0", "turtle": "#a8b4b0"}.get(e.kind, "#ff8b6b"))
 	if touch: sfx.play("hit"); gear.touch(e)
 	if e.hp > 0.0: return
 	sfx.play("coin", 0.7)
 	e.dead = 0.01; var g := randi_range(e.d.gold[0], e.d.gold[1]); g = roundi(g * (1.0 + gear.stat("gold"))); gold += g; hud.pop(top + Vector3.UP * 0.5, "+%d" % g, Color("#ffe08a")); fx.burst(e.a.position + Vector3.UP * 0.5, 18, "#ffd35c", {"glow": 1.8, "up": 4.0}); gain_xp(e.d.xp)
-	if e.kind == "ram": boss.fell()
+	if e.boss: e.boss.fell()
+	if e.d.has("wild"): foes.calm(e)
 	craft.drop(e.kind, top + Vector3.UP); gear.drop(e.kind)
 	if QUEST[step].get("kill", "") == e.kind: count += 1; _check()
 
@@ -302,20 +317,39 @@ func _boom(at: Vector3, mul: float) -> void:
 		if Vector2(e.p.x - at.x, e.p.z - at.z).length() < 2.8 + e.d.r: damage(e, mul)
 
 # ── 이야기 ───────────────────────────────────
+## 깨어 있는 보스
+func lord() -> Boss:
+	for b: Boss in [boss, turtle]:
+		if b and b.awake(): return b
+	return null
+
+## 다른 곳으로 옮긴다(돌문, 계단)
+func warp(to: Vector2, turn: float) -> void:
+	pos = Vector3(to.x, 0, to.y); face = turn; _look = Vector3.INF; hud.fade = 1.0; hero.position = Vector3(to.x, world.floor_y(to.x, to.y), to.y); save()
+
+## 땅속에서 땅 위를(또는 그 반대로) 가리킬 때는 드나드는 문을 가리킨다
 func targets() -> Array:
+	return _goals().map(func(t: Vector2) -> Vector2: return t if Deep.under(t.x) == deep.inside() else Deep.EXIT if deep.inside() else Deep.DOOR + Vector2(0, 1.5))
+
+func _goals() -> Array:
 	match step:
 		0: return [Folk.PEOPLE.bori[2]]
-		1, 4, 7: return [World.ELDER]
+		1, 4, 7, 8, 12: return [World.ELDER]
 		2: return range(2).filter(func(i: int) -> bool: return not i in read).map(func(i: int) -> Vector2: return World.STONES[i])
 		3: return [Vector2(0, 34)]
 		5: return [Vector2(3, -41)]
 		6: return [Boss.HOME]
+		9: return [Deep.START]
+		10: return [Deep.VALVES[mini(count, 2)]]
+		11: return [Deep.ARENA]
 	return []
 
 func near_target() -> Dictionary:
 	var p := Vector2(pos.x, pos.z)
 	for i in 2:
 		if p.distance_to(World.STONES[i]) < 2.8: return {"label": STONE_NAMES[i] + " 읽기", "stone": i}
+	var w := deep.near()
+	if w: return w
 	var t := folk.near(); var c := craft.near()
 	return c if t.is_empty() or t.has("beast") and c.get("craft", "") == "cook" else t # 모닥불 앞에서는 강아지보다 요리가 먼저
 
@@ -328,7 +362,7 @@ func drink() -> void:
 func sign_of(id: String) -> String:
 	match id:
 		"bori": return "!" if step == 0 or side.cook.s == 0 else "?" if side.cook.s == 2 else ""
-		"maru": return "!" if step == 1 else "?" if step in [4, 7] else ""
+		"maru": return "!" if step in [1, 8] else "?" if step in [4, 7, 12] else ""
 		"sori", "dalrae": var s: int = side["sheep" if id == "sori" else "herb"].s; return "!" if s == 0 else "?" if s == 2 else ""
 	return ""
 
@@ -361,6 +395,7 @@ func interact() -> void:
 		say(STONE_NAMES[i], lines, func() -> void:
 			if step != 2 or i in read: return
 			read.append(i); count = read.size(); var s: Vector2 = World.STONES[i]; fx.burst(Vector3(s.x, world.height(s.x, s.y) + 1.3, s.y + 0.6), 40, "#7df0ff", {"glow": 2.0, "g": -1.0, "life": 1.4}); sfx.play("read"); _check())
+	elif t.has("deep"): deep.use(t)
 	elif t.has("craft"): craft.use(t)
 	elif t: folk.use(t)
 
@@ -373,7 +408,7 @@ func tick(dt: float) -> void:
 	if not help_open: _play(dt)
 	weather.tick(dt); sfx.step(dt); _sky(); _camera(dt)
 	fx.step(dt); hud.step(dt); gear.step()
-	grade.set_shader_parameter("night", night); grade.set_shader_parameter("hurt", _hurt)
+	grade.set_shader_parameter("night", 0.0 if deep.inside() else night); grade.set_shader_parameter("hurt", _hurt)
 
 func _play(dt: float) -> void:
 	hour += dt * 24.0 / 1080.0
@@ -382,7 +417,7 @@ func _play(dt: float) -> void:
 	_shoot = maxf(0.0, _shoot - dt * 3.0); _hurt = maxf(0.0, _hurt - dt * 2.0); _shake = maxf(0.0, _shake - dt); _dash = maxf(0.0, _dash - dt)
 	if dead > 0.0:
 		dead -= dt
-		if dead <= 0.0: dead = 0.0; hp = max_hp(); mp = max_mp(); pos = HOME if Vector2(pos.x, pos.z).distance_to(Village.CENTER) < 30.0 else START; save()
+		if dead <= 0.0: dead = 0.0; hp = max_hp(); mp = max_mp(); _look = Vector3.INF; pos = Vector3(Deep.START.x, 0, Deep.START.y) if deep.inside() else HOME if Vector2(pos.x, pos.z).distance_to(Village.CENTER) < 30.0 else START; save()
 	elif started:
 		hp = minf(max_hp(), hp + dt * (0.6 if nearest(9.0) else 3.0)); mp = minf(max_mp(), mp + dt * 3.2)
 		_save_t += dt
@@ -409,30 +444,38 @@ func _play(dt: float) -> void:
 	hero.show_frame(col, cam_yaw); craft.tick(dt); arts.tick(dt); gear.tick(dt)
 	if started and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT): attack()
 	if Input.is_physical_key_pressed(KEY_SPACE): attack(true)
-	if step == 6 and boss == null: _spawn("ram", Boss.HOME); boss = Boss.new(self); boss.e = mobs[-1]; boss.reset()
-	for e in mobs: _mob(e, dt)
-	folk.tick(dt); music.want("boss" if boss and boss.awake() else "night" if night > 0.6 else "village" if Vector2(pos.x, pos.z).distance_to(Village.CENTER) < 17.0 else ["spring", "summer", "autumn", "winter"][weather.season()])
+	if step == 6 and boss == null: _spawn("ram", Boss.HOME); boss = Boss.new(self); boss.e = mobs[-1]; boss.e.boss = boss; boss.reset()
+	if step == 11 and turtle == null: _spawn("turtle", Deep.ARENA); turtle = Turtle.new(self); turtle.e = mobs[-1]; turtle.e.boss = turtle; turtle.reset()
+	for e in mobs.duplicate():
+		if Deep.under(e.home.x) == deep.inside(): _mob(e, dt)
+		else: e.a.visible = false
+	foes.tick(dt); deep.tick(dt); folk.tick(dt); music.want("boss" if lord() else "deep" if deep.inside() else "night" if night > 0.6 else "village" if Vector2(pos.x, pos.z).distance_to(Village.CENTER) < 17.0 else ["spring", "summer", "autumn", "winter"][weather.season()])
 	_arrows(dt); _ambient(dt); world.thin(pos)
 
 ## 발밑에 맞는 발소리
 func _ground() -> String:
+	if deep.inside(): return "step_stone"
 	if world._on_dock(pos.x, pos.z): return "step_wood"
 	if weather.cover > 0.5: return "step_snow"
 	if weather.wet > 0.5: return "step_wet"
 	return "step_stone" if Vector2(pos.x, pos.z).length() < 5.7 or world.dirt(pos.x, pos.z) > 0.45 else "step_grass"
 
 func _mob(e: Dictionary, dt: float) -> void:
-	var a: Actor = e.a; e.t += dt
+	var a: Actor = e.a; e.t += dt; var wild: bool = e.d.has("wild")
 	if e.dead > 0.0:
 		e.dead += dt; a.scale = Vector3(1.0 + e.dead * 0.8, maxf(0.02, 1.0 - e.dead * 2.4), 1); a.flash(0.6); a.visible = e.dead < 0.42
-		if e.kind == "ram" and e.dead > 1.0: return
-		if e.dead > 14.0: e.dead = 0.0; e.hp = float(e.d.hp); e.state = "idle"; e.p = world.collide(Vector3(e.home.x, 0, e.home.y), e.d.r); a.visible = true; a.scale = Vector3.ONE
+		if e.boss and e.dead > 1.0: return
+		if e.once and e.dead > 1.0: a.queue_free(); mobs.erase(e); return
+		if e.dead > (40.0 if wild else 14.0): e.dead = 0.0; e.hp = float(e.d.hp); e.state = "idle"; e.p = world.collide(Vector3(e.home.x, 0, e.home.y), e.d.r); a.visible = true; a.scale = Vector3.ONE
 		return
-	if e.kind == "ram": boss.tick(dt); return
+	a.visible = true
+	if e.boss: e.boss.tick(dt); return
 	var to := Vector2(pos.x - e.p.x, pos.z - e.p.z); var d := to.length(); var mv := 0.0
 	match e.state:
 		"idle":
-			if d < 7.5 and dead <= 0.0 and started: e.state = "chase"
+			if e.kind == "bat": a.lift(0.9 + sin(e.t * 4.0) * 0.16)
+			if d < (5.5 if e.kind == "golem" else 7.5) and dead <= 0.0 and started and deep.sight(e.p, pos): e.state = "chase"; e.atk = 0.0
+			elif e.kind == "golem" and e.goal == null: pass # 건드리기 전에는 석상인 척한다
 			elif e.goal != null:
 				var g: Vector2 = e.goal - Vector2(e.p.x, e.p.z); e.wait -= dt
 				if g.length() < 0.4 or e.wait < 0.0: e.goal = null; e.wait = randf_range(1, 4)
@@ -440,6 +483,7 @@ func _mob(e: Dictionary, dt: float) -> void:
 			else:
 				e.wait -= dt
 				if e.wait < 0.0: e.goal = e.home + Vector2(randf_range(-3.5, 3.5), randf_range(-3.5, 3.5)); e.wait = 5.0
+		"chase", "wind" when wild: mv = foes.think(e, to, d, dt)
 		"chase":
 			if dead > 0.0 or Vector2(e.p.x, e.p.z).distance_to(e.home) > 24.0: e.state = "idle"; e.goal = e.home; e.wait = 15.0; e.hp = float(e.d.hp)
 			else:
@@ -455,11 +499,12 @@ func _mob(e: Dictionary, dt: float) -> void:
 		if is_same(o, e) or o.dead > 0.0: continue
 		var q := Vector2(e.p.x - o.p.x, e.p.z - o.p.z); var r: float = e.d.r + o.d.r
 		if q.length() < r and q.length() > 0.01: q = q.normalized() * (r - q.length()) * 0.5; e.p.x += q.x; e.p.z += q.y
-	e.p = world.collide(e.p, e.d.r); var lunge: float = maxf(0.0, 0.45 - absf(e.atk - 0.55) * 2.5) if e.state == "wind" else 0.0
+	e.p = world.collide(e.p, e.d.r, e.kind == "bat"); var lunge: float = maxf(0.0, 0.45 - absf(e.atk - 0.55) * 2.5) if e.state == "wind" and not wild else 0.0
 	a.position = Vector3(e.p.x, world.height(e.p.x, e.p.z), e.p.z) + Vector3(sin(e.face), 0, cos(e.face)) * lunge; a.facing = e.face; e.hit = maxf(0.0, e.hit - dt * 6.0); a.flash(e.hit * 0.8)
 	var col := int(e.t * 2.0) % 2
-	if e.state == "wind": col = 6 if e.atk < 0.42 else 7 if e.atk < 0.72 else 0
-	elif mv > 0.0: col = 2 + int(e.t * (9.0 if mv > 0.5 else 5.0)) % 4
+	if e.state == "wind" and wild: col = foes.pose(e)
+	elif e.state == "wind": col = 6 if e.atk < 0.42 else 7 if e.atk < 0.72 else 0
+	elif mv != 0.0 or e.kind == "bat": col = 2 + int(e.t * (9.0 if mv > 0.5 else 5.0)) % 4
 	a.show_frame(col, cam_yaw)
 
 func _arrows(dt: float) -> void:
@@ -471,6 +516,7 @@ func _arrows(dt: float) -> void:
 				var d := Vector2(e.p.x - m.position.x, e.p.z - m.position.z).length()
 				if e.dead <= 0.0 and d < far: far = d; best = e
 			if best: s.dir = (s.dir as Vector3).lerp(Vector3(best.p.x - m.position.x, 0, best.p.z - m.position.z).normalized(), minf(1.0, dt * 7.0)).normalized()
+		if deep.inside() and deep.solid(m.position.x, m.position.z, true): end = true
 		m.position += s.dir * s.v * dt; m.position.y = lerpf(m.position.y, world.height(m.position.x, m.position.z) + 0.95, minf(1.0, dt * 10.0))
 		if s.fire: fx.burst(m.position, 2, "#ff9a35", {"spd": 0.6, "up": 0.6, "g": -1.0, "size": 0.13, "glow": 2.2, "life": 0.4})
 		elif s.trail != "": m.rotation.y = atan2(s.dir.x, s.dir.z) + (0.0 if s.pierce or s.v > 24.0 else _time * 9.0); fx.burst(m.position, 1, s.trail, {"spd": 0.3, "up": 0.3, "g": 0.0, "size": 0.1, "glow": 1.8, "life": 0.35})
@@ -502,13 +548,15 @@ func _ambient(dt: float) -> void:
 	_fire += dt; _mote += dt
 	if _fire > 0.045:
 		_fire = 0.0
-		for f in world.fires: fx.burst(f + Vector3(randf_range(-0.22, 0.22), 0, randf_range(-0.22, 0.22)), 1, ["#ff7a22", "#ffb53a", "#ffdc70"][randi() % 3], {"spd": 0.25, "up": 1.5, "g": -0.6, "size": 0.15, "glow": 2.2, "life": 0.65})
+		for f in world.fires:
+			if f.distance_to(hero.position) < 36.0: fx.burst(f + Vector3(randf_range(-0.22, 0.22), 0, randf_range(-0.22, 0.22)), 1, ["#ff7a22", "#ffb53a", "#ffdc70"][randi() % 3], {"spd": 0.25, "up": 1.5, "g": -0.6, "size": 0.15, "glow": 2.2, "life": 0.65})
 	if randf() < dt * 7.0:
 		for c in world.village.chimneys:
 			if randf() < 0.5: fx.burst(c, 1, "#c8ccd0", {"spd": 0.2, "up": 0.9, "g": -0.35, "size": 0.26, "life": 2.6})
-	if _mote > 0.09:
+	if _mote > 0.09 and not deep.inside():
 		_mote = 0.0; var x := pos.x + randf_range(-13, 13); var z := pos.z + randf_range(-14, 6)
 		fx.burst(Vector3(x, world.height(x, z) + randf_range(0.5, 2.5), z), 1, "#c8ff7a" if night > 0.5 and weather.mix.w < 0.5 else "#fff6d0", {"spd": 0.6, "up": 0.4, "g": -0.05, "size": 0.05, "life": 4.0, "glow": 3.0 if night > 0.5 else 1.3})
+	if deep.inside(): return
 	for i in 2: var on := 2.6 if i in read else 1.0 + sin(_time * 2.4) * 0.35; world.glyphs[i].albedo_color = Color(0.25 * on, 0.8 * on, on)
 
 func _sky() -> void:
@@ -521,6 +569,7 @@ func _sky() -> void:
 	if night <= 0.9: from.y = lerpf(20.0, 44.0, sin(clampf((hour - 5.5) / 13.5, 0.0, 1.0) * PI)) # 아침저녁에는 그림자가 길다
 	env.ambient_light_energy *= 1.0 - night * 0.22; weather.tint(env, sun)
 	sun.look_at_from_position(from, Vector3.ZERO)
+	if deep.inside(): deep.sky(env, sun)
 	var f := 0.9 + sin(_time * 11.0) * 0.06 + sin(_time * 17.3) * 0.05
 	for l in world.lamps: l.light_energy = (0.35 + night * 5.5) * f; l.visible = l.position.distance_to(hero.position) < 45.0
 	world.lamp_mat.emission_energy_multiplier = 0.25 + night * 3.0
@@ -528,7 +577,8 @@ func _sky() -> void:
 func _camera(dt: float) -> void:
 	if not started: cam_yaw = sin(_time * 0.12) * 0.3
 	var want := Vector3(pos.x, hero.position.y + 0.35, pos.z); _look = want if _look == Vector3.INF else _look.lerp(want, minf(1.0, dt * 7.0))
-	var c := _look + Vector3(sin(cam_yaw) * cos(cam_pitch), sin(cam_pitch), cos(cam_yaw) * cos(cam_pitch)) * cam_dist
+	var tilt := maxf(cam_pitch, 0.56) if deep.inside() else cam_pitch # 땅속에서는 더 위에서 내려다본다
+	var c := _look + Vector3(sin(cam_yaw) * cos(tilt), sin(tilt), cos(cam_yaw) * cos(tilt)) * cam_dist
 	c.y = maxf(c.y, world.height(c.x, c.z) + 1.4)
 	if _shake > 0.0: c += Vector3(randf_range(-0.5, 0.5), randf_range(-0.5, 0.5), 0) * _shake
 	cam.look_at_from_position(c, _look)

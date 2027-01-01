@@ -3,6 +3,7 @@ extends RefCounted
 ## 등성이의 주인 바람뿔. 붉은 표시가 뜬 자리를 벗어나면 모든 공격을 피할 수 있다.
 
 const HOME := Vector2(2, -54)
+var home := HOME; var name := "등성이의 주인 바람뿔"; var reach := 13.0
 var g: Game
 var e: Dictionary
 var _state := "sleep"
@@ -36,7 +37,7 @@ func _clear() -> void:
 	for m in _marks: m.d.queue_free()
 	_marks.clear()
 
-func reset() -> void: _clear(); _state = "sleep"; e.hp = float(e.d.hp); e.p = Vector3(HOME.x, 0, HOME.y); e.face = 0.0
+func reset() -> void: _clear(); _state = "sleep"; e.hp = float(e.d.hp); e.p = Vector3(home.x, 0, home.y); e.face = 0.0
 
 func fell() -> void: _clear(); g.fx.burst(e.a.position + Vector3.UP * 1.2, 120, "#9ffff0", {"glow": 2.4, "up": 8.0, "spd": 6.0, "life": 1.6, "g": 2.0}); g._shake = 0.5; g.sfx.play("boom")
 
@@ -44,7 +45,7 @@ func tick(dt: float) -> void:
 	var a: Actor = e.a; var to := Vector2(g.pos.x - e.p.x, g.pos.z - e.p.z); var d := to.length(); _t += dt; e.t += dt; var col := int(e.t * 1.6) % 2; var half: bool = e.hp < e.d.hp * 0.5
 	if _state == "sleep":
 		if d < 13.0 and g.dead <= 0.0: _state = "chase"; _rest = 1.2; g.hud.toast("등성이의 주인, 바람뿔"); g.sfx.play("roar")
-	elif g.dead > 0.0 or Vector2(g.pos.x, g.pos.z).distance_to(HOME) > 30.0: reset()
+	elif g.dead > 0.0 or Vector2(g.pos.x, g.pos.z).distance_to(home) > 30.0: reset()
 	match _state:
 		"chase":
 			e.face = lerp_angle(e.face, atan2(to.x, to.y), minf(1.0, dt * 4.0)); _rest -= dt
@@ -81,4 +82,7 @@ func tick(dt: float) -> void:
 					g.fx.burst(Vector3(m.p.x, g.world.height(m.p.x, m.p.z) + 0.3, m.p.z), 26, "#8d979c", {"spd": 4.0, "up": 5.0, "size": 0.24}); g.sfx.play("hit")
 					if Vector2(g.pos.x - m.p.x, g.pos.z - m.p.z).length() < m.r + 0.1: g.hurt(roundi(e.d.dmg * 0.7))
 			m.d.queue_free(); _marks.erase(m)
+	_rest_at(dt, a, col)
+
+func _rest_at(dt: float, a: Actor, col: int) -> void:
 	e.k = Vector3.ZERO; e.p = g.world.collide(e.p, 1.1); a.position = Vector3(e.p.x, g.world.height(e.p.x, e.p.z), e.p.z); a.facing = e.face; e.hit = maxf(0.0, e.hit - dt * 8.0); a.flash(e.hit * 0.35); a.show_frame(col, g.cam_yaw)

@@ -24,6 +24,8 @@ MAT = {
     'hairR': ramp('3c1810', '6e301c', 'a0502c', 'cc7c48'), 'hairB': ramp('181018', '2e2028', '4c3840', '705660'), 'teal': ramp('123c48', '1e6068', '3a8c88', '74bcac'), 'sun': ramp('8c5a1c', 'c88a2c', 'eeb848', 'ffe08a'),
     'linen': ramp('8c8478', 'c0b8a4', 'e8e0cc', 'fffaea'), 'wool': ramp('8c8890', 'bcb8bc', 'e4e0dc', 'ffffff'), 'face': ramp('2c2428', '443840', '605058', '807078'), 'shiba': ramp('8a4a20', 'c0702c', 'e69c4c', 'f8c880'),
     'mane': ramp('1c2a3c', '33475c', '566e84', '8ca4b4'), 'horn': ramp('6c5434', 'a08250', 'd0b47c', 'f4e4b4'), 'wind': ramp('38b8b0', '70e4d4', 'b0fff0', 'ffffff'),
+    'drop': ramp('1c4c94', '3488cc', '6cc8f0', 'dcfaff'), 'frog': ramp('1a4a3c', '2f8048', '68b850', 'bcec78'), 'bat': ramp('241838', '443062', '6e4e92', 'a684c0'), 'web': ramp('3a1a3c', '6a2c50', '98486c', 'c87890'),
+    'shell': ramp('24383c', '3e5c58', '668878', 'a0b89c'), 'skinT': ramp('2c4440', '4c6c5c', '7c9a78', 'b4c89c'), 'slab': ramp('44505c', '6a7a84', '98a8a8', 'ccd4c8'),
     'glow': ramp('e08a20', 'ffc040', 'ffe070', 'fff4b0'), 'tusk': ramp('a89878', 'd8caa4', 'f6ecd0', 'ffffff'),
 }
 
@@ -203,6 +205,68 @@ def boar(pose):
     P += [cap((0, 0.78 + b, -0.7), (0.06, 0.66 + b, -0.86), 0.035, 0.05, 'fur')]
     return P
 
+def slime(pose):
+    """물방울이: 머리에 연잎을 얹은 물방울"""
+    b, q, f = pose.get('bob', 0), pose.get('sq', 1), pose.get('lean', 0); w = 1 / math.sqrt(q); y = lambda v: v * q + b; P = []
+    P += [ell((0, y(0.34), 0), (0.42 * w, 0.34 * q, 0.40 * w), 'drop'), ell((0, y(0.16), 0), (0.46 * w, 0.17 * q, 0.44 * w), 'drop'), cap((0, y(0.55), f * 0.05), (0.03, y(0.86), f * 0.16), 0.2 * w, 0.05, 'drop')]
+    for s in (-1, 1): P += [ell((s * 0.14, y(0.40), 0.35 * w + f * 0.04), (0.045, 0.08, 0.04), 'eye'), ell((s * 0.14 - 0.015, y(0.44), 0.385 * w + f * 0.04), (0.018, 0.02, 0.012), 'glint'), ell((s * 0.24, y(0.29), 0.31 * w + f * 0.04), (0.05, 0.03, 0.03), 'blush')]
+    for a, h, r in ((2.4, 0.42, 0.06), (4.0, 0.3, 0.08), (3.2, 0.55, 0.05)): P.append(ell((math.sin(a) * 0.36 * w, y(h), math.cos(a) * 0.36 * w), (r, r, r), 'glint'))
+    P += [ell((0.03, y(0.84), f * 0.16), (0.27, 0.035, 0.25), 'leafC'), cap((0.03, y(0.86), f * 0.16), (0.1, y(1.0), f * 0.16 - 0.05), 0.03, 0.02, 'leafB')]
+    return P
+
+def frog(pose):
+    """물총 개구리: 턱을 부풀렸다가 물방울을 뱉는다"""
+    b, pf, l, op = pose.get('bob', 0), pose.get('puff', 0), pose.get('leg', 0), pose.get('open', 0); P = []
+    P += [ell((0, 0.36 + b, -0.06), (0.36, 0.29, 0.38), 'frog'), ell((0, 0.28 + b, 0.08), (0.31, 0.22, 0.3), 'straw'), ell((0, 0.54 + b, 0.12), (0.33, 0.19, 0.27), 'frog'), ell((0, 0.33 + b, 0.24), (0.15 + 0.14 * pf, 0.1 + 0.13 * pf, 0.1 + 0.14 * pf), 'straw')]
+    for s in (-1, 1):
+        P += [ell((s * 0.19, 0.74 + b, 0.14), (0.12, 0.125, 0.12), 'frog'), ell((s * 0.2, 0.76 + b, 0.23), (0.075, 0.08, 0.05), 'sun'), ell((s * 0.2, 0.76 + b, 0.27), (0.045, 0.035, 0.025), 'eye')]
+        P += [ell((s * 0.36, 0.25 + b * 0.5, -0.18 - l * 0.1), (0.14, 0.2, 0.23), 'frog'), ell((s * 0.42, 0.06, 0.02 - l * 0.22), (0.1, 0.05, 0.18), 'leafC'), cap((s * 0.25, 0.3 + b, 0.16), (s * 0.29, 0.06, 0.28 + l * 0.08), 0.07, 0.06, 'frog'), ell((s * 0.3, 0.05, 0.33 + l * 0.08), (0.09, 0.045, 0.1), 'leafC')]
+    P += [ell((0, 0.51 + b, 0.365), (0.17 - 0.07 * op, 0.016 + 0.075 * op, 0.035), 'eye')]
+    for x, z, r in ((0.12, -0.2, 0.08), (-0.14, -0.1, 0.07), (0.0, -0.33, 0.07)): P.append(ell((x, 0.6 + b - abs(z) * 0.25, z), (r, 0.05, r), 'wind'))
+    return P
+
+def bat(pose):
+    f, b = pose.get('flap', 0), pose.get('bob', 0); n = pose.get('lean', 0); c = 0.55 + b; P = [ell((0, c, 0), (0.22, 0.23, 0.2), 'bat'), ell((0, c - 0.05, 0.1), (0.14, 0.14, 0.13), 'web')]
+    for s in (-1, 1):
+        P += [cap((s * 0.1, c + 0.16, 0), (s * 0.18, c + 0.42, -0.02), 0.085, 0.02, 'bat'), ell((s * 0.085, c + 0.06, 0.185), (0.05, 0.055, 0.03), 'glow'), ell((s * 0.08, c + 0.05, 0.215), (0.02, 0.03, 0.015), 'eye'), cap((s * 0.045, c - 0.07, 0.21), (s * 0.045, c - 0.14, 0.22), 0.02, 0.006, 'glint'), cap((s * 0.07, c - 0.2, 0), (s * 0.08, c - 0.3, 0.03), 0.03, 0.02, 'bat')]
+        e = (s * 0.5, c + 0.1 + f * 0.26, -0.02 + n * 0.1); t = (s * 0.86, c - 0.04 + f * 0.42, -0.08 + n * 0.16)
+        P += [cap((s * 0.16, c + 0.06, 0), e, 0.045, 0.035, 'bat'), cap(e, t, 0.035, 0.015, 'bat')]
+        a = math.atan2(e[1] - c, abs(e[0])) * s
+        for k, h in ((0.3, 0.2), (0.48, 0.19), (0.66, 0.14)): P.append(('b', V(s * k, c - h * 0.7 + (k * 0.5) * f * 0.95 + 0.06, -0.04), V(0.1, h, 0.012), (0.01, rotz(a)), 'web'))
+    return P
+
+def golem(pose):
+    """이끼 석상: 가슴에 물빛 수정이 박힌 돌 인형. up은 팔을 든 정도, slam은 내리친 자세"""
+    b, l, up, sl = pose.get('bob', 0), pose.get('leg', 0), pose.get('up', 0), pose.get('slam', 0); P = []; y = b - sl * 0.22; z = sl * 0.18
+    for s in (-1, 1): k = l * s; P += [rbox((s * 0.27, 0.27 + max(0, k) * 0.1, k * 0.16), (0.17, 0.25, 0.19), 0.05, 'rock'), rbox((s * 0.28, 0.09 + max(0, k) * 0.1, k * 0.16 + 0.05), (0.2, 0.09, 0.25), 0.04, 'slab')]
+    T = rotx(sl * 0.35)
+    P += [ell((0, 0.72 + y, z * 0.5), (0.34, 0.24, 0.27), 'rock'), rbox((0, 1.14 + y, z), (0.47, 0.33, 0.33), 0.2, 'rock', T), rbox((-0.2, 1.34 + y, z + 0.1), (0.2, 0.13, 0.2), 0.06, 'slab', rotz(0.3)), rbox((0.24, 1.0 + y, z + 0.14), (0.17, 0.12, 0.2), 0.06, 'slab', rotz(-0.25)), ell((0.03, 1.14 + y, z + 0.33), (0.11, 0.15, 0.07), 'wind')]
+    h = V(0, 1.6 + y, z * 1.6 + 0.1); P += [ell(h, (0.27, 0.25, 0.26), 'rock'), rbox(h + V(0, 0.09, 0.19), (0.24, 0.05, 0.1), 0.04, 'slab'), ell(h + V(0.03, 0.2, -0.03), (0.28, 0.11, 0.26), 'moss'), cap(h + V(0.08, 0.28, 0), h + V(0.14, 0.46, 0.02), 0.03, 0.02, 'leafB'), ell(h + V(0.2, 0.48, 0.02), (0.1, 0.04, 0.07), 'leafC'), ell(h + V(0.06, 0.5, 0.02), (0.08, 0.04, 0.06), 'leafC')]
+    for x, yy, r in ((-0.34, 1.44, 0.16), (0.1, 1.45, 0.2), (0.36, 1.3, 0.13), (-0.1, 0.9, 0.13)): P.append(ell((x, yy + y, z + (0.05 if yy > 1 else 0.27)), (r, 0.07, r * 1.1 if yy > 1 else 0.06), 'moss'))
+    for s in (-1, 1):
+        sh = V(s * 0.6, 1.34 + y, z); el = sh + V(s * 0.14, -0.34 + up * 0.5 - sl * 0.08, 0.08 + sl * 0.22); ha = el + V(-s * 0.03, -0.36 + up * 0.72 - sl * 0.12, 0.08 + sl * 0.2 - l * s * 0.12)
+        P += [ell(h + V(s * 0.1, 0.0, 0.235), (0.05, 0.035, 0.03), 'wind'), ell(sh, (0.23, 0.21, 0.24), 'rock'), ell(sh + V(0, 0.14, 0), (0.2, 0.09, 0.21), 'moss'), cap(sh, el, 0.14, 0.13, 'rock'), cap(el, ha, 0.14, 0.17, 'slab'), rbox(ha, (0.2, 0.21, 0.21), 0.1, 'rock'), ell(ha + V(s * 0.1, 0.1, 0.05), (0.11, 0.05, 0.13), 'moss')]
+    return P
+
+def turtle(pose):
+    """물길의 주인 돌거북: 등에 무너진 수로를 이고 산다. in은 껍데기에 숨은 정도, rear는 앞발을 든 정도"""
+    b, l, hid, re, sl = (pose.get(k, 0) for k in ('bob', 'leg', 'in', 'rear', 'slam')); P = []; c = 0.86 + b - hid * 0.34 - sl * 0.12; R = rotx(-re * 0.32); O = V(0, 0.5, -0.9)
+    q = lambda x, y, z: R @ (V(x, y, z) - O) + O
+    P += [ell(q(0, c, -0.05), (0.98, 0.64, 1.14), 'shell'), ell(q(0, c - 0.16, -0.05), (1.08, 0.22, 1.24), 'slab'), ell(q(0, c - 0.34, 0), (0.86, 0.26, 1.0), 'straw')]
+    for i in range(12): a = i / 12 * math.tau; P.append(rbox(q(math.sin(a) * 1.02, c - 0.08, math.cos(a) * 1.16 - 0.05), (0.18, 0.13, 0.12), 0.05, 'rock', R @ roty(a)))
+    for a, h, r in ((0.5, 0.42, 0.25), (1.7, 0.4, 0.27), (2.8, 0.42, 0.25), (3.9, 0.4, 0.27), (5.2, 0.42, 0.26)): P.append(rbox(q(math.sin(a) * 0.62, c + h, math.cos(a) * 0.74 - 0.05), (r, 0.09, r), 0.05, 'slab', R @ roty(a) @ rotx(0.55)))
+    for x, z, h in ((-0.42, 0.1, 0.5), (0.45, -0.1, 0.26), (-0.3, -0.62, 0.3)): P += [cap(q(x, c + 0.4, z), q(x, c + 0.55 + h, z), 0.11, 0.1, 'slab'), rbox(q(x, c + 0.58 + h, z), (0.16, 0.05, 0.16), 0.03, 'rock', R)] # 부러진 기둥
+    P += [cap(q(0.12, c + 0.5, -0.3), q(0.2, c + 1.0, -0.36), 0.08, 0.05, 'wood'), ell(q(0.2, c + 1.22, -0.36), (0.42, 0.27, 0.4), 'leafA'), ell(q(0.02, c + 1.36, -0.3), (0.26, 0.2, 0.26), 'leafC'), ell(q(0.45, c + 1.1, -0.3), (0.22, 0.17, 0.24), 'leafB')] # 등에서 자란 나무
+    P += [ell(q(0.05, c + 0.58, 0.1), (0.5, 0.09, 0.5), 'moss'), ell(q(-0.35, c + 0.5, -0.5), (0.35, 0.1, 0.35), 'moss'), ell(q(0.1, c + 0.66, -0.15), (0.17, 0.1, 0.16), 'wind'), ell(q(0.55, c + 0.36, 0.35), (0.2, 0.09, 0.25), 'moss')]
+    if hid < 0.5:
+        h = V(0, 0.92 + b + re * 0.55 - sl * 0.4, 1.5 + sl * 0.12 - re * 0.1)
+        P += [cap(q(0, 0.72 + b, 0.85), h - V(0, 0.06, 0.1), 0.3, 0.25, 'skinT'), ell(h, (0.33, 0.29, 0.36), 'skinT'), ell(h + V(0, -0.1, 0.22), (0.24, 0.15, 0.22), 'straw'), ell(h + V(0, 0.2, -0.05), (0.27, 0.1, 0.25), 'moss'), rbox(h + V(0, 0.04, 0.41), (0.09, 0.06, 0.06), 0.03, 'slab')]
+        for s in (-1, 1): P += [ell(h + V(s * 0.25, 0.08, 0.17), (0.07, 0.075, 0.09), 'wind'), ell(h + V(s * 0.285, 0.08, 0.2), (0.03, 0.045, 0.04), 'eye'), cap(h + V(s * 0.17, -0.18, 0.2), h + V(s * 0.16, -0.5, 0.16), 0.07, 0.02, 'moss')]
+        for s in (-1, 1):
+            for zz, ph in ((0.72, 1), (-0.8, -1)):
+                k = l * s * ph; u = re * 0.75 if zz > 0 else 0; P += [cap(q(s * 0.72, 0.6 + b, zz), (s * 0.92, 0.2 + max(0, k) * 0.15 + u, zz + k * 0.2 + 0.04), 0.27, 0.23, 'skinT'), ell((s * 0.94, 0.12 + max(0, k) * 0.15 + u, zz + k * 0.2 + 0.1), (0.25, 0.12, 0.28), 'slab')]
+        P.append(cap(q(0, 0.5 + b, -1.1), (0, 0.3 + b, -1.45), 0.14, 0.03, 'skinT'))
+    return P
 def dog(pose):
     b, l = pose.get('bob', 0), pose.get('leg', 0); P = []; w = pose.get('wag', 0)
     for x in (-1, 1):
@@ -263,15 +327,23 @@ JOBS = {
     'sheep': (sheep, [dict(), dict(graze=1)] + [dict(leg=math.sin(i / 4 * math.tau + .4), bob=abs(math.cos(i / 4 * math.tau)) * 0.03) for i in range(4)], 48, 48, 0.03),
     'ram': (ram, [dict(), dict(bob=-0.03)] + [dict(leg=math.sin(i / 4 * math.tau + .4), bob=abs(math.cos(i / 4 * math.tau)) * 0.07) for i in range(4)] + [dict(lean=1.3, bob=-0.1), dict(lean=1.6, leg=1), dict(rear=1), dict(lean=.8, bob=-0.16)], 112, 96, 0.033),
     'mushroom': (mushroom, [dict(), dict(sq=0.94)] + [dict(leg=math.sin(i / 4 * math.tau), bob=abs(math.sin(i / 4 * math.tau)) * 0.1) for i in range(4)] + [dict(sq=0.72), dict(sq=1.12, lean=1.5, bob=0.06)], 48, 48, 0.033),
+    'slime': (slime, [dict(), dict(sq=0.9)] + [dict(sq=q, bob=h) for q, h in ((0.78, 0), (1.14, 0.1), (1.06, 0.2), (0.9, 0.05))] + [dict(sq=0.62), dict(sq=1.2, lean=1.4, bob=0.08)], 48, 48, 0.033),
+    'frog': (frog, [dict(), dict(puff=0.35, bob=-0.01)] + [dict(leg=q, bob=h) for q, h in ((0, 0), (0.7, 0.1), (1, 0.16), (0.4, 0.06))] + [dict(puff=1, bob=0.02), dict(open=1, bob=-0.03)], 48, 48, 0.033),
+    'bat': (bat, [dict(flap=f, bob=h) for f, h in ((0.9, 0), (-0.7, 0.06), (1, 0), (0.1, 0.03), (-1, 0.07), (0.1, 0.03))] + [dict(flap=1.3, bob=0.1), dict(flap=-0.5, lean=2)], 64, 48, 0.033),
+    'golem': (golem, [dict(), dict(bob=-0.02)] + [dict(leg=math.sin(i / 4 * math.tau + .4), bob=abs(math.cos(i / 4 * math.tau)) * 0.04) for i in range(4)] + [dict(up=1, bob=0.03), dict(slam=1)], 80, 80, 0.036),
+    'turtle': (turtle, [dict(), dict(bob=-0.03)] + [dict(leg=math.sin(i / 4 * math.tau + .4), bob=abs(math.cos(i / 4 * math.tau)) * 0.05) for i in range(4)] + [dict([('in', 1)]), dict([('in', 1), ('bob', 0.06)]), dict(rear=1), dict(slam=1)], 112, 96, 0.036),
     'boar': (boar, [dict(), dict(bob=-0.025)] + [dict(leg=math.sin(i / 4 * math.tau + 0.4), bob=abs(math.cos(i / 4 * math.tau)) * 0.05) for i in range(4)] + [dict(lean=-1.6, bob=-0.06), dict(lean=2, bob=0.04)], 72, 64, 0.033),
 }
 def one(a):
     n, d, f = a; fn, poses, w, h, px = JOBS[n]; return n, d, f, render(fn(poses[f]), d * math.pi / 4, w, h, px)
 if __name__ == '__main__':
+    import sys
+    if sys.argv[1:]: JOBS = {n: JOBS[n] for n in sys.argv[1:]} # 이름을 주면 그것만 찍는다
     sheets = {n: np.zeros((8 * j[3], len(j[1]) * j[2], 4), np.uint8) for n, j in JOBS.items()}
     with Pool() as pool:
         for n, d, f, im in pool.imap_unordered(one, [(n, d, f) for n, j in JOBS.items() for d in range(8) for f in range(len(j[1]))], 4):
             h, w = im.shape[:2]; sheets[n][d * h:(d + 1) * h, f * w:(f + 1) * w] = im
     for n, s in sheets.items(): Image.fromarray(s).save(ART / f'{n}.png'); print(n, s.shape)
+    if sys.argv[1:]: sys.exit()
     # 초상화는 주인공 얼굴을 크게 찍는다
     im = render(human(dict(), HERO), 0.35, 96, 150, 0.0125, 0); Image.fromarray(solid(im[8:96])).save(ART / 'portrait.png')

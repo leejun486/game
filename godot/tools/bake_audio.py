@@ -24,7 +24,7 @@ ONE = { # 이름: (최고 음량, 원본들)
     'step_snow': (.2, ['sfx100v2_footstep_01.ogg', 'sfx100v2_footstep_02.ogg']), 'step_wet': (.2, ['sfx100v2_footstep_wet_01.ogg', 'sfx100v2_footstep_wet_02.ogg', 'sfx100v2_footstep_wet_03.ogg']),
 }
 LOOP = {'rain': ('x_rain/**/1.ogg', 0, 26, 1.5, .11, None), 'wind': ('park_wind.wav', 2, 38, 3, .09, 'highpass=f=90'), 'birds': ('park_birds.wav', 20, 60, 3, .07, 'highpass=f=300'), 'crickets': ('crickets.mp3', 0, None, .4, .05, None), 'fire': ('fire.wav', 0, None, 1, .07, 'highpass=f=70'), 'boil': ('boil.ogg', 0, None, .6, .08, None), 'water': ('loop_water_01.ogg', 0, None, .6, .06, None)}
-MUSIC = {'spring': ('explore.mp3', None), 'summer': ('forest.ogg', None), 'autumn': ('autumn.mp3', None), 'winter': ('athome.mp3', None), 'night': ('smallfire.mp3', None), 'village': ('inn.mp3', None), 'boss': ('qazi.mp3', 120)}
+MUSIC = {'spring': ('explore.mp3', None), 'summer': ('forest.ogg', None), 'autumn': ('autumn.mp3', None), 'winter': ('athome.mp3', None), 'night': ('smallfire.mp3', None), 'village': ('inn.mp3', None), 'boss': ('qazi.mp3', 120), 'deep': ('song18_0.mp3', None)}
 def one(a):
     k, (pk, fs) = a; i = 0
     for f in fs:

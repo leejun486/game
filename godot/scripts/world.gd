@@ -22,12 +22,15 @@ var lamp_mat: StandardMaterial3D
 var glyphs: Array[StandardMaterial3D] = []
 var _cells := {}
 var village := Village.new()
+var deep := Deep.new()
 var _meadow: Array[Dictionary] = []
 var _rng := RandomNumberGenerator.new()
 var _solid: ShaderMaterial
 var _leafy: ShaderMaterial
 
 static func region(x: float, z: float) -> String:
+	if Deep.under(x): return "깊은 저수조" if Vector2(x, z).distance_to(Deep.ARENA) < 15.0 else "고대 수로"
+	if Vector2(x, z).distance_to(Deep.GATE) < 15.0: return "옛 물길 골짜기"
 	if Vector2(x, z).distance_to(Village.CENTER) < 16.0: return "솔마루 마을"
 	if Vector2(x, z).length() < 12.0: return "바람맞이 광장"
 	if Vector2(x - POND.x, z - POND.z).length() < 14.0: return "물거울 못"
@@ -38,6 +41,7 @@ static func region(x: float, z: float) -> String:
 	return "솔바람 언덕"
 
 func height(x: float, z: float) -> float:
+	if Deep.under(x): return 0.0
 	var fx := clampf((x + HALF) * 2.0, 0.0, 319.99); var fz := clampf((z + HALF) * 2.0, 0.0, 319.99)
 	var i := int(fx); var j := int(fz); var u := fx - i; var w := fz - j; var k := j * 321 + i
 	return lerpf(lerpf(heights[k], heights[k + 1], u), lerpf(heights[k + 321], heights[k + 322], u), w)
@@ -60,6 +64,7 @@ func block(x: float, z: float, r: float) -> void:
 	_cells[k].append(Vector3(x, z, r))
 
 func _free(x: float, z: float, gap: float) -> bool:
+	if Vector2(x, z).distance_to(Deep.GATE) < 12.5 or absf(z + 45.5) < 3.0 and x > 18.0 and x < 61.0: return false # 골짜기와 수도교
 	if dirt(x, z) > 0.2 or Vector2(x, z).length() < 11.5 or Vector2(x - POND.x, z - POND.z).length() < POND_R + 2.6 or Vector2(x, z).distance_to(ELDER) < 4.0: return false
 	if absf(x) < 15.0 and z > 5.0 and z < 23.0: return false # 첫 장면의 시야를 비워 둔다
 	if x > 11.0 and x < 23.5 and z > -2.0 and z < 13.0 or x > 42.0 and x < 58.0 and z > 16.0 and z < 38.0: return false # 낚시터와 텃밭을 가리지 않게
@@ -75,7 +80,7 @@ func _clear(x: float, z: float, gap: float) -> bool:
 	return true
 
 ## 장애물 밖으로 밀어내고 물과 지도 끝을 막는다
-func collide(p: Vector3, rad: float) -> Vector3:
+func collide(p: Vector3, rad: float, fly := false) -> Vector3:
 	var dock := _on_dock(p.x, p.z)
 	var g := Vector2i(floori(p.x / 8.0), floori(p.z / 8.0))
 	for i in range(-1, 2):
@@ -84,6 +89,7 @@ func collide(p: Vector3, rad: float) -> Vector3:
 				var d := Vector2(p.x - q.x, p.z - q.y); var m := q.z + rad
 				if d.length() < m:
 					d = d.normalized() * m if d.length() > 0.001 else Vector2(m, 0); p.x = q.x + d.x; p.z = q.y + d.y
+	if Deep.under(p.x): return deep.collide(p, rad, fly)
 	if not dock:
 		var w := Vector2(p.x - POND.x, p.z - POND.z); var m2 := POND_R - 0.9
 		if w.length() < m2: w = (w.normalized() if w.length() > 0.001 else Vector2.LEFT) * m2; p.x = POND.x + w.x; p.z = POND.z + w.y
@@ -282,7 +288,7 @@ func _trees() -> void:
 	var put := func(k: int, x: float, z: float, s: float) -> void:
 		lists[k].append(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * s), Vector3(x, height(x, z), z))); block(x, z, 0.36 * s)
 	# 첫 장면의 구도를 잡는 나무들
-	for q: Array in [[0, -8.2, -9.8, 0.95], [1, 3.9, -10.4, 0.88], [2, -11.3, -8.6, 0.72], [2, 6.8, -13.2, 0.72], [4, 5.4, -20, 1.05], [3, 9.6, -24, 1.5], [3, -12.5, -17, 1.25], [0, -6.3, 8.2, 0.74], [1, -8.0, 7.3, 0.7], [2, -3.4, 9.1, 0.5], [0, -14, 3, 1], [5, 9.9, -15.2, 0.8], [4, 25.8, 3.0, 1.0], [3, 30.5, -3, 1.3], [5, 40.6, -6.5, 1.15], [3, 49.5, -7.5, 1.3], [3, 31.5, 3.6, 0.9], [5, 57.5, 3.6, 1.0], [0, 56.5, 16.5, 1.0], [2, 30.8, 12.6, 0.8], [6, -15, -13, 1.0], [5, 28.5, -20.5, 0.9]]: put.call(q[0], q[1], q[2], q[3])
+	for q: Array in [[0, -8.2, -9.8, 0.95], [1, 3.9, -10.4, 0.88], [2, -11.3, -8.6, 0.72], [2, 6.8, -13.2, 0.72], [4, 5.4, -20, 1.05], [3, 9.6, -24, 1.5], [3, -12.5, -17, 1.25], [0, -6.3, 8.2, 0.74], [1, -8.0, 7.3, 0.7], [2, -3.4, 9.1, 0.5], [0, -14, 3, 1], [5, 9.9, -15.2, 0.8], [4, 25.8, 3.0, 1.0], [3, 30.5, -3, 1.3], [5, 40.6, -6.5, 1.15], [3, 49.5, -7.5, 1.3], [3, 29.2, 3.2, 0.9], [5, 57.5, 3.6, 1.0], [0, 56.5, 16.5, 1.0], [2, 30.8, 12.6, 0.8], [6, -15, -13, 1.0], [5, 28.5, -20.5, 0.9]]: put.call(q[0], q[1], q[2], q[3])
 	var noise := FastNoiseLite.new(); noise.seed = 8; noise.frequency = 0.035; var made := 0
 	for i in 1500:
 		if made > 230: break
