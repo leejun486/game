@@ -10,7 +10,7 @@
 
 ## 조작
 
-WASD 이동, Shift 구르기, 왼쪽 클릭 공격, Space 가까운 적 공격, Q·R·T 기술, E 대화·채집·쓰다듬기, 1 물약, 2 요리 먹기, I 가방, X 거절·닫기, 오른쪽 드래그 시점 회전, F1 안내, F11 전체 화면
+WASD 이동, Shift 구르기, 왼쪽 클릭 공격, Space 가까운 적 공격, Q·R·T 기술, E 대화·채집·쓰다듬기, 1 물약, 2 요리 먹기, I 가방, F2 계절·F3 날씨 바꿔 보기, X 거절·닫기, 오른쪽 드래그 시점 회전, F1 안내, F11 전체 화면
 
 ## 진행 순서
 
@@ -32,13 +32,15 @@ WASD 이동, Shift 구르기, 왼쪽 클릭 공격, Space 가까운 적 공격, 
 | `scripts/folk.gd` | 주민과 동물, 주민의 부탁 두 가지 |
 | `scripts/craft.gd` | 낚시, 요리, 텃밭, 가방, 요리 효과 |
 | `scripts/boss.gd` | 보스 바람뿔 |
+| `scripts/weather.gd` | 사계절, 날씨 8가지, 비·눈·꽃잎·낙엽 |
+| `scripts/sfx.gd` | 효과음과 자연의 소리 |
 | `scripts/music.gd` | 장소와 시간에 따른 배경음악 |
 | `scripts/hud.gd` | 체력, 목표, 지도, 기술, 대화 화면 |
 | `scripts/actor.gd` | 8방향 도트 캐릭터 |
 | `shaders/` | 풀, 잎, 돌, 땅, 물, 캐릭터, 색 보정 |
 | `tools/` | 그림과 지형을 만드는 Python 도구(numpy, pillow 필요) |
 
-`tools`의 순서는 `bake_sprites.py` → `bake_art.py`이고, 지형은 `bake_world.py`, 음악은 `bake_music.py`(ffmpeg 필요)입니다.
+`tools`의 순서는 `bake_sprites.py` → `bake_art.py`이고, 지형은 `bake_world.py`, 소리는 `bake_audio.py`(ffmpeg 필요), 캐릭터 예시는 `bake_characters.py`입니다. 음원 출처는 [sound/CREDITS.md](sound/CREDITS.md)에 있습니다.
 
 ## 검사
 

@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode specular_disabled;
+render_mode specular_schlick_ggx;
 #include "common.gdshaderinc"
 uniform sampler2D surface : filter_linear, repeat_disable;
 varying vec3 wp;
@@ -14,5 +14,11 @@ void fragment() {
 	if (big > 0.95) d = vec3(0.27, 0.24, 0.2) * (0.75 + 0.5 * h);
 	if (wp.y < -0.25) d = mix(d, vec3(0.5, 0.4, 0.24), smoothstep(-0.25, -0.5, wp.y));
 	ALBEDO = mix(g, d, step(0.45, s.r + (h - 0.5) * 0.35));
-	ROUGHNESS = 1.0;
+	float soil = step(0.45, s.r + (h - 0.5) * 0.35);
+	g = mix(g, dot(g, vec3(0.3, 0.6, 0.1)) * vec3(1.7, 0.95, 0.35), season.z * 0.8); g = mix(g, dot(g, vec3(0.3, 0.6, 0.1)) * vec3(1.15, 1.0, 0.72), season.w * 0.8); ALBEDO = mix(g, d, soil);
+	float puddle = smoothstep(0.60, 0.66, vn(wp.xz * 0.55 + 20.0)) * soil * sky.x; // 젖은 땅과 물웅덩이
+	ALBEDO *= 1.0 - sky.x * 0.34; ALBEDO = mix(ALBEDO, vec3(0.16, 0.25, 0.33), puddle * 0.75);
+	float drift = vn(wp.xz * 0.35 + 5.0) * 0.5 + vn(wp.xz * 1.7) * 0.2 + h * 0.18 - soil * 0.16;
+	if (wp.y > -0.3) ALBEDO = mix(ALBEDO, SNOW * (0.78 + 0.1 * h + 0.3 * vn(wp.xz * 0.5)), step(1.0 - sky.y * 1.02, drift + 0.42));
+	ROUGHNESS = mix(1.0, 0.12, puddle); SPECULAR = mix(0.0, 0.6, puddle);
 }

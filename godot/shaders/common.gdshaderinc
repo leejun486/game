@@ -1,4 +1,7 @@
 global uniform vec3 player_pos;
+global uniform vec4 season; // 봄, 여름, 가을, 겨울의 비중
+global uniform vec4 sky; // 젖음, 쌓인 눈, 바람, 밤
+const vec3 SNOW = vec3(0.50, 0.60, 0.78);
 float h31(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
 float vn(vec2 p) {
 	vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);

@@ -292,7 +292,7 @@ func _trees() -> void:
 		if x < -14: k = 0 if t < 0.35 else 1 if t < 0.6 else 2 if t < 0.93 else 3
 		else: k = 0 if t < 0.2 else 1 if t < 0.28 else 2 if t < 0.5 else 3 if t < 0.84 else 4 if t < 0.9 else 5 if t < 0.97 else 6
 		put.call(k, x, z, _rng.randf_range(0.8, 1.4)); made += 1
-	for i in kinds.size(): var m := _tree(kinds[i]); _scatter(m[0], _solid, lists[i]); _scatter(m[1], _leafy, lists[i])
+	for i in kinds.size(): var m := _tree(kinds[i]); _scatter(m[0], _solid, lists[i]); var lm: ShaderMaterial = _leafy.duplicate(); lm.set_shader_parameter("kind", [0, 0, 1, 2, 1, 3, 0][kinds[i]]); _scatter(m[1], lm, lists[i])
 
 func _rocks() -> void:
 	for v in 3:

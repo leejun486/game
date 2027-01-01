@@ -1,33 +1,34 @@
 class_name Sfx
 extends Node
-## 짧은 효과음을 직접 합성한다.
+## 녹음된 효과음(sound/)을 골라 재생하고, 비·바람·새·벌레·모닥불 소리를 섞는다.
 
 var _bank := {}
 var _pool: Array[AudioStreamPlayer] = []
+var _last := {}
+var _amb := {}
+var want := {} # 배경 소리 이름 -> 크기(0~1)
 
 func _ready() -> void:
-	for i in 10: var p := AudioStreamPlayer.new(); p.volume_db = -8.0; add_child(p); _pool.append(p)
-	_bank = {"shoot": _tone([[620.0, 180.0, 0.16]], 0.35), "hit": _tone([[210.0, 70.0, 0.13]], 0.6), "hurt": _tone([[150.0, 55.0, 0.24]], 0.5), "boom": _tone([[110.0, 28.0, 0.6]], 0.9), "roll": _tone([[320.0, 110.0, 0.18]], 0.3),
-		"quest": _chord([440.0, 587.3, 740.0]), "level": _chord([523.3, 659.3, 784.0, 1046.5]), "read": _chord([659.3, 880.0]), "splash": _tone([[420.0, 130.0, 0.28]], 1.3), "bite": _tone([[700.0, 900.0, 0.07], [900.0, 1200.0, 0.1]], 0.1), "talk": _tone([[520.0, 480.0, 0.05]], 0.0)}
+	for i in 14: var p := AudioStreamPlayer.new(); add_child(p); _pool.append(p)
+	for f in ResourceLoader.list_directory("res://sound"):
+		if not f.ends_with(".ogg"): continue
+		var s: AudioStreamOggVorbis = load("res://sound/" + f); var id := f.get_basename()
+		if id.begins_with("loop_"):
+			s.loop = true; var p := AudioStreamPlayer.new(); p.stream = s; p.volume_linear = 0.0; add_child(p); _amb[id.trim_prefix("loop_")] = p
+		else:
+			var key := id.substr(0, id.rfind("_")); _bank.get_or_add(key, []).append(s)
 
-func play(id: String) -> void:
+func has(id: String) -> bool: return _bank.has(id)
+
+func play(id: String, vol := 1.0) -> void:
+	var list: Array = _bank[id]; var i := randi() % list.size()
+	if list.size() > 1 and i == int(_last.get(id, -1)): i = (i + 1) % list.size() # 같은 소리가 연달아 나지 않게
+	_last[id] = i
 	for p in _pool:
-		if not p.playing: p.stream = _bank[id]; p.pitch_scale = randf_range(0.95, 1.05); p.play(); return
+		if not p.playing: p.stream = list[i]; p.pitch_scale = randf_range(0.93, 1.07) if id not in ["quest", "level"] else 1.0; p.volume_linear = vol; p.play(); return
 
-func _wav(s: PackedFloat32Array) -> AudioStreamWAV:
-	var b := PackedByteArray(); b.resize(s.size() * 2)
-	for i in s.size(): b.encode_s16(i * 2, int(clampf(s[i], -1.0, 1.0) * 26000.0))
-	var w := AudioStreamWAV.new(); w.format = AudioStreamWAV.FORMAT_16_BITS; w.mix_rate = 22050; w.data = b; return w
-
-func _tone(parts: Array, grit: float) -> AudioStreamWAV:
-	var s := PackedFloat32Array()
-	for q: Array in parts:
-		var n := int(q[2] * 22050); var ph := 0.0; var lp := 0.0
-		for i in n: var t := float(i) / n; ph += TAU * q[0] * pow(q[1] / q[0], t) / 22050.0; lp = lerpf(lp, randf_range(-1, 1), 0.35); s.append((sin(ph) * 0.6 + lp * grit) * pow(1.0 - t, 2.2))
-	return _wav(s)
-
-func _chord(notes: Array) -> AudioStreamWAV:
-	var s := PackedFloat32Array(); s.resize(int((notes.size() * 0.1 + 0.9) * 22050))
-	for k in notes.size():
-		for i in int(0.85 * 22050): var t := i / 22050.0; s[int(k * 2205) + i] += (sin(TAU * notes[k] * t) + 0.35 * sin(TAU * notes[k] * 2.0 * t) * exp(-t * 6.0)) * exp(-t * 5.0) * 0.28
-	return _wav(s)
+func step(dt: float) -> void:
+	for id: String in _amb:
+		var p: AudioStreamPlayer = _amb[id]; var w: float = want.get(id, 0.0); var v := move_toward(p.volume_linear, w, dt * 0.6); p.volume_linear = v
+		if v > 0.001 and not p.playing: p.play()
+		elif v <= 0.001 and p.playing: p.stop()

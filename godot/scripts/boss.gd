@@ -43,7 +43,7 @@ func fell() -> void: _clear(); g.fx.burst(e.a.position + Vector3.UP * 1.2, 120, 
 func tick(dt: float) -> void:
 	var a: Actor = e.a; var to := Vector2(g.pos.x - e.p.x, g.pos.z - e.p.z); var d := to.length(); _t += dt; e.t += dt; var col := int(e.t * 1.6) % 2; var half: bool = e.hp < e.d.hp * 0.5
 	if _state == "sleep":
-		if d < 13.0 and g.dead <= 0.0: _state = "chase"; _rest = 1.2; g.hud.toast("등성이의 주인, 바람뿔"); g.sfx.play("boom")
+		if d < 13.0 and g.dead <= 0.0: _state = "chase"; _rest = 1.2; g.hud.toast("등성이의 주인, 바람뿔"); g.sfx.play("roar")
 	elif g.dead > 0.0 or Vector2(g.pos.x, g.pos.z).distance_to(HOME) > 30.0: reset()
 	match _state:
 		"chase":

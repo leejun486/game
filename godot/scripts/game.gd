@@ -47,7 +47,7 @@ var talk_name := ""; var talk_lines: Array = []; var talk_ask := false; var help
 var mobs: Array[Dictionary] = []
 var autotest := false
 
-var world: World; var hud: Hud; var fx: Fx; var sfx: Sfx; var hero: Actor; var folk: Folk; var boss: Boss; var craft := Craft.new(); var music: Music; var cam: Camera3D; var sun: DirectionalLight3D; var env: Environment; var attr: CameraAttributesPractical; var grade: ShaderMaterial
+var world: World; var hud: Hud; var fx: Fx; var sfx: Sfx; var hero: Actor; var folk: Folk; var boss: Boss; var craft := Craft.new(); var weather := Weather.new(); var music: Music; var cam: Camera3D; var sun: DirectionalLight3D; var env: Environment; var attr: CameraAttributesPractical; var grade: ShaderMaterial
 var _look := Vector3.INF; var _speed := 0.0; var _shoot := 0.0; var _dash := 0.0; var _dir := Vector3.ZERO; var _hurt := 0.0; var _shake := 0.0; var _time := 0.0; var _walk := 0.0; var _save_t := 0.0; var _mote := 0.0; var _fire := 0.0; var _drag := false; var _mouse_used := false; var _talk_done := Callable()
 var _shots: Array[Dictionary] = []; var _rains: Array[Dictionary] = []; var _falling: Array[MeshInstance3D] = []; var _arrow: ArrayMesh; var _arrow_mat: StandardMaterial3D; var _fire_mat: StandardMaterial3D
 
@@ -63,7 +63,7 @@ func _ready() -> void:
 	_stage(); world = World.new(); add_child(world); world.build()
 	fx = Fx.new(); add_child(fx); sfx = Sfx.new(); add_child(sfx)
 	hero = Actor.new().setup("hero", Vector2i(64, 64), 0.036); add_child(hero)
-	folk = Folk.new(); add_child(folk); folk.setup(self); add_child(craft); craft.setup(self); music = Music.new(); add_child(music)
+	folk = Folk.new(); add_child(folk); folk.setup(self); add_child(craft); craft.setup(self); add_child(weather); weather.setup(self); music = Music.new(); add_child(music)
 	for kind: String in SPAWNS:
 		for p: Vector2 in SPAWNS[kind]: _spawn(kind, p)
 	_arrow = _make_arrow()
@@ -92,7 +92,7 @@ func _make_arrow() -> ArrayMesh:
 func save() -> void:
 	if autotest and save_path == "user://save2.json": return
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
-	if f: f.store_string(JSON.stringify({"lv": lv, "xp": xp, "gold": gold, "hp": hp, "mp": mp, "step": step, "count": count, "read": read, "hour": hour, "day": day, "bow": bow, "potions": potions, "side": side, "craft": craft.data(), "x": pos.x, "z": pos.z}))
+	if f: f.store_string(JSON.stringify({"lv": lv, "xp": xp, "gold": gold, "hp": hp, "mp": mp, "step": step, "count": count, "read": read, "hour": hour, "day": day, "bow": bow, "potions": potions, "side": side, "craft": craft.data(), "weather": weather.data(), "x": pos.x, "z": pos.z}))
 
 func _load() -> void:
 	if not FileAccess.file_exists(save_path): return
@@ -100,7 +100,7 @@ func _load() -> void:
 	if not d is Dictionary: return
 	lv = int(d.get("lv", 1)); xp = int(d.get("xp", 0)); gold = int(d.get("gold", 0)); hp = maxf(1.0, d.get("hp", 120.0)); mp = d.get("mp", 60.0); step = clampi(int(d.get("step", 0)), 0, QUEST.size() - 1); count = int(d.get("count", 0)); hour = d.get("hour", 10.5); day = int(d.get("day", 1)); pos = Vector3(d.get("x", START.x), 0, d.get("z", START.z))
 	for i: Variant in d.get("read", []): read.append(int(i))
-	craft.restore(d.get("craft", {})); fresh = false; bow = int(d.get("bow", 0)); potions = int(d.get("potions", 0))
+	craft.restore(d.get("craft", {})); weather.g = self; weather.restore(d.get("weather", {})); fresh = false; bow = int(d.get("bow", 0)); potions = int(d.get("potions", 0))
 	for id: String in side:
 		var q: Dictionary = d.get("side", {}).get(id, {}); side[id] = {"s": int(q.get("s", 0)), "got": (q.get("got", []) as Array).map(func(v: Variant) -> int: return int(v))}
 
@@ -112,6 +112,8 @@ func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and not e.echo:
 		var k: Key = e.physical_keycode
 		if k == KEY_F1: help_open = not help_open; return
+		if k == KEY_F2: weather.cycle_season(); return
+		if k == KEY_F3: weather.cycle_weather(); return
 		if k == KEY_ESCAPE and help_open: help_open = false; return
 		if k == KEY_F11: DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN); return
 		if not started:
@@ -217,6 +219,7 @@ func damage(e: Dictionary, mul: float) -> void:
 	elif e.state == "idle": e.state = "chase"
 	hud.pop(top, str(n) + ("!" if crit else ""), Color("#ffc93c") if crit else Color.WHITE); fx.burst(e.a.position + Vector3.UP * 0.7, 7, "#a0764f" if e.kind == "boar" else "#ff8b6b"); sfx.play("hit")
 	if e.hp > 0.0: return
+	sfx.play("coin", 0.7)
 	e.dead = 0.01; var g := randi_range(e.d.gold[0], e.d.gold[1]); gold += g; hud.pop(top + Vector3.UP * 0.5, "+%d" % g, Color("#ffe08a")); fx.burst(e.a.position + Vector3.UP * 0.5, 18, "#ffd35c", {"glow": 1.8, "up": 4.0}); gain_xp(e.d.xp)
 	if e.kind == "ram": boss.fell()
 	craft.drop(e.kind, top + Vector3.UP)
@@ -308,7 +311,7 @@ func _process(dt: float) -> void:
 func tick(dt: float) -> void:
 	_time += dt
 	if not help_open: _play(dt)
-	_sky(); _camera(dt)
+	weather.tick(dt); sfx.step(dt); _sky(); _camera(dt)
 	fx.step(dt); hud.step(dt)
 	grade.set_shader_parameter("night", night); grade.set_shader_parameter("hurt", _hurt)
 
@@ -334,7 +337,9 @@ func _play(dt: float) -> void:
 		var d := Vector2(pos.x - e.p.x, pos.z - e.p.z); var r: float = e.d.r + 0.25
 		if d.length() < r and d.length() > 0.01: d = d.normalized() * (r - d.length()); pos.x += d.x; pos.z += d.y
 	hero.position = Vector3(pos.x, lerpf(hero.position.y, world.floor_y(pos.x, pos.z), minf(1.0, dt * 14.0)), pos.z); RenderingServer.global_shader_parameter_set("player_pos", hero.position)
-	_walk += dt * 10.5 * _speed; hero.facing = face; var col := int(_time * 1.6) % 2
+	var was := floori(_walk / 3.0); _walk += dt * 10.5 * _speed
+	if floori(_walk / 3.0) != was and _dash <= 0.0: sfx.play(_ground(), 0.8)
+	hero.facing = face; var col := int(_time * 1.6) % 2
 	if dead > 0.0: col = 11
 	elif _dash > 0.0: col = 10 + int((0.3 - _dash) / 0.3 * 3.99)
 	elif _shoot > 0.0: col = 9 if _shoot > 0.55 else 8
@@ -345,8 +350,15 @@ func _play(dt: float) -> void:
 	if Input.is_physical_key_pressed(KEY_SPACE): attack(true)
 	if step == 6 and boss == null: _spawn("ram", Boss.HOME); boss = Boss.new(self); boss.e = mobs[-1]; boss.reset()
 	for e in mobs: _mob(e, dt)
-	folk.tick(dt); music.want("boss" if boss and boss.awake() else "night" if night > 0.6 else "village" if Vector2(pos.x, pos.z).distance_to(Village.CENTER) < 17.0 else "day")
+	folk.tick(dt); music.want("boss" if boss and boss.awake() else "night" if night > 0.6 else "village" if Vector2(pos.x, pos.z).distance_to(Village.CENTER) < 17.0 else ["spring", "summer", "autumn", "winter"][weather.season()])
 	_arrows(dt); _ambient(dt); world.thin(pos)
+
+## 발밑에 맞는 발소리
+func _ground() -> String:
+	if world._on_dock(pos.x, pos.z): return "step_wood"
+	if weather.cover > 0.5: return "step_snow"
+	if weather.wet > 0.5: return "step_wet"
+	return "step_stone" if Vector2(pos.x, pos.z).length() < 5.7 or world.dirt(pos.x, pos.z) > 0.45 else "step_grass"
 
 func _mob(e: Dictionary, dt: float) -> void:
 	var a: Actor = e.a; e.t += dt
@@ -424,7 +436,7 @@ func _ambient(dt: float) -> void:
 			if randf() < 0.5: fx.burst(c, 1, "#c8ccd0", {"spd": 0.2, "up": 0.9, "g": -0.35, "size": 0.26, "life": 2.6})
 	if _mote > 0.09:
 		_mote = 0.0; var x := pos.x + randf_range(-13, 13); var z := pos.z + randf_range(-14, 6)
-		fx.burst(Vector3(x, world.height(x, z) + randf_range(0.5, 2.5), z), 1, "#c8ff7a" if night > 0.5 else "#fff6d0", {"spd": 0.6, "up": 0.4, "g": -0.05, "size": 0.05, "life": 4.0, "glow": 3.0 if night > 0.5 else 1.3})
+		fx.burst(Vector3(x, world.height(x, z) + randf_range(0.5, 2.5), z), 1, "#c8ff7a" if night > 0.5 and weather.mix.w < 0.5 else "#fff6d0", {"spd": 0.6, "up": 0.4, "g": -0.05, "size": 0.05, "life": 4.0, "glow": 3.0 if night > 0.5 else 1.3})
 	for i in 2: var on := 2.6 if i in read else 1.0 + sin(_time * 2.4) * 0.35; world.glyphs[i].albedo_color = Color(0.25 * on, 0.8 * on, on)
 
 func _sky() -> void:
@@ -434,6 +446,8 @@ func _sky() -> void:
 	env.fog_light_color = fog; env.background_color = fog; sun.light_color = Color(a[2]).lerp(Color(b[2]), k); sun.light_energy = lerpf(a[3], b[3], k); env.ambient_light_color = Color(a[4]).lerp(Color(b[4]), k); env.ambient_light_energy = lerpf(a[5], b[5], k)
 	night = 1.0 - smoothstep(5.2, 7.0, hour) * (1.0 - smoothstep(17.8, 19.3, hour))
 	var from := Vector3(-25, 42, 14) if night > 0.9 else Vector3(-sin((clampf((hour - 6.0) / 12.5, 0, 1) - 0.5) * 1.7) * 38.0 - 24.0, 42, 9)
+	if night <= 0.9: from.y = lerpf(20.0, 44.0, sin(clampf((hour - 5.5) / 13.5, 0.0, 1.0) * PI)) # 아침저녁에는 그림자가 길다
+	env.ambient_light_energy *= 1.0 - night * 0.22; weather.tint(env, sun)
 	sun.look_at_from_position(from, Vector3.ZERO)
 	var f := 0.9 + sin(_time * 11.0) * 0.06 + sin(_time * 17.3) * 0.05
 	for l in world.lamps: l.light_energy = (0.35 + night * 5.5) * f; l.visible = l.position.distance_to(hero.position) < 45.0

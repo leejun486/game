@@ -106,8 +106,8 @@ func _map_marks() -> void:
 	# 시계
 	var w := Vector2(size.x - 306, 288); var day_c := Color("#6fb0e0").lerp(Color("#1c2a58"), game.night); _over.draw_circle(w, 62, day_c); _over.draw_circle(w + Vector2(0, 62 * 0.1), 52, Color(day_c.lightened(0.2), 0.5)); _over.draw_texture(_tex.ui_clock, w - Vector2(78, 78)); var sun_c := Color("#ffd35c") if game.night < 0.5 else Color("#eef3ff"); _over.draw_circle(w + Vector2(0, -32), 12, INK); _over.draw_circle(w + Vector2(0, -32), 10, sun_c)
 	if game.night >= 0.5: _over.draw_circle(w + Vector2(5, -35), 8, day_c)
-	_mid(_over, _bold, w + Vector2(0, 12), "%02d:%02d" % [int(game.hour), int(fmod(game.hour, 1.0) * 6) * 10], 24, CREAM); _mid(_over, _small, w + Vector2(0, 38), "%d일째" % game.day, 20, CREAM)
-	_over.draw_texture(_tex.ui_plate, Vector2(size.x - 284, 330)); _mid(_over, _small, Vector2(size.x - 150, 361), _region, 20, CREAM)
+	_mid(_over, _bold, w + Vector2(0, 12), "%02d:%02d" % [int(game.hour), int(fmod(game.hour, 1.0) * 6) * 10], 24, CREAM); _mid(_over, _small, w + Vector2(0, 38), game.weather.date(), 20, CREAM)
+	_over.draw_texture(_tex.ui_plate, Vector2(size.x - 284, 330)); _mid(_over, _small, Vector2(size.x - 150, 361), "%s · %s" % [_region, game.weather.title()], 20, CREAM)
 
 func _world_marks() -> void:
 	var cam := game.cam
@@ -132,7 +132,7 @@ func _draw_title(a: float) -> void:
 	_mid(_over, _bold, c + Vector2(0, 260), "클릭하거나 Enter를 눌러 시작", 36, Color(1.0, 0.9, 0.65, a * (0.7 + 0.3 * sin(_t * 3.0)))); _mid(_over, _small, c + Vector2(0, 310), "WASD 이동 · 클릭 공격 · F1 조작 안내 · F11 전체 화면", 20, Color(CREAM, a))
 
 func _draw_help() -> void:
-	_over.draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.5)); var r := Rect2(size / 2 - Vector2(340, 272), Vector2(680, 544)); _over.draw_style_box(_panel, r); _txt(_over, _bold, r.position + Vector2(48, 66), "조작 안내", 36, Color("#ffd98a")); var y := 120.0
-	for q: Array in [["W A S D", "이동"], ["Shift", "구르기 (공격을 피할 수 있음)"], ["왼쪽 클릭", "활쏘기 (누르고 있으면 연사)"], ["Space", "가까운 적 쏘기"], ["Q · R · T", "세 갈래 화살 · 불화살 · 화살비"], ["E", "말 걸기, 낚시, 요리, 채집"], ["1 · 2 · I", "물약 · 요리 먹기 · 가방"], ["오른쪽 드래그", "시점 회전"], ["휠 · F11", "확대 · 전체 화면"]]:
+	_over.draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.5)); var r := Rect2(size / 2 - Vector2(340, 294), Vector2(680, 588)); _over.draw_style_box(_panel, r); _txt(_over, _bold, r.position + Vector2(48, 66), "조작 안내", 36, Color("#ffd98a")); var y := 120.0
+	for q: Array in [["W A S D", "이동"], ["Shift", "구르기 (공격을 피할 수 있음)"], ["왼쪽 클릭", "활쏘기 (누르고 있으면 연사)"], ["Space", "가까운 적 쏘기"], ["Q · R · T", "세 갈래 화살 · 불화살 · 화살비"], ["E", "말 걸기, 낚시, 요리, 채집"], ["1 · 2 · I", "물약 · 요리 먹기 · 가방"], ["오른쪽 드래그", "시점 회전"], ["휠 · F11", "확대 · 전체 화면"], ["F2 · F3", "계절 · 날씨 바꿔 보기"]]:
 		_txt(_over, _bold, r.position + Vector2(48, y), q[0], 24, BRASS); _txt(_over, _bold, r.position + Vector2(240, y), q[1], 24, CREAM); y += 43.0
-	_txt(_over, _small, r.position + Vector2(48, 514), "F1 또는 클릭으로 닫기", 20, Color("#c9b898"))
+	_txt(_over, _small, r.position + Vector2(48, 558), "F1 또는 클릭으로 닫기", 20, Color("#c9b898"))

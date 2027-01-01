@@ -71,7 +71,7 @@ func quick() -> String: var d := dishes(); return d[0] if d else ""
 
 func eat(id: String) -> void:
 	if id == "" or have(id) <= 0: g.hud.toast("먹을 요리가 없습니다"); return
-	add(id, -1); g.sfx.play("read")
+	add(id, -1); g.sfx.play("eat")
 	if id == "burnt": g.hp = minf(g.max_hp(), g.hp + 5.0); g.hud.toast("씁쓸한 맛이 납니다"); return
 	var r: Array = RECIPES[plain(id)]; var fine := id.ends_with("+")
 	if r[3] > 0.0: var t: float = r[3] * (1.5 if fine else 1.0); food = {"id": plain(id), "t": t, "max": t}
@@ -104,7 +104,7 @@ func near() -> Dictionary:
 func use(t: Dictionary) -> void:
 	match t.craft:
 		"cook": mode = "menu"; _pick = 0; _rows.clear(); g.sfx.play("talk"); g.face = atan2(Village.CENTER.x - g.pos.x, Village.CENTER.y - g.pos.z)
-		"plant": garden[str(t.plant.i)] = g.day; add(t.plant.id); g.sfx.play("read"); g.hud.pop(t.plant.n.position + Vector3.UP * 0.5, ITEMS[t.plant.id][0] + " +1", Color("#c8f4a8")); g.fx.burst(t.plant.n.position, 10, "#6a4630", {"up": 2.0}); g.save()
+		"plant": garden[str(t.plant.i)] = g.day; add(t.plant.id); g.sfx.play("pick"); g.hud.pop(t.plant.n.position + Vector3.UP * 0.5, ITEMS[t.plant.id][0] + " +1", Color("#c8f4a8")); g.fx.burst(t.plant.n.position, 10, "#6a4630", {"up": 2.0}); g.save()
 		"fish":
 			if g.side.cook.s == 0: g.hud.toast("낚싯대가 없습니다. 여관 주인 보리에게 물어봅시다"); return
 			_cast()
@@ -115,7 +115,7 @@ func _cast() -> void:
 	for i in 12: # 나루터와 물가를 피해 찌가 떨어질 자리를 찾는다
 		var o := p + d.rotated((i + 1) / 2 * 0.3 * (1 if i % 2 else -1)) * 3.6
 		if o.distance_to(c) < World.POND_R - 2.4 and not g.world._on_dock(o.x, o.y): q = o; break
-	_float_at = Vector3(q.x, World.POND.y + 0.02, q.y); g.face = atan2(q.x - p.x, q.y - p.y); mode = "cast"; _t = 0.0; g.sfx.play("roll")
+	_float_at = Vector3(q.x, World.POND.y + 0.02, q.y); g.face = atan2(q.x - p.x, q.y - p.y); mode = "cast"; _t = 0.0; g.sfx.play("cast")
 
 func _roll_fish() -> String:
 	var r := randf()
@@ -150,8 +150,8 @@ func _next_round() -> void: needle = 0.0; _dir = 1.0; half = 0.11 - round_ * 0.0
 
 func _stop_needle() -> void:
 	if _t < 0.15: return
-	if absf(needle - mark) <= half: good += 1; g.sfx.play("read")
-	else: g.sfx.play("hit")
+	if absf(needle - mark) <= half: good += 1; g.sfx.play("pot")
+	else: g.sfx.play("hit", 0.5)
 	g.fx.burst(Vector3(Village.CENTER.x, 1.4, Village.CENTER.y), 14, "#ffe0a0", {"up": 3.0, "glow": 1.6}); round_ += 1
 	if round_ < 3: _next_round(); return
 	var id := "burnt" if good == 0 else dish + ("+" if good == 3 else ""); add(id); mode = "done"; _t = 0.0; _result = "%s 완성!" % title(id) if good else "태워 버렸습니다"; _catch.frame = ITEMS[plain(id)][1]; g.sfx.play("level" if good == 3 else "quest" if good else "hurt"); g.gain_xp(6 + good * 4)
@@ -206,7 +206,7 @@ func tick(dt: float) -> void:
 	if g.dead > 0.0 and mode != "": cancel()
 	match mode:
 		"cast":
-			if _t > 0.55: mode = "wait"; _wait = randf_range(1.8, 5.5); _t = 0.0; fish = _roll_fish(); g.sfx.play("splash"); g.fx.burst(_float_at, 16, "#d8f4ff", {"up": 2.5, "spd": 1.2})
+			if _t > 0.55: mode = "wait"; _wait = randf_range(1.8, 5.5) * (1.0 - g.weather.rain * 0.4); _t = 0.0; fish = _roll_fish(); g.sfx.play("splash"); g.fx.burst(_float_at, 16, "#d8f4ff", {"up": 2.5, "spd": 1.2})
 		"wait":
 			if _t > _wait: mode = "bite"; _t = 0.0; g.sfx.play("bite"); g.fx.burst(_float_at, 14, "#ffffff", {"up": 2.4, "spd": 1.4})
 		"bite":

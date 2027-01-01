@@ -15,5 +15,7 @@ void fragment() {
 		float ms = vn(q.xz * 0.06 + 40.0) * 0.72 + h31(q + 7.0) * 0.28;
 		if (ms > 0.8) c = mix(vec3(0.07, 0.19, 0.06), vec3(0.14, 0.3, 0.08), h31(q + 3.0));
 	}
-	ALBEDO = c; ROUGHNESS = 0.92; SPECULAR = 0.25;
+	c *= 1.0 - sky.x * 0.25; float sn = wn.y * 0.8 + 0.3 * h31(q + 1.0) - (paving ? 0.22 : 0.0);
+	if (wp.y > -0.35) c = mix(c, SNOW * (0.88 + 0.12 * h31(q)), step(1.3 - sky.y * 0.62, sn + 0.2));
+	ALBEDO = c; ROUGHNESS = mix(0.92, 0.45, sky.x); SPECULAR = 0.25 + sky.x * 0.25;
 }

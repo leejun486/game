@@ -49,6 +49,10 @@ func _run() -> void:
 	print("로딩 %d ms" % Time.get_ticks_msec()); ticks(40)
 	if only == "first":
 		await shot("title"); g.start(); ticks(50); await shot("start"); go(1.5, -1.1); g.face = 2.75; ticks(5); await shot("first"); get_tree().quit(); return
+	if only == "sky":
+		g.start(); g.step = 1; g.weather.set_process(false)
+		for q: Array in [["spring", 0, "clear", 10.5, 1.5, -1.1], ["rain", 0, "rain", 13.0, 44.5, 11.5], ["summer", 1, "clear", 12.0, 16.9, -10.1], ["storm", 1, "storm", 15.0, 1.5, -1.1], ["autumn", 2, "wind", 17.9, 1.5, -1.1], ["fog", 2, "fog", 7.2, 16.9, -10.1], ["winter", 3, "snow", 11.0, 44.5, 11.5], ["night", 3, "clear", 22.0, 16.9, -10.1]]: await _sky_shot(q)
+		get_tree().quit(); return
 	if only == "craft":
 		g.start(); g.step = 1; g.side.cook.s = 1; await _craft_shots(); get_tree().quit(); return
 	if only == "views":
@@ -81,6 +85,7 @@ func _run() -> void:
 	g.save_path = "user://autotest.json"; g.save(); var was := [g.step, g.gold, g.bow, g.potions, g.side.sheep.s, g.side.herb.s, g.side.cook.s, g.craft.data().duplicate(true)]; g.craft.restore({}); g.side.cook.s = 0; g.step = 0; g.gold = 0; g.bow = 0; g.potions = 0; g.side.sheep.s = 0; g.side.herb.s = 0; g._load(); DirAccess.remove_absolute(g.save_path); g.save_path = "user://save2.json"; check("저장하고 이어하기", was.slice(0, 7) == [g.step, g.gold, g.bow, g.potions, g.side.sheep.s, g.side.herb.s, g.side.cook.s] and was[7].bag == g.craft.bag and was[7].dex == g.craft.dex and was[7].garden == g.craft.garden)
 	go(13, -8.6); check("나루터 위에 섬", absf(g.hero.position.y - 0.27) < 0.03); go(21, -11); check("물에 들어가지 않음", Vector2(g.pos.x - 21, g.pos.z + 11).length() > 8.0)
 	go(44.8, -4.4); check("집 안으로 못 들어감", Vector2(g.pos.x - 44.8, g.pos.z + 4.4).length() > 2.0)
+	_seasons()
 	tap(KEY_F1); check("안내 열기", g.help_open); tap(KEY_F1); check("안내 닫기", not g.help_open)
 	print("실패 %d개" % failed); get_tree().quit(1 if failed else 0)
 
@@ -182,3 +187,27 @@ func _craft_shots() -> void:
 	var c := g.craft; c.bag = {"minnow": 2, "carp": 1, "mush": 2, "meat": 1, "carrot": 3, "radish": 2, "stew+": 1, "grill": 2}; c.dex = {"minnow": 14, "carp": 61}; g.hour = 10.5
 	go(DOCK_END.x, DOCK_END.y); tap(KEY_E); ticks(40); await shot("c_wait"); c.fish = "carp"; c._t = 99.0; ticks(5); await shot("c_bite"); tap(KEY_E); ticks(20); await shot("c_reel"); c._caught(); ticks(25); await shot("c_show"); ticks(90)
 	go(44, 10.2); tap(KEY_E); ticks(20); await shot("c_menu"); tap(KEY_S); tap(KEY_S); tap(KEY_E); ticks(20); await shot("c_cook"); c.cancel(); c.eat("stew+"); ticks(70); tap(KEY_I); ticks(5); await shot("c_bag"); tap(KEY_I); go(50, 17.4); await shot("c_garden")
+
+func _sky_shot(q: Array) -> void:
+	var w := g.weather; w.shift = q[1]; w.change(q[2]); w.left = 99.0; g.hour = q[3]; w.cover = 1.0 if q[1] == 3 else 0.0; w.wet = 1.0 if q[2] in ["rain", "storm"] else 0.0; go(q[4], q[5]); g.hour = q[3]
+	for i in 4: w._apply(9.0)
+	w.cover = 1.0 if q[1] == 3 else 0.0; ticks(20); await shot("w_" + q[0])
+
+func _seasons() -> void:
+	var w := g.weather; var day0 := g.day; var names := []
+	for d in 12: g.day = d + 1; names.append(w.season())
+	check("사흘마다 계절이 바뀜", names == [0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3]); var ok := true; var met := {}
+	for s in 4:
+		g.day = s * 3 + 1
+		for i in 60: w.change(); ok = ok and Weather.ODDS[s].has(w.kind); met[w.kind] = true
+	check("계절에 맞는 날씨 8가지", ok and met.size() == 8); g.day = 4; w.change("storm"); w.left = 9.0; var bolts := 0; var was := 0.0
+	for i in 1200: ticks(1); bolts += int(w.bolt > was); was = w.bolt
+	check("비에 젖고 번개 %d번" % bolts, w.wet > 0.9 and w.rain > 0.9 and bolts >= 2 and g.sfx.want.rain > 0.9); g.day = 10; w.change("snow"); w.left = 9.0; ticks(900); var pressed := g._ground(); check("눈이 쌓이고 눈 밟는 소리", w.cover > 0.9 and pressed in ["step_snow", "step_wood"] and w.mix.w > 0.99)
+	w.left = 0.001; ticks(3); check("시간이 지나면 날씨가 바뀜", w.kind != "snow" and w.left > 2.0); w.change("blizzard"); var d := w.data(); w.restore({}); w.restore(d); check("날씨 저장", w.kind == "blizzard"); g.day = day0
+	var miss := []
+	for f in DirAccess.get_files_at("res://scripts"):
+		if not f.ends_with(".gd"): continue
+		var re := RegEx.create_from_string("sfx\\.play\\(\"(\\w+)\"")
+		for m in re.search_all(FileAccess.get_file_as_string("res://scripts/" + f)):
+			if not g.sfx.has(m.get_string(1)): miss.append(m.get_string(1))
+	check("쓰는 효과음이 모두 있음 %s" % [miss], miss.is_empty() and g.sfx._amb.size() == 7)

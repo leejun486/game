@@ -86,9 +86,9 @@ func near() -> Dictionary:
 func use(t: Dictionary) -> void:
 	if t.has("npc"): _talk(t.npc)
 	elif t.has("herb"):
-		g.side.herb.got.append(t.herb.i); g.sfx.play("read"); g.fx.burst(t.herb.n.position + Vector3.UP * 0.4, 16, "#8dffe0", {"glow": 1.8, "up": 2.5}); _progress("herb")
+		g.side.herb.got.append(t.herb.i); g.sfx.play("pick"); g.fx.burst(t.herb.n.position + Vector3.UP * 0.4, 16, "#8dffe0", {"glow": 1.8, "up": 2.5}); _progress("herb")
 	elif t.has("beast"):
-		var b: Dictionary = t.beast; g.face = atan2(b.p.x - g.pos.x, b.p.z - g.pos.z); b.love = 2.0; b.goal = null; g.sfx.play("talk")
+		var b: Dictionary = t.beast; g.face = atan2(b.p.x - g.pos.x, b.p.z - g.pos.z); b.love = 2.0; b.goal = null; g.sfx.play("dog" if b == _dog else "sheep")
 		for i in 3: g.hud.pop(b.a.position + Vector3(randf_range(-0.4, 0.4), 0.8 + i * 0.25, 0), "♥", Color("#ff8a9c"))
 		if b != _dog and g.side.sheep.s == 1 and _is_lost(b):
 			g.side.sheep.got.append(b.lost); g.fx.burst(b.a.position + Vector3.UP * 0.5, 20, "#ffffff", {"up": 3.0}); b.home = Village.PEN.get_center() + Vector2(b.lost - 1, 0); b.p = Vector3(b.home.x, 0, b.home.y); g.hud.toast("양이 우리로 돌아갔습니다"); _progress("sheep")
@@ -99,7 +99,7 @@ func _progress(id: String) -> void:
 	g.save()
 
 func _give(id: String, coin: int, xp: int, extra: String) -> void:
-	g.side[id].s = 3; g.gold += coin; g.gain_xp(xp); g.sfx.play("level"); g.hud.toast("부탁 완료! 금화 %d닢%s" % [coin, extra]); g.save()
+	g.side[id].s = 3; g.gold += coin; g.gain_xp(xp); g.sfx.play("coin"); g.sfx.play("level"); g.hud.toast("부탁 완료! 금화 %d닢%s" % [coin, extra]); g.save()
 
 func _talk(id: String) -> void:
 	var who: String = PEOPLE[id][0]; var a: Actor = _actors[id]; g.face = atan2(a.position.x - g.pos.x, a.position.z - g.pos.z)
@@ -117,14 +117,14 @@ func _talk(id: String) -> void:
 			if g.bow >= 5: g.say(who, ["더 벼릴 데가 없군. 내 평생 가장 좋은 활이야."])
 			else: g.say(who, ["활을 %d단계로 벼려 줄까? 위력이 15%% 오르고, 금화 %d닢이 드네." % [g.bow + 1, cost]], func() -> void:
 				if g.gold < cost: g.hud.toast("금화가 부족합니다"); return
-				g.gold -= cost; g.bow += 1; g.sfx.play("hit"); g.sfx.play("level"); g.hud.toast("활이 %d단계가 되었습니다" % g.bow); g.fx.burst(g.hero.position + Vector3.UP, 26, "#ffc860", {"glow": 2.2, "up": 4.0}); g.save(), true)
+				g.gold -= cost; g.bow += 1; g.sfx.play("pot"); g.sfx.play("level"); g.hud.toast("활이 %d단계가 되었습니다" % g.bow); g.fx.burst(g.hero.position + Vector3.UP, 26, "#ffc860", {"glow": 2.2, "up": 4.0}); g.save(), true)
 		"dalrae":
 			match int(g.side.herb.s):
 				0: g.say(who, ["어머, 손님! 물약을 만들 바람풀이 똑 떨어졌지 뭐예요.", "물거울 못 둘레에 푸르게 빛나는 풀이에요. 다섯 포기만 캐다 주실래요?"], func() -> void: g.side.herb.s = 1; g.sfx.play("quest"); g.hud.toast("부탁을 받았습니다"); g.save())
 				2: g.say(who, ["이 향기! 틀림없는 바람풀이네요. 약속한 값에 물약도 얹어 드릴게요."], func() -> void: g.potions += 3; _give("herb", 70, 45, ", 물약 3병"))
 				_: g.say(who, ["물약 한 병에 금화 15닢이에요. 하나 드릴까요?"], func() -> void:
 					if g.gold < 15: g.hud.toast("금화가 부족합니다"); return
-					g.gold -= 15; g.potions += 1; g.sfx.play("read"); g.hud.toast("물약을 샀습니다 (1번 키로 마시기)"); g.save(), true)
+					g.gold -= 15; g.potions += 1; g.sfx.play("coin"); g.hud.toast("물약을 샀습니다 (1번 키로 마시기)"); g.save(), true)
 		"sori":
 			match int(g.side.sheep.s):
 				0: g.say(who, ["흑, 우리 문을 열어 뒀더니 양 세 마리가 나가 버렸어!", "두 마리는 서쪽 길 아래 풀밭에, 한 마리는 못 건너편에서 봤어. 찾으면 쓰다듬어 줘. 그럼 집으로 올 거야."], func() -> void: g.side.sheep.s = 1; g.sfx.play("quest"); g.hud.toast("부탁을 받았습니다"); g.save())

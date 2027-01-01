@@ -17,6 +17,11 @@ void fragment() {
 	c = mix(c, vec3(0.75, 0.93, 1.0), glint * 0.85);
 	float foam = step(thick, 0.07 + 0.05 * vn(q * 3.0 + TIME * 0.4));
 	c = mix(c, vec3(0.6, 0.85, 0.85), foam * 0.6);
+	float n = sky.w; c *= mix(1.0, 0.42, n); // 밤에는 어둡고 달과 별이 비친다
+	vec2 sp = floor(wp.xz * 9.0); c += vec3(0.75, 0.85, 1.0) * step(0.9965, h31(vec3(sp, 2.0))) * n * (0.5 + 0.5 * sin(TIME * 2.0 + sp.x));
+	float md = length((q - vec2(23.0, -13.5)) * vec2(1.0, 1.5)) + (vn(q * vec2(0.9, 4.0) + TIME * 0.5) - 0.5) * 0.9; c += vec3(0.8, 0.86, 0.95) * step(md, 0.95) * n * 0.9;
+	vec2 rc = floor(wp.xz * 1.6); float rh = h31(vec3(rc, floor(TIME * 1.6 + h31(vec3(rc, 1.0))))); float rr = length(fract(wp.xz * 1.6) - 0.5) - fract(TIME * 1.6 + h31(vec3(rc, 1.0))) * 0.45; c += vec3(0.35) * step(abs(rr), 0.035) * step(rh, sky.x * 0.75) * step(0.02, sky.x) * (1.0 - n * 0.6); // 빗방울 동심원
+	float edge = length(wp.xz - vec2(21.0, -11.0)) + (vn(wp.xz * 0.8) - 0.5) * 2.6; float ice = step(8.6 - season.w * 3.0, edge) * step(0.3, season.w); c = mix(c, vec3(0.62, 0.78, 0.88) * (0.85 + 0.2 * vn(q * 3.0)) * mix(1.0, 0.35, n), ice * 0.9); // 겨울 못가의 얼음
 	ALBEDO = c; ALPHA = mix(0.72, 0.97, smoothstep(0.0, 0.4, thick));
 	ROUGHNESS = 0.35; SPECULAR = 0.3; EMISSION = c * 0.06;
 }
