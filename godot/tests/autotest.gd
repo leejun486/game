@@ -14,8 +14,8 @@ func _ready() -> void:
 		if a.begins_with("--only="): only = a.substr(7)
 	seed(5); _run.call_deferred()
 
-func check(name: String, ok: bool) -> void:
-	print(("통과  " if ok else "실패  ") + name)
+func check(name: String, ok: bool, more := "") -> void:
+	print(("통과  " if ok else "실패  ") + name + ("" if ok or more == "" else "  (%s)" % more))
 	if not ok: failed += 1
 
 func ticks(n: int) -> void:
@@ -63,6 +63,8 @@ func _run() -> void:
 	if only == "fresh": _fresh(); return
 	if only.begins_with("grove"): await _grove_shots(); get_tree().quit(); return
 	if only.begins_with("deep"): await _deep_shots(); get_tree().quit(); return
+	if only == "spell": _spells(); get_tree().quit(1 if failed > 0 else 0); return
+	if only == "magic": await _magic_shots(); get_tree().quit(); return
 	if only == "favors": await _favor_shots(); get_tree().quit(); return
 	if only == "gear": await _gear_shots(); get_tree().quit(); return
 	if only == "pick":
@@ -536,3 +538,95 @@ func _oak(i: int) -> void:
 		if g.treant: g.treant.e.dead = 0.0; g.treant.reset(); g.treant.e.a.visible = true; g.treant.e.a.scale = Vector3.ONE
 		line += " " + _duel(Vector2(460, -23), 16) + "(물약 %d)" % (2 - g.potions); wins += int(g.step == 17)
 	check("보스전 %s%s" % [g.kit().name, line], wins >= 2)
+
+# ── 원소 마법 ─────────────────────────────────
+func _yard(x: float, z: float) -> void: # 연습터를 처음 상태로 돌려놓는다
+	var m := g.magic; g.field._blank(); g.field._puff.clear(); m.jets.clear(); m.drops.clear(); m.lines.clear(); g.mp = 999.0
+	for q in m.props: if q.kind == "fence": q.push = 0.0; q.ice = 0.0; if q.broken: m._raise(q)
+	for w in m.whirls: if w.node: w.node.queue_free()
+	m.whirls.clear()
+	for b in m.blades: b.n.queue_free()
+	m.blades.clear(); for q in m.spikes: q.t = q.life
+	for r in m.rocks: r.t = 9.0
+	for k: String in m.cds: m.cds[k] = 0.0
+	for e in g.mobs: if e.kind == "moss": e.dead = 0.0; e.hp = 9999.0; e.p = Vector3(e.home.x, 0, e.home.y); e.froze = 0.0; e.daze = 0.0; e.burn = 0.0; e.k = Vector3.ZERO; e.air = 0.0; e.flood = 0.0; e.a.lift(0.0); e.a.visible = true; e.a.scale = Vector3.ONE; e.state = "idle"; e.goal = null; e.wait = 99.0
+	g.dead = 0.0; g.hp = 999.0; g.pos = Vector3(x, 0, z); g._look = Vector3.INF; ticks(2)
+
+func _cast(k: String, big := false) -> void: g.magic.cds[k] = 0.0; g.mp = 999.0; g.magic.cast(k, big)
+
+func _magic_shots() -> void:
+	g.start(); g.step = 8; g.lv = 9; g.weather.set_process(false); g.hour = 10.5; g.hud._toast_t = 0.0; ticks(2)
+	_yard(46.1, 31.0); ticks(60); await shot("g_yard"); _cast("water"); ticks(38); await shot("g_water_wall")
+	_yard(50.5, 32.6); g.magic.smash(g.magic.props[1], Vector2.UP); ticks(60); _cast("ice"); ticks(40); await shot("g_ice")
+	_yard(53, 33.5); _cast("fire"); ticks(42); await shot("g_fire"); ticks(60); await shot("g_fire2"); _cast("wind"); ticks(50); await shot("g_firewhirl")
+	_cast("water"); ticks(46); await shot("g_steam"); ticks(200); await shot("g_after")
+	_yard(50, 34); _cast("water", true); ticks(50); await shot("g_whirl"); _cast("bolt"); ticks(4); await shot("g_whirl_bolt"); ticks(20); _cast("ice"); ticks(40); await shot("g_whirl_ice")
+	_yard(53, 34); _cast("earth"); ticks(45); await shot("g_earth"); _yard(50, 33); _cast("fire", true); ticks(40); await shot("g_blades"); _yard(50, 33); _cast("ice", true); ticks(28); await shot("g_iceblades")
+	_yard(50, 32); _cast("bolt"); ticks(4); await shot("g_bolt")
+	g.hour = 21.5; _yard(51, 33); _cast("fire"); ticks(70); await shot("g_night"); _yard(50, 34); _cast("water", true); ticks(30); _cast("bolt"); ticks(4); await shot("g_night2"); g.hour = 10.5
+	_yard(46, 31); g.weather.rain = 1.0; _cast("water"); ticks(40); _cast("bolt"); ticks(4); await shot("g_rain"); g.weather.rain = 0.0
+
+func _moss(i: int) -> Dictionary: return g.mobs.filter(func(e: Dictionary) -> bool: return e.kind == "moss")[i]
+func _put(i: int, x: float, z: float) -> Dictionary: # 하나만 세워 두고 나머지는 멀리 치운다
+	for j in 6: if j != i: _moss(j).p = Vector3(40 + j, 0, 48)
+	var e := _moss(i); e.p = Vector3(x, 0, z); g.step = 8; return e
+func _sum(layer: PackedFloat32Array, over := 0.3) -> int: return Array(layer).filter(func(v: float) -> bool: return v > over).size()
+
+func _spells() -> void:
+	g.start(); g.step = 8; g.lv = 9; g.weather.set_process(false); g.hour = 10.5; var m := g.magic; var f := g.field; var e: Dictionary
+	# 누르는 법
+	_yard(50, 34); _put(0, 50, 30); var mp := g.mp; key(KEY_3); ticks(3); key(KEY_3, false); check("짧게 누르면 작은 마법", m.jets.size() == 1 and m.whirls.is_empty() and g.mp < mp)
+	_yard(50, 34); key(KEY_3); ticks(40); check("누르는 동안 마법 고리", m._ring.visible and m.whirls.is_empty()); key(KEY_3, false); check("길게 누르면 큰 마법", m.whirls.size() == 1 and m.whirls[0].kind == "water")
+	_yard(50.6, 33); _put(0, 50.6, 24.0); _cast("fire"); ticks(200); check("울타리가 타서 무너짐", m.props[1].broken); g.pos = Vector3(58, 0, 38); ticks(800); check("울타리가 다시 서 있음", not m.props[1].broken)
+	# 물: 벽을 돌아 흐른다
+	_yard(46.1, 30.5); e = _put(0, 46.1, 23.6); g.cam_yaw = 0.0; _cast("water"); var inside := 0
+	for i in 110: ticks(1); for q in m.drops: inside += int(absf(q.p.y - 26.6) < 0.2 and q.p.x > 44.5 and q.p.x < 47.7)
+	check("물이 돌벽을 뚫지 않음", inside == 0, str(inside)); check("물이 벽 옆으로 돌아 뒤에 닿음", f.around(Vector3(46.1, 0, 25.2), 2.4).any(func(k: int) -> bool: return f.wet[k] > 0.3))
+	check("젖은 땅이 남음", _sum(f.wet) > 60, str(_sum(f.wet))); var was := _sum(f.wet); ticks(900); check("시간이 지나면 마름", _sum(f.wet) < was / 4)
+	# 울타리와 비
+	_yard(50.6, 31.5); _put(0, 50.6, 24.0); _cast("water"); ticks(110); check("맑은 날 물은 울타리를 못 부숨", not m.props[1].broken, str(m.props[1].push))
+	_yard(50.6, 31.5); g.weather.rain = 1.0; _cast("water"); ticks(110); check("비 오는 날 물은 울타리를 부숨", m.props[1].broken); g.weather.rain = 0.0
+	# 떠내려가는 적
+	_yard(58, 34); e = _put(0, 58, 31); _cast("water"); ticks(14); var early: float = absf(e.p.z - 31); ticks(60); check("물살에 버티다 떠내려감", early < 0.7 and e.p.z < 29.0, "%.2f → %.2f" % [early, e.p.z])
+	# 얼음
+	_yard(58, 34); e = _put(0, 58, 29); _cast("ice"); ticks(60); check("얼음에 적이 얾", e.froze > 0.0); var at: Vector3 = e.p; ticks(8); check("언 적은 못 움직임", e.p.distance_to(at) < 0.01); check("풀과 땅이 얾", f.read(f.ice, Vector3(58, 0, 31)) > 0.5)
+	_yard(50.6, 30.2); _put(0, 50.6, 24.0); _cast("ice"); ticks(60); check("가까운 얼음은 울타리를 부숨", m.props[1].broken)
+	_yard(50.6, 33.6); _put(0, 50.6, 24.0); _cast("ice"); ticks(60); check("먼 얼음은 울타리를 얼리기만", not m.props[1].broken and m.props[1].ice > 0.0)
+	_yard(46.1, 29.0); _put(0, 46.1, 23.6); _cast("ice"); ticks(60); check("얼음이 돌벽에 부서짐", f.read(f.ice, Vector3(46.1, 0, 25.2)) < 0.1)
+	# 불
+	_yard(58, 38); e = _put(0, 58, 29); _cast("fire"); ticks(50); var first := f.burning; ticks(120); check("불이 옆 풀로 번짐", _sum(f.burnt, 0.1) > first * 1.3, "%d → %d" % [first, _sum(f.burnt, 0.1)]); check("적이 불붙음", e.burn > 0.0 or e.hp < 9990.0)
+	f.steams = 0; var hot := f.burning; _cast("water"); ticks(70); check("물이 불을 끄고 김이 남", f.burning < hot and f.steams > 5, "%d → %d, 김 %d" % [hot, f.burning, f.steams])
+	ticks(800); check("불은 저절로 꺼지고 그을음이 남음", f.burning == 0 and _sum(f.burnt, 0.1) > 20, str(f.burning)); check("불 번짐에 한도가 있음", _sum(f.burnt, 0.01) < 900, str(_sum(f.burnt, 0.01))); ticks(2400); check("풀이 다시 자람", _sum(f.burnt, 0.1) == 0 and f.act.is_empty(), str(f.act.size()))
+	_yard(58, 38); _put(0, 58, 29); _cast("water"); ticks(75); f.steams = 0; _cast("fire"); ticks(70); check("물 위에 쏜 불은 김이 되어 식음", f.steams > 3 and f.burning < 12, "김 %d, 불 %d" % [f.steams, f.burning])
+	_yard(58, 38); _cast("fire"); for i in 170: g.weather.rain = 1.0; ticks(1)
+	var rainy := _sum(f.burnt, 0.1); g.weather.rain = 0.0; check("비가 오면 불이 덜 번짐", rainy < first * 2, str(rainy))
+	# 바람
+	_yard(58, 38); _put(0, 58, 29); _cast("fire"); ticks(55); _cast("wind"); check("불에 바람을 쏘면 불 회오리", m.whirls.size() == 1 and m.whirls[0].kind == "fire")
+	_yard(58, 38); _put(0, 58, 29); _cast("wind"); check("그냥 바람은 돌풍", m.whirls.is_empty()); check("풀이 바람에 누움", absf(f.read(f.vz, Vector3(58, 0, 35))) > 0.5)
+	# 회오리 + 번개, 얼음, 깨뜨리기
+	_yard(58, 36); e = _put(0, 58, 31); _cast("water", true); ticks(50); check("회오리가 적을 들어 올림", e.air > 0.3, str(e.air)); var hp: float = e.hp; _cast("bolt"); ticks(20); check("번개가 회오리를 타고 흐름", m.whirls[0].shock > 0.0 and e.hp < hp)
+	_cast("ice"); ticks(40); check("회오리가 얾", m.whirls.size() == 1 and m.whirls[0].froze > 0.0); ticks(30); _cast("earth"); ticks(60); check("언 회오리를 깨뜨림", m.whirls.is_empty())
+	# 땅
+	_yard(58, 38); e = _put(0, 58, 33); var cells := 0
+	for c: Array in g.world._cells.values(): cells += c.size()
+	_cast("earth"); var high := 0.0
+	for i in 60: ticks(1); high = maxf(high, e.get("air", 0.0))
+	check("땅이 갈라지고 바위가 솟음", m.rocks.size() >= 8 and f.read(f.dug, Vector3(58, 0, 33)) > 0.5, str(m.rocks.size())); check("발밑 바위에 적이 튐", high > 0.4, "%.2f" % high); ticks(560); var now := 0
+	for c: Array in g.world._cells.values(): now += c.size()
+	check("바위가 들어가면 길이 다시 열림", m.rocks.is_empty() and now == cells, "%d %d" % [now, cells])
+	# 번개
+	_yard(50, 30); for i in 6: _moss(i).p = Vector3(56 + i * 1.4, 0, 32)
+	_cast("bolt"); check("번개가 옆 적에게 옮겨붙음", range(6).filter(func(i: int) -> bool: return _moss(i).hp < 9999.0).size() == 5)
+	_yard(58, 38); for i in 6: _moss(i).p = Vector3(56 + i, 0, 34 - i % 2)
+	for k in f.around(Vector3(58.5, 0, 33.5), 4.0): f.soak(k, 0.9)
+	ticks(1); _cast("bolt"); check("물에 잠긴 적 모두 감전", range(6).all(func(i: int) -> bool: return _moss(i).hp < 9999.0))
+	# 칼
+	_yard(58, 38); e = _put(0, 58, 32); _cast("fire", true); check("불꽃 칼 일곱 자루", m.blades.size() == 7); ticks(200); check("불꽃 칼이 꽂혀 불이 남", m.blades.is_empty() and e.hp < 9999.0 and _sum(f.burnt, 0.05) > 5); _yard(58, 38); e = _put(0, 58, 32); _cast("ice", true); ticks(160); check("얼음 칼이 깨지며 얼림", m.blades.is_empty() and e.hp < 9999.0 and _sum(f.ice) > 5)
+	# 여덟 명 모두, 다른 지역, 기력
+	for i in 8: g.become(i); _yard(58, 36); _put(0, 58, 31); for k: String in Magic.KINDS: for big: bool in [false, true]: _cast(k, big); ticks(6)
+	check("여덟 명 모두 열두 마법", true); _yard(58, 36); g.mp = 2.0; m.press("fire"); check("기력이 없으면 못 씀", m.held == "")
+	g.become(0)
+	for z: Vector2 in [Deep.START, Grove.START]: go(z.x, z.y); ticks(5); for k: String in Magic.KINDS: for big: bool in [false, true]: _cast(k, big); ticks(50)
+	check("땅속과 뿌리숲에서도 씀", f.origin != Vector2(-80, -80)); go(50, 32); check("돌아오면 땅이 새로 깔림", f.origin == Vector2(-80, -80)); m.clear()
+	var t0 := Time.get_ticks_msec(); _yard(58, 38); for i in 300: f.soak(f.around(Vector3(56, 0, 34), 6.0)[i], 0.9)
+	_cast("fire"); ticks(1); _cast("water", true); ticks(119); print("      마법 계산 %.2f ms/프레임" % ((Time.get_ticks_msec() - t0) / 120.0)); print("실패 %d개" % failed)

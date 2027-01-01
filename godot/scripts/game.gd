@@ -7,6 +7,7 @@ const KINDS := {
 	"mushroom": {"hp": 46, "dmg": 8, "speed": 2.3, "xp": 18, "gold": [4, 11], "r": 0.42, "h": 1.15, "cell": Vector2i(48, 48), "px": 0.033},
 	"boar": {"hp": 105, "dmg": 15, "speed": 3.3, "xp": 38, "gold": [10, 22], "r": 0.6, "h": 1.5, "cell": Vector2i(72, 64), "px": 0.036},
 	"slime": {"hp": 88, "dmg": 14, "speed": 2.2, "xp": 34, "gold": [8, 18], "r": 0.45, "h": 1.15, "cell": Vector2i(48, 48), "px": 0.033, "wild": true},
+	"moss": {"hp": 190, "dmg": 6, "speed": 1.7, "xp": 4, "gold": [0, 2], "r": 0.45, "h": 1.15, "cell": Vector2i(48, 48), "px": 0.036, "art": "slime", "tame": true, "dye": [Color(0.30, 0.72, 0.16), 0.75]},
 	"frog": {"hp": 76, "dmg": 15, "speed": 1.9, "xp": 38, "gold": [10, 20], "r": 0.42, "h": 1.1, "cell": Vector2i(48, 48), "px": 0.034, "wild": true},
 	"bat": {"hp": 54, "dmg": 12, "speed": 4.2, "xp": 30, "gold": [7, 15], "r": 0.36, "h": 1.7, "cell": Vector2i(64, 48), "px": 0.034, "wild": true},
 	"golem": {"hp": 330, "dmg": 27, "speed": 1.5, "xp": 95, "gold": [30, 48], "r": 0.75, "h": 2.5, "cell": Vector2i(80, 80), "px": 0.037, "wild": true},
@@ -74,6 +75,9 @@ var world: World; var hud: Hud; var fx: Fx; var sfx: Sfx; var hero: Actor; var f
 var _look := Vector3.INF; var _speed := 0.0; var _shoot := 0.0; var _dash := 0.0; var _dir := Vector3.ZERO; var _hurt := 0.0; var _shake := 0.0; var _time := 0.0; var _walk := 0.0; var _save_t := 0.0; var _mote := 0.0; var _fire := 0.0; var _drag := false; var _mouse_used := false; var _talk_done := Callable()
 var _shots: Array[Dictionary] = []; var _rains: Array[Dictionary] = []; var _falling: Array[MeshInstance3D] = []; var _arrow: ArrayMesh; var _arrow_mat: StandardMaterial3D; var _fire_mat: StandardMaterial3D
 
+var _high := 0.0
+var field := Field.new(); var magic := Magic.new() # 땅의 상태와 원소 마법
+
 func max_hp() -> float: return roundf((105.0 + lv * 15) * kit().hp) + craft.buff("hp") + gear.stat("hp")
 func max_mp() -> float: return roundf((54.0 + lv * 6) * kit().mp) + gear.stat("mp")
 func kit() -> Dictionary: return Heroes.LIST[who]
@@ -102,10 +106,11 @@ func _ready() -> void:
 	if light: _ease()
 	deep = world.deep; deep.g = self; deep.chests = _chests; deep.plan(); grove = world.grove; grove.g = self; grove.chests = deep.chests; grove.plan(); add_child(world); world.build(); world.add_child(deep); deep.build(self); world.add_child(grove); grove.build(self); foes = Foes.new(self)
 	fx = Fx.new(); add_child(fx); sfx = Sfx.new(); add_child(sfx)
-	hero = Actor.new(); add_child(hero); add_child(arts); arts.g = self; become(who)
+	hero = Actor.new(); add_child(hero); add_child(arts); arts.g = self; add_child(field); field.setup(self); add_child(magic); magic.setup(self); become(who)
 	favors = Favors.new(); folk = Folk.new(); add_child(folk); folk.setup(self); add_child(favors); favors.setup(self); add_child(craft); craft.setup(self); add_child(weather); weather.setup(self); music = Music.new(); add_child(music)
 	for kind: String in SPAWNS:
 		for p: Vector2 in SPAWNS[kind]: _spawn(kind, p)
+	for p: Vector2 in [Vector2(46, 24), Vector2(47.6, 23.4), Vector2(51, 24.6), Vector2(52.6, 23.6), Vector2(54.4, 24.8), Vector2(49.4, 22.6)]: _spawn("moss", p)
 	for kind: String in Deep.SPAWNS:
 		for p: Vector2 in Deep.SPAWNS[kind]: _spawn(kind, p)
 	for kind: String in Grove.SPAWNS:
@@ -119,7 +124,7 @@ func _ready() -> void:
 	if autotest: add_child(load("res://tests/autotest.gd").new())
 
 func become(i: int) -> void:
-	var was := max_hp(); var wm := max_mp(); who = i; pick = i; hero.setup("hero" if i == 0 else "hero_%d" % i, Vector2i.ONE * kit().cell, 0.036); gear.look(); arts.clear(); hp = maxf(1.0, hp * max_hp() / was); mp = mp * max_mp() / wm
+	var was := max_hp(); var wm := max_mp(); who = i; pick = i; hero.setup("hero" if i == 0 else "hero_%d" % i, Vector2i.ONE * kit().cell, 0.036); gear.look(); arts.clear(); magic.clear(); hp = maxf(1.0, hp * max_hp() / was); mp = mp * max_mp() / wm
 
 func _stage() -> void:
 	env = Environment.new(); env.background_mode = Environment.BG_COLOR; env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -162,6 +167,11 @@ func _notification(what: int) -> void:
 
 # ── 입력 ─────────────────────────────────────
 func _unhandled_input(e: InputEvent) -> void:
+	if e is InputEventKey and not e.pressed and e.physical_keycode >= KEY_3 and e.physical_keycode <= KEY_8 and magic.held == Magic.KINDS[e.physical_keycode - KEY_3]: magic.release(); return
+	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_RIGHT and started: # 오른쪽 클릭은 마지막에 쓴 원소
+		if e.pressed: magic.press(magic.last)
+		else: magic.release()
+		return
 	if e is InputEventKey and e.pressed and not e.echo:
 		var k: Key = e.physical_keycode
 		if k == KEY_F1: help_open = not help_open; return
@@ -179,6 +189,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_SHIFT: dash()
 			KEY_1: drink()
 			KEY_2: if not busy(): craft.eat(craft.quick())
+			KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8: magic.press(Magic.KINDS[k - KEY_3])
 			KEY_I, KEY_TAB: craft.toggle_bag()
 			KEY_C: craft.toggle_gear()
 			KEY_A, KEY_LEFT: craft.side(-1)
@@ -311,7 +322,7 @@ func rain(at: Vector3, r: float, mul: float, mesh: Mesh = null, mat: Material = 
 	_rains.append({"at": at, "t": 0.0, "tick": 0.0, "r": r, "mul": mul, "mesh": mesh if mesh else _arrow, "mat": mat if mat else _arrow_mat, "spark": spark, "up": up, "star": mesh != null})
 
 func _spawn(kind: String, at: Vector2) -> void:
-	var d: Dictionary = KINDS[kind]; var a := Actor.new().setup(kind, d.cell, d.px); add_child(a)
+	var d: Dictionary = KINDS[kind]; var a := Actor.new().setup(d.get("art", kind), d.cell, d.px); add_child(a)
 	mobs.append({"kind": kind, "d": d, "a": a, "home": at, "p": world.collide(Vector3(at.x, 0, at.y), d.r), "hp": float(d.hp), "face": randf() * TAU, "t": randf() * 9.0, "state": "idle", "wait": randf() * 3.0, "goal": null, "atk": 0.0, "hit": 0.0, "dead": 0.0, "burn": 0.0, "slow": 0.0, "k": Vector3.ZERO, "mv": 0.0, "boss": null, "once": false, "struck": false, "mark": null, "hide": false})
 
 func damage(e: Dictionary, mul: float, touch := true) -> void:
@@ -469,7 +480,7 @@ func _play(dt: float) -> void:
 		dead -= dt
 		if dead <= 0.0: dead = 0.0; hp = max_hp(); mp = max_mp(); _look = Vector3.INF; pos = Vector3(here().start.x, 0, here().start.y) if here() else HOME if Vector2(pos.x, pos.z).distance_to(Village.CENTER) < 30.0 else START; save()
 	elif started:
-		hp = minf(max_hp(), hp + dt * (0.6 if nearest(9.0) else 3.0)); mp = minf(max_mp(), mp + dt * 3.2)
+		hp = minf(max_hp(), hp + dt * (0.6 if nearest(9.0) else 3.0)); mp = minf(max_mp(), mp + dt * (9.0 if Vector2(pos.x, pos.z).distance_to(Magic.YARD) < 10.0 else 3.2)) # 연습터에서는 기력이 빨리 찬다
 		_save_t += dt
 		if _save_t > 8.0: _save_t = 0.0; save()
 	var v := Vector3.ZERO if busy() else move_input()
@@ -492,7 +503,7 @@ func _play(dt: float) -> void:
 	elif _shoot > 0.0: col = 9 if _shoot > 0.55 else 8
 	elif _speed > 0.1: col = 2 + int(_walk) % 6
 	if craft.pose() >= 0 and dead <= 0.0: col = craft.pose()
-	hero.show_frame(col, cam_yaw); craft.tick(dt); arts.tick(dt); gear.tick(dt)
+	hero.show_frame(col, cam_yaw); craft.tick(dt); arts.tick(dt); magic.tick(dt); field.tick(dt); gear.tick(dt)
 	if started and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT): attack()
 	if Input.is_physical_key_pressed(KEY_SPACE): attack(true)
 	if step == 6 and boss == null: _spawn("ram", Boss.HOME); boss = Boss.new(self); boss.e = mobs[-1]; boss.e.boss = boss; boss.reset()
@@ -522,13 +533,14 @@ func _mob(e: Dictionary, dt: float) -> void:
 		if e.once and e.dead > 1.0: a.queue_free(); mobs.erase(e); return
 		if e.dead > (40.0 if wild else 14.0): e.dead = 0.0; e.hp = float(e.d.hp); e.state = "idle"; e.p = world.collide(Vector3(e.home.x, 0, e.home.y), e.d.r); a.visible = true; a.scale = Vector3.ONE
 		return
-	a.visible = true
+	a.visible = true; if magic.hold(e, dt): return
 	if e.boss: e.boss.tick(dt); return
 	var to := Vector2(pos.x - e.p.x, pos.z - e.p.z); var d := to.length(); var mv := 0.0
 	match e.state:
 		"idle":
 			if e.kind == "wisp": a.lift(0.35 + sin(e.t * 3.0) * 0.12)
 			if e.kind == "bat": a.lift(0.9 + sin(e.t * 4.0) * 0.16)
+			if e.d.has("tame") and e.hp >= e.d.hp: d = 99.0 # 연습터의 이끼 물방울은 먼저 덤비지 않는다
 			if d < (5.5 if e.kind == "golem" else 7.5) and dead <= 0.0 and started and sees(e.p, pos): e.state = "chase"; e.atk = 0.0
 			elif e.kind == "golem" and e.goal == null: pass # 건드리기 전에는 석상인 척한다
 			elif e.goal != null:
@@ -633,10 +645,11 @@ var _lift := 0.0
 func _camera(dt: float) -> void:
 	if not started: cam_yaw = sin(_time * 0.12) * 0.3
 	var want := Vector3(pos.x, hero.position.y + 0.35, pos.z); _look = want if _look == Vector3.INF else _look.lerp(want, minf(1.0, dt * 7.0))
-	var tilt := maxf(cam_pitch, here().tilt) if here() else cam_pitch # 땅속에서는 더 위에서 내려다본다
+	_high = move_toward(_high, 1.0 if started and not here() and (Vector2(pos.x, pos.z).distance_to(Magic.YARD) < 11.0 or magic.seen > 0.0) else 0.0, dt * 0.7) # 마법을 쓸 때는 바뀐 땅이 보이게 카메라를 올린다
+	var tilt := maxf(cam_pitch, here().tilt) if here() else maxf(cam_pitch, lerpf(cam_pitch, 0.56, smoothstep(0.0, 1.0, _high))) # 땅속에서는 더 위에서 내려다본다
 	var c := _look + Vector3(sin(cam_yaw) * cos(tilt), sin(tilt), cos(cam_yaw) * cos(tilt)) * cam_dist
 	c.y = maxf(c.y, world.height(c.x, c.z) + 1.4)
 	if _shake > 0.0: c += Vector3(randf_range(-0.5, 0.5), randf_range(-0.5, 0.5), 0) * _shake
-	_lift = move_toward(_lift, 1.7 if started and favors.fest() and Vector2(pos.x, pos.z).distance_to(Village.CENTER) < 16.0 else 0.0, dt * 1.2) # 잔치에서는 밤하늘이 보이게
+	_lift = move_toward(_lift, 1.7 if started and favors.fest() and Vector2(pos.x, pos.z).distance_to(Village.CENTER) < 16.0 else 1.3 if not magic.whirls.is_empty() else 0.0, dt * 1.6) # 잔치에서는 밤하늘이 보이게
 	cam.look_at_from_position(c, _look + Vector3.UP * _lift)
 	var d := c.distance_to(_look); attr.dof_blur_far_distance = d + 6.0; attr.dof_blur_far_transition = 20.0; attr.dof_blur_near_distance = d - 5.0; attr.dof_blur_near_transition = 6.5

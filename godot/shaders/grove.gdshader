@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode specular_disabled, cull_disabled;
 #include "common.gdshaderinc"
+#include "field.gdshaderinc"
 // 천년 뿌리숲의 땅과 나무껍질. 주인공 앞(카메라 쪽)에 선 큰 줄기는 낮게 잘라 안이 보이게 한다
 uniform bool ground = false;
 varying vec3 wp;
@@ -27,5 +28,6 @@ void fragment() {
 		float ms = wn.y * 0.55 + vn(q.xz * 0.05 + 11.0) * 0.45 + h31(q + 7.0) * 0.2; if (ms > 0.72) c = mix(vec3(0.025, 0.10, 0.07), vec3(0.09, 0.24, 0.10), h31(q + 3.0)); // 이끼
 		if (!FRONT_FACING) { c = vec3(0.05, 0.03, 0.05); NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz); }
 	}
+	if (ground) { vec3 fg; float fs; c = field_floor(c, wp.xz, TIME, fg, fs); EMISSION = fg; }
 	ALBEDO = c; ROUGHNESS = 1.0;
 }

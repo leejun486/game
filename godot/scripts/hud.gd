@@ -77,7 +77,33 @@ func _draw() -> void:
 	if game.gear.unseen: _txt(self, _small, Vector2(244, size.y - 24), "새 장비!", 20, Color("#ffd94a"))
 	_skills()
 
+## 여섯 원소. 짧게 누르면 작은 마법, 길게 누르면 큰 마법
+func _elements() -> void:
+	var mg := game.magic; var x := size.x / 2 + 262
+	for i in 6:
+		var k: String = Magic.KINDS[i]; var d: Dictionary = Magic.INFO[k]; var c := Vector2(x + i * 78, size.y - 84); var on: bool = mg.held == k; var low: bool = game.mp < d.mp
+		draw_circle(c, 33, INK); draw_circle(c, 30, Color("#fff0b8") if on else Color("#b98850") if mg.last == k else Color("#6a5238")); draw_circle(c, 26, Color("#1b2430")); _glyph(k, c, Color(d.c).darkened(0.55 if low else 0.0)); var cd: float = mg.cds[k]
+		if cd > 0.0:
+			var pts := PackedVector2Array([c])
+			for n in 25: pts.append(c + Vector2.from_angle(-PI / 2 - TAU * minf(1.0, cd / d.cd) * n / 24) * 26)
+			if cd > 0.05: draw_colored_polygon(pts, Color(0.02, 0.02, 0.04, 0.72))
+		if on: draw_arc(c, 30, -PI / 2, -PI / 2 + TAU * minf(1.0, mg.charge / Magic.HOLD), 30, Color.WHITE, 5)
+		_mid(self, _bold, c + Vector2(0, 54), str(i + 3), 20, CREAM)
+	if mg.label_t > 0.0:
+		var a := minf(1.0, mg.label_t * 2.0); draw_rect(Rect2(36, 300, 5, 34), Color(0.5, 0.95, 1.0, a)); _txt(self, _bold, Vector2(52, 327), mg.label, 28, Color(CREAM, a))
+
+func _glyph(k: String, c: Vector2, col: Color) -> void:
+	var poly := func(a: Array, q := col) -> void: draw_colored_polygon(PackedVector2Array(a.map(func(p: Vector2) -> Vector2: return c + p)), q)
+	match k:
+		"water": draw_circle(c + Vector2(0, 5), 11, col); poly.call([Vector2(-10, 1), Vector2(0, -17), Vector2(10, 1)]); draw_arc(c + Vector2(0, 5), 6, 0.3, 1.6, 8, Color.WHITE, 2.5)
+		"ice": for i in 3: var v := Vector2.from_angle(PI / 2 + i * PI / 3) * 17; draw_line(c - v, c + v, col, 4); for s: float in [-1.0, 1.0]: draw_line(c + v * 0.55 * s, c + v * 0.9 * s + v.orthogonal() * 0.28, col, 3); draw_line(c + v * 0.55 * s, c + v * 0.9 * s - v.orthogonal() * 0.28, col, 3)
+		"fire": poly.call([Vector2(-12, 6), Vector2(-9, -5), Vector2(-4, 0), Vector2(1, -18), Vector2(6, -4), Vector2(10, -8), Vector2(12, 6), Vector2(6, 15), Vector2(-6, 15)]); poly.call([Vector2(-5, 9), Vector2(1, -3), Vector2(6, 9), Vector2(1, 14)], Color("#ffe48a") if col.v > 0.6 else col)
+		"wind": for i in 3: var y := -9.0 + i * 9.0; var w: float = [13.0, 16.0, 10.0][i]; draw_line(c + Vector2(-w, y), c + Vector2(w - 5, y), col, 3.5); draw_arc(c + Vector2(w - 5, y - 4), 4, -PI / 2, PI / 2, 8, col, 3.5)
+		"earth": poly.call([Vector2(-17, 13), Vector2(-8, -6), Vector2(-3, 2), Vector2(4, -15), Vector2(17, 13)]); draw_polyline(PackedVector2Array([c + Vector2(4, -10), c + Vector2(1, -1), c + Vector2(6, 4), c + Vector2(2, 13)]), Color("#3a2618"), 3)
+		"bolt": poly.call([Vector2(3, -18), Vector2(-11, 3), Vector2(-1, 3)]); poly.call([Vector2(-4, 18), Vector2(11, -4), Vector2(0, -4)])
+
 func _skills() -> void:
+	_elements()
 	var cx := size.x / 2; var y := size.y - 92; draw_line(Vector2(cx - 118, y + 62), Vector2(cx + 136, y + 62), INK, 7); draw_line(Vector2(cx - 118, y + 62), Vector2(cx + 136, y + 62), Color("#b98850"), 3)
 	for q: Array in [["q", cx - 118, y, 1.0], ["r", cx, y, 1.0], ["t", cx + 128, y - 10, 1.18]]:
 		var c := Vector2(q[1], q[2]); var s: Dictionary = game.kit()[q[0]]; var k: float = q[3]; var ic: Texture2D = _own("ic_" + q[0]); var low: bool = game.mp < s.mp; var sz := Vector2(84, 84) * k
@@ -197,7 +223,7 @@ func _draw_pick() -> void:
 func _force(h: Dictionary) -> float: return [1.0, 1.4, 1.25, 1.3, 0.85, 1.05, 2.2, 1.2][Heroes.LIST.find(h)] * h.atk * (1.0 + h.crit * 0.8) / h.cd / 4.3
 
 func _draw_help() -> void:
-	_over.draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.5)); var r := Rect2(size / 2 - Vector2(340, 294), Vector2(680, 588)); _over.draw_style_box(_panel, r); _txt(_over, _bold, r.position + Vector2(48, 66), "조작 안내", 36, Color("#ffd98a")); var y := 120.0
-	for q: Array in [["W A S D", "이동"], ["Shift", "구르기 (공격을 피할 수 있음)"], ["왼쪽 클릭", "공격 (누르고 있으면 계속)"], ["Space", "가까운 적 공격"], ["Q · R · T", "%s · %s · %s" % [game.kit().q.name, game.kit().r.name, game.kit().t.name]], ["E", "말 걸기, 낚시, 요리, 채집"], ["1 · 2 · I · C", "물약 · 요리 먹기 · 가방 · 장비"], ["오른쪽 드래그", "시점 회전"], ["휠 · F11", "확대 · 전체 화면"], ["F2 · F3", "계절 · 날씨 바꿔 보기"]]:
+	_over.draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.5)); var r := Rect2(size / 2 - Vector2(340, 316), Vector2(680, 632)); _over.draw_style_box(_panel, r); _txt(_over, _bold, r.position + Vector2(48, 66), "조작 안내", 36, Color("#ffd98a")); var y := 120.0
+	for q: Array in [["W A S D", "이동"], ["Shift", "구르기 (공격을 피할 수 있음)"], ["왼쪽 클릭", "공격 (누르고 있으면 계속)"], ["Space", "가까운 적 공격"], ["Q · R · T", "%s · %s · %s" % [game.kit().q.name, game.kit().r.name, game.kit().t.name]], ["3 ~ 8", "물 · 얼음 · 불 · 바람 · 땅 · 번개 마법 (길게 누르면 큰 마법)"], ["E", "말 걸기, 낚시, 요리, 채집"], ["1 · 2 · I · C", "물약 · 요리 먹기 · 가방 · 장비"], ["오른쪽 드래그", "시점 회전"], ["휠 · F11", "확대 · 전체 화면"], ["F2 · F3", "계절 · 날씨 바꿔 보기"]]:
 		_txt(_over, _bold, r.position + Vector2(48, y), q[0], 24, BRASS); _txt(_over, _bold, r.position + Vector2(240, y), q[1], 24, CREAM); y += 43.0
-	_txt(_over, _small, r.position + Vector2(48, 558), "F1 또는 클릭으로 닫기", 20, Color("#c9b898"))
+	_txt(_over, _small, r.position + Vector2(48, 602), "F1 또는 클릭으로 닫기", 20, Color("#c9b898"))

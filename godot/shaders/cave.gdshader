@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode specular_schlick_ggx, cull_disabled;
 #include "common.gdshaderinc"
+#include "field.gdshaderinc"
 // 고대 수로의 벽과 바닥. 주인공 앞(카메라 쪽)에 선 벽은 낮게 잘라 안이 보이게 한다
 varying vec3 wp;
 varying vec3 wn;
@@ -30,5 +31,6 @@ void fragment() {
 		if (wp.y < 0.0) c *= 0.5;
 	} else c *= 0.8 + 0.3 * h;
 	if (!FRONT_FACING) { c = vec3(0.03, 0.045, 0.055); NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz); wet = 0.0; } // 잘린 단면
+	if (wn.y > 0.7 && wp.y < 1.0) { vec3 fg; float fs; c = field_floor(c, wp.xz, TIME, fg, fs); EMISSION = fg; wet = max(wet, fs * 0.8); }
 	ALBEDO = c; ROUGHNESS = mix(0.85, 0.14, wet); SPECULAR = mix(0.25, 0.6, wet);
 }

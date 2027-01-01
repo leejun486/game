@@ -19,4 +19,5 @@ func show_frame(col: int, cam_yaw: float) -> void:
 	rotation.y = cam_yaw
 	set_instance_shader_parameter("frame", Vector2(col, posmod(roundi((facing - cam_yaw) / (PI / 4)), 8)))
 
+func tint(c: Color, k: float) -> void: set_instance_shader_parameter("tint", Color(c.r, c.g, c.b, k))
 func flash(v: float) -> void: set_instance_shader_parameter("flash", v)

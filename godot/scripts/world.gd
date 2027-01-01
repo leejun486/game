@@ -24,7 +24,7 @@ var _cells := {}
 var village := Village.new()
 var deep := Deep.new()
 var grove := Grove.new()
-var _meadow: Array[Dictionary] = []
+var _meadow: Array[Dictionary] = []; var soils: Array[ShaderMaterial] = [] # 마법 자국이 보이는 땅과 풀
 var _rng := RandomNumberGenerator.new()
 var _solid: ShaderMaterial
 var _leafy: ShaderMaterial
@@ -70,6 +70,12 @@ func block(x: float, z: float, r: float) -> void:
 	if not _cells.has(k): _cells[k] = []
 	_cells[k].append(Vector3(x, z, r))
 
+const YARD := Rect2(37, 20.5, 27, 31)
+func unblock(x: float, z: float, r: float) -> void:
+	var l: Array = _cells.get(Vector2i(floori(x / 8.0), floori(z / 8.0)), [])
+	for q: Vector3 in l:
+		if Vector2(q.x - x, q.y - z).length() < 0.01 and absf(q.z - r) < 0.01: l.erase(q); return
+
 func _free(x: float, z: float, gap: float) -> bool:
 	if Vector2(x, z).distance_to(Deep.GATE) < 12.5 or absf(z + 45.5) < 3.0 and x > 18.0 and x < 61.0: return false # 골짜기와 수도교
 	if Vector2(x, z).distance_to(Grove.GATE) < 9.5 or Vector2(x, z).distance_to(Grove.TREE) < 9.0 or absf(x - Grove.GATE.x) < 9.0 and z > 36.0 and z < 68.0: return false # 거목 빈터
@@ -114,7 +120,9 @@ func build() -> void:
 	_ground(); _plaza(); _ruins(); _marks(); _pond(); _lanterns(); village.build(self); _trees(); _rocks(); _grass()
 
 func _shader(file: String) -> ShaderMaterial:
-	var m := ShaderMaterial.new(); m.shader = load("res://shaders/%s.gdshader" % file); return m
+	var m := ShaderMaterial.new(); m.shader = load("res://shaders/%s.gdshader" % file)
+	if file in ["ground", "grass", "grove", "cave"]: soils.append(m)
+	return m
 
 func _add(mesh: Mesh, mat: Material, shadow := true) -> MeshInstance3D:
 	var i := MeshInstance3D.new(); i.mesh = mesh; i.material_override = mat
@@ -307,6 +315,9 @@ func _trees() -> void:
 		if x < -14: k = 0 if t < 0.35 else 1 if t < 0.6 else 2 if t < 0.93 else 3
 		else: k = 0 if t < 0.2 else 1 if t < 0.28 else 2 if t < 0.5 else 3 if t < 0.84 else 4 if t < 0.9 else 5 if t < 0.97 else 6
 		put.call(k, x, z, _rng.randf_range(0.8, 1.4)); made += 1
+	for l: Array in lists: # 마법 연습터는 탁 트이게 비운다
+		for t: Transform3D in l.duplicate():
+			if YARD.has_point(Vector2(t.origin.x, t.origin.z)): l.erase(t); unblock(t.origin.x, t.origin.z, 0.36 * t.basis.get_scale().x)
 	for i in kinds.size(): var m := _tree(kinds[i]); _scatter(m[0], _solid, lists[i]); var lm: ShaderMaterial = _leafy.duplicate(); lm.set_shader_parameter("kind", [0, 0, 1, 2, 1, 3, 0][kinds[i]]); _scatter(m[1], lm, lists[i])
 
 func _rocks() -> void:
