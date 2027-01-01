@@ -10,7 +10,7 @@ void vertex() {
 	VERTEX.xz *= 1.0 + (vn(vec2(UV.x * 12.0 + t, up * 6.0)) - 0.5) * 0.25;
 }
 void fragment() {
-	vec2 u = vec2(floor(UV.x * 64.0) / 64.0, floor(UV.y * 60.0) / 60.0);
+	vec2 u = UV;
 	float a = u.x * 6.2831; vec2 ring = vec2(cos(a + u.y * 7.0 - clock * 7.0), sin(a + u.y * 7.0 - clock * 7.0));
 	float n = vn(ring * 1.6 + vec2(u.y * 9.0 + 3.0, 2.0)) * 0.6 + vn(ring * 3.7 + vec2(u.y * 20.0, 8.0)) * 0.4;
 	vec3 c = mix(dark, light, smoothstep(0.35, 0.75, n)); float al = smoothstep(0.34, 0.6, n + body * 0.25) * body + step(0.66, n) * 0.35;

@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled, depth_draw_never, shadows_disabled, specular_disabled;
 // 마법이 땅에 남기는 자국과 퍼지는 고리. cells가 1보다 크면 이어지는 그림
-uniform sampler2D tex : source_color, filter_nearest, repeat_disable;
+uniform sampler2D tex : source_color, filter_linear_mipmap, repeat_disable;
 uniform float cells = 1.0; uniform float glow = 0.0;
 instance uniform float age = 0.0; instance uniform float fade = 1.0;
 void fragment() {

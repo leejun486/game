@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled, world_vertex_coords, specular_disabled;
 #include "common.gdshaderinc"
-uniform sampler2D atlas : source_color, filter_nearest, repeat_disable;
+uniform sampler2D atlas : source_color, filter_linear_mipmap, repeat_disable;
 varying vec3 wn;
 varying vec3 wp;
 varying flat float tree;
@@ -14,7 +14,7 @@ void vertex() {
 	VERTEX.y += sin(TIME * 1.7 + VERTEX.z * 1.1) * 0.015;
 }
 void fragment() {
-	vec4 c = texture(atlas, UV);
+	vec4 c = texture(atlas, UV, -0.8); c.a *= 1.0 + 0.35 * max(0.0, textureQueryLod(atlas, UV).y - 0.8);
 	if (c.a < 0.5 || hides_player(VERTEX, VIEW_MATRIX, PROJECTION_MATRIX, FRAGCOORD.xy)) discard;
 	if (open_up && PROJECTION_MATRIX[3][3] < 0.5) { float near = -(VIEW_MATRIX * vec4(player_pos, 1.0)).z + VERTEX.z; vec2 o = mod(floor(FRAGCOORD.xy), 4.0); if (mod(o.x * 5.0 + o.y * 7.0 + o.x * o.y * 3.0, 16.0) / 16.0 < smoothstep(0.5, 2.5, near)) discard; }
 	float cl = h31(floor(wp * 3.1)); if (kind > 0 && cl < season.w * 0.86) discard; // 겨울에는 잎이 거의 다 진다

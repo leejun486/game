@@ -8,10 +8,10 @@ void vertex() {
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(p, 1.0);
 }
 void fragment() {
-	vec2 u = floor(UV * vec2(18.0, 26.0)) / vec2(18.0, 26.0); float up = 1.0 - u.y; float tm = floor(TIME * 14.0) / 14.0 + cu.x * 9.0;
+	vec2 u = UV; float up = 1.0 - u.y; float tm = TIME + cu.x * 9.0;
 	float n = vn(vec2(u.x * 4.5 + cu.x * 40.0, u.y * 4.0 + tm * 3.2)) * 0.65 + vn(vec2(u.x * 9.0 - cu.x * 20.0, u.y * 8.0 + tm * 5.0)) * 0.35;
 	float shape = (1.0 - abs(u.x - 0.5) * 2.0 - up * 0.55) * 0.9 + (n - 0.5) * 1.25 - up * 0.35;
 	shape *= smoothstep(0.0, 0.25, cu.y); if (shape < 0.1) discard;
-	vec3 c = shape > 0.72 ? vec3(1.25, 0.72, 0.22) : shape > 0.4 ? vec3(1.1, 0.30, 0.03) : vec3(0.50, 0.06, 0.012);
-	ALBEDO = c * (0.95 + 0.25 * cu.y); ALPHA = shape > 0.4 ? 0.92 : 0.6;
+	vec3 c = mix(vec3(0.50, 0.06, 0.012), vec3(1.1, 0.30, 0.03), smoothstep(0.30, 0.46, shape)); c = mix(c, vec3(1.25, 0.72, 0.22), smoothstep(0.64, 0.82, shape));
+	ALBEDO = c * (0.95 + 0.25 * cu.y); ALPHA = smoothstep(0.1, 0.45, shape) * 0.92;
 }

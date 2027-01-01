@@ -1,68 +1,65 @@
 """풀·꽃·잎 도트 그림과 화면 장식을 만든다. 사용: python3 bake_art.py"""
 import math, pathlib, random
 import numpy as np
+from scipy.ndimage import gaussian_filter
 from PIL import Image, ImageDraw
 
 ART = pathlib.Path(__file__).resolve().parent.parent / 'art'
 hx = lambda h: tuple(int(h[i:i + 2], 16) for i in (0, 2, 4)) + (255,)
 
 # ── 풀과 꽃: 24칸짜리 8종. 풀잎은 회색조(색은 게임에서 입힘), 꽃머리는 알파 대신 파란 채널로 구분하지 않고 그대로 칠한다
+def finish(im, k, name):
+    """k배로 그린 것을 줄인다. 빈 곳에는 가까운 색을 채워 테두리에 검은 물이 들지 않게 한다"""
+    a = np.array(im).astype(np.float32); h, w = a.shape[0] // k, a.shape[1] // k; A = a[..., 3:] / 255; f = lambda q: q.reshape(h, k, w, k, -1).mean((1, 3)); al = f(A); c = f(a[..., :3] * A)
+    for r in (0, 2, 6, 20): b = [gaussian_filter(q, (r, r, 0)) if r else q for q in (c, al)]; out = b[0] / np.maximum(b[1], 1e-5) if r == 0 else np.where(al > 0.02, out, np.where(known, out, b[0] / np.maximum(b[1], 1e-5))); known = (b[1] > 0.02) if r == 0 else known | (b[1] > 0.02)
+    Image.fromarray(np.clip(np.concatenate([out, al * 255], 2), 0, 255).astype(np.uint8)).save(ART / name)
+
 def foliage():
-    N, K = 24, 10; im = Image.new('RGBA', (N * K, N)); px = im.load(); R = random.Random(4)
-    def put(c, x, y, col):
-        if 0 <= x < N and 0 <= y < N: px[c * N + x, y] = col
-    def blade(c, x, h, lean, lo, hi, w=1):
-        for i in range(h):
-            t = i / max(1, h - 1); g = lo + (hi - lo) * t; xx = int(round(x + lean * t * t))
-            for k in range(w if t < 0.75 else 1): put(c, xx + k, N - 1 - i, (int(g * 0.9), int(g), int(g * 0.8), 255))
-    for c in range(3): # 풀
-        for _ in range(11): blade(c, R.randint(2, N - 4), R.randint(8, 13 + c * 3), R.uniform(-4, 4), R.randint(105, 140), R.randint(205, 255), R.choice([1, 2, 2]))
-    def stalks(c, n, hmin, hmax, head):
-        for _ in range(6): blade(c, R.randint(3, N - 4), R.randint(5, 9), R.uniform(-3, 3), 110, 215, 1)
-        for i in range(n):
-            x = int((i + 0.5) / n * (N - 4)) + R.randint(1, 3); h = R.randint(hmin, hmax)
-            for j in range(h): px[c * N + x, N - 1 - j] = (52 + j * 3, 96 + j * 4, 44, 255)
-            head(c, x, N - 1 - h)
-    def spike(cols):
-        def f(c, x, y):
-            for j in range(-3, 4):
-                for i in range(-1, 2):
-                    if abs(i) == 1 and (j == -3 or R.random() < 0.25): continue
-                    put(c, x + i, y + j, hx(cols[min(len(cols) - 1, max(0, (3 - j) * len(cols) // 7 + R.randint(-1, 0)))]))
+    """풀과 꽃 열 칸. 붓으로 한 번에 그은 듯 끝이 뾰족한 잎"""
+    N, K, Q = 128, 10, 4; im = Image.new('RGBA', (N * K * Q, N * Q)); d = ImageDraw.Draw(im); R = random.Random(4); U = R.uniform
+    def stroke(c, x, h, lean, w, col, y0=0.0, tip=0.0, bend=1.9, n=18):
+        """(x, y0)에서 h만큼 솟아 lean만큼 휘는 잎 하나. col(t)는 높이에 따른 색"""
+        P = [(x + lean * t ** bend, N - y0 - h * (t - 0.10 * abs(lean) / 40 * t * t)) for t in np.linspace(0, 1, n)]
+        for a, ((x0, ya), (x1, yb)) in enumerate(zip(P, P[1:])):
+            wa, wb = (w * (tip + (1 - tip) * (1 - (k / (n - 1)) ** 1.7)) * (0.75 + 0.25 * min(1, k / 4)) / 2 for k in (a, a + 1)); e = lambda px: min(c * N + N - 1.5, max(c * N + 1.5, c * N + px)); g = col(a / (n - 2))
+            d.polygon([(e(x0 - wa) * Q, ya * Q), (e(x0 + wa) * Q, ya * Q), (e(x1 + wb) * Q, yb * Q - 2), (e(x1 - wb) * Q, yb * Q - 2)], fill=g); lt = tuple(min(255, int(v * 1.13)) for v in g[:3]) + (255,)
+            if w > 3: d.polygon([(e(x0 - wa) * Q, ya * Q), (e(x0 - wa * 0.1) * Q, ya * Q), (e(x1 - wb * 0.1) * Q, yb * Q - 2), (e(x1 - wb) * Q, yb * Q - 2)], fill=lt) # 빛 받는 쪽
+    def green(lo, hi): return lambda t: (int((lo + (hi - lo) * t) * 0.9), int(lo + (hi - lo) * t), int((lo + (hi - lo) * t) * 0.8), 255)
+    def tuft(c, n, h0, h1, w=5.4):
+        for i in range(n): k = i / n; stroke(c, U(14, 114), U(h0, h1) * (1.0 - 0.25 * k), U(-26, 26), U(w * 0.75, w * 1.2), green(R.randint(96, 124) + 14 * k, R.randint(196, 246)))
+    for c in range(3): tuft(c, 24, 46 + c * 4, 76 + c * 14)
+    def petal(c, x, y, a, l, w, col): # 잎 모양 꽃잎
+        ux, uy = math.cos(a), math.sin(a); P = [(x + ux * l * t - uy * w * s * math.sin(math.pi * t ** 0.8), y + uy * l * t + ux * w * s * math.sin(math.pi * t ** 0.8)) for s in (1, -1) for t in (np.linspace(0, 1, 9) if s > 0 else np.linspace(1, 0, 9))]; d.polygon([((c * N + min(N - 2, max(2, p))) * Q, q * Q) for p, q in P], fill=hx(col))
+    def stalks(c, n, h0, h1, head, w=3.0):
+        tuft(c, 8, 26, 46, 4.6)
+        for i in range(n): x = 14 + (i + 0.5) / n * 100 + U(-5, 5); h = U(h0, h1); ln = U(-9, 9); stroke(c, x, h, ln, w, lambda t: (int(52 + 34 * t), int(96 + 44 * t), 44, 255), tip=0.6); head(c, x + ln, N - h, math.atan2(-h, ln * 1.9))
+    def ear(cols): # 이삭처럼 달리는 꽃
+        def f(c, x, y, a):
+            for k in range(11):
+                t = k / 10; l = 9.0 * (1 - 0.40 * t)
+                for s in (-1, 1): petal(c, x + math.cos(a) * (t * 36 - 18), y + math.sin(a) * (t * 36 - 18), a + s * (0.75 - 0.35 * t), l, 2.2, cols[min(len(cols) - 1, int(t * len(cols) * 0.8 + U(0, 1.1)))])
+            petal(c, x + math.cos(a) * 15, y + math.sin(a) * 15, a, 10, 2.2, cols[-1])
         return f
-    def daisy(cols, mid):
-        def f(c, x, y):
-            for i, j in ((-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (1, -1), (-1, 1), (1, 1)):
-                if i * j == 0 or R.random() < 0.6: put(c, x + i, y + j, hx(R.choice(cols)))
-            put(c, x, y, hx(mid))
+    def daisy(cols, mid, n=7, r=10.5, w=3.4):
+        def f(c, x, y, a):
+            b = U(0, 1)
+            for k in range(n): q = b + k / n * math.tau; petal(c, x, y, q, r * (0.82 + 0.18 * abs(math.cos(q))), w, cols[k % len(cols)])
+            d.ellipse([(c * N + x - 3) * Q, (y - 3) * Q, (c * N + x + 3) * Q, (y + 3) * Q], fill=hx(mid))
         return f
-    stalks(3, 5, 11, 18, spike(['a88a3c', 'cfae4e', 'e8cd6c', 'f8e79c']))
-    stalks(4, 5, 11, 18, spike(['56347c', '7c50a4', 'a676c4', 'cca4de']))
-    stalks(5, 4, 9, 15, daisy(['4c84d8', '70a8f0', 'a0ccff'], 'fff0a0'))
-    stalks(6, 4, 9, 15, daisy(['ffffff', 'e8ecf4', 'd0d8e8'], 'f4c440'))
-    stalks(7, 4, 9, 16, daisy(['c02c34', 'e84c44', 'ff7c60'], 'ffd860'))
-    for i in range(7): # 갈대
-        x = R.randint(2, N - 4); h = R.randint(13, 18); blade(8, x, h, R.uniform(-2, 2), 90, 200)
-        if i % 2: [put(8, x + a, N - 1 - h - j, hx(['4c2c1c', '70442a'][a])) for j in range(-1, 4) for a in range(2)]
-    for _ in range(5): blade(9, R.randint(4, N - 6), R.randint(5, 8), R.uniform(-5, 5), 80, 190, 3) # 넓은 잎
-    im.save(ART / 'foliage.png')
+    def reed(c, x, y, a): d.rounded_rectangle([(c * N + x - 4) * Q, (y - 12) * Q, (c * N + x + 4) * Q, (y + 16) * Q], 16, fill=hx('5c3420')); d.rounded_rectangle([(c * N + x - 3) * Q, (y - 10) * Q, (c * N + x - 0.5) * Q, (y + 13) * Q], 8, fill=hx('8a5632'))
+    stalks(3, 7, 62, 100, ear(['a88a3c', 'cfae4e', 'e8cd6c', 'f8e79c'])); stalks(4, 6, 60, 100, ear(['56347c', '7c50a4', 'a676c4', 'cca4de'])); stalks(5, 5, 44, 84, daisy(['4c84d8', '70a8f0', 'a0ccff'], 'fff0a0')); stalks(6, 5, 44, 84, daisy(['ffffff', 'e8ecf4', 'd6deea'], 'f4c440', 9)); stalks(7, 5, 44, 84, daisy(['c83020', 'f05038', 'ff7850'], 'ffd060', 5, 10, 4.8)); stalks(8, 3, 96, 110, reed, 4.0)
+    tuft(8, 6, 70, 104, 5.0); tuft(9, 9, 16, 32, 5.0); finish(im, Q, 'foliage.png')
 
 def leaves():
-    N, K = 32, 4; im = np.zeros((N, N * K, 4), np.uint8); R = random.Random(9)
+    """나무에 붙이는 잎 뭉치 네 칸. 밝기만 담고 색은 게임에서 입힌다"""
+    N, K, Q = 128, 4, 4; im = Image.new('RGBA', (N * K * Q, N * Q)); d = ImageDraw.Draw(im); R = random.Random(9); U = R.uniform
     for c in range(K):
-        n = 46 if c < 3 else 30
-        pts = []
-        for _ in range(n):
-            a, r = R.uniform(0, math.tau), 12 * math.sqrt(R.random()); pts.append((15 + math.cos(a) * r, 15 + math.sin(a) * r))
-        pts.sort(key=lambda p: -p[1])
-        for i, (x, y) in enumerate(pts): # 작은 네모 잎을 아래부터 겹친다
-            w, h = R.choice([(3, 3), (4, 3), (3, 4), (4, 4)]) if c < 3 else R.choice([(2, 5), (5, 2), (2, 4)])
-            v = int(np.clip(120 + (20 - y) * 5 + R.randint(-28, 28), 62, 255)); x0, y0 = int(x), int(y)
-            for yy in range(y0, min(N, y0 + h)):
-                for xx in range(x0, min(N, x0 + w)):
-                    e = v - 34 if yy == y0 + h - 1 else v
-                    im[yy, c * N + xx] = (e, e, e, 255)
-    Image.fromarray(im).save(ART / 'leaves.png')
+        pts = sorted(((64 + math.cos(a) * r, 64 + math.sin(a) * r) for a, r in ((U(0, math.tau), 48 * math.sqrt(R.random())) for _ in range(120 if c < 3 else 80))), key=lambda p: -p[1] + U(-9, 9))
+        for x, y in pts:
+            q = math.hypot(x - 64, y - 64); a = math.atan2(y - 50, x - 64) + U(-0.9, 0.9) * (1 if q > 26 else 3.4); x -= math.cos(a) * 7; y -= math.sin(a) * 7; l, w = (U(15, 22), U(4.2, 6.0)) if c < 3 else (U(20, 28), U(2.6, 3.6)); v = int(np.clip(134 + (80 - y) * 1.35 + U(-22, 22), 66, 240)); ux, uy = math.cos(a), math.sin(a)
+            def leaf(s0, s1, g): P = [(x + ux * l * t - uy * w * s * math.sin(math.pi * t ** 0.75), y + uy * l * t + ux * w * s * math.sin(math.pi * t ** 0.75)) for s in (s0, s1) for t in (np.linspace(0, 1, 9) if s == s0 else np.linspace(1, 0, 9))]; d.polygon([((c * N + min(N - 2, max(2, p))) * Q, min(N - 2, max(2, q)) * Q) for p, q in P], fill=(g, g, g, 255))
+            leaf(1.25, -1.25, int(v * 0.62)); leaf(1, -1, v); up = -1 if ux > 0 else 1; leaf(0, up, min(255, int(v * 1.14)))
+    finish(im, Q, 'leaves.png')
 
 # ── 금속 장식: 네 배로 그려 줄인다
 S = 4
@@ -90,8 +87,8 @@ def portrait(n):
     i, d = canvas(136, 160); circ(d, 68, 80, 54, fill=hx('5c4a3c'))
     a = np.array(i); H, W = a.shape[:2]; y, x = np.mgrid[0:H, 0:W] / S; q = np.clip(np.hypot(x - 60, y - 60) / 80, 0, 1); m = a[..., 3] > 0
     for k, (c0, c1) in enumerate(zip(hx('e6d2a6'), hx('6e5a48'))): a[..., k] = np.where(m, c0 + (c1 - c0) * q, a[..., k])
-    i = Image.fromarray(a); p = Image.open(ART / f'portrait{n}.png'); p = p.resize((p.width * S, p.height * S), 0)
-    lay = Image.new('RGBA', i.size); lay.paste(p.resize((int(p.width * 1.16), int(p.height * 1.16)), 0), (int(11 * S), int(30 * S))); mask = Image.new('L', i.size); ImageDraw.Draw(mask).ellipse([14 * S, 26 * S, 122 * S, 134 * S], fill=255)
+    i = Image.fromarray(a); p = Image.open(ART / f'portrait{n}.png'); p = p.resize((p.width * S // 4, p.height * S // 4), 1)
+    lay = Image.new('RGBA', i.size); lay.paste(p.resize((int(p.width * 1.16), int(p.height * 1.16)), 1), (int(11 * S), int(30 * S))); mask = Image.new('L', i.size); ImageDraw.Draw(mask).ellipse([14 * S, 26 * S, 122 * S, 134 * S], fill=255)
     i.paste(lay, (0, 0), Image.fromarray(np.minimum(np.array(lay)[..., 3], np.array(mask)))); i = metal(i, 68, 80, 60, 9); d = ImageDraw.Draw(i)
     poly(d, [(40, 26), (54, 12), (68, 20), (82, 12), (96, 26), (82, 24), (68, 30), (54, 24)], fill=INK); poly(d, [(44, 24), (55, 15), (68, 23), (81, 15), (92, 24), (82, 21), (68, 27), (54, 21)], fill=MI); gem(d, 68, 13, 10, hx('e8c070'))
     stud(d, 9, 80, 4); stud(d, 127, 80, 4); gem(d, 68, 141, 18, LO, 1.25); poly(d, [(48, 141), (68, 125), (88, 141), (68, 157)], fill=hx('2a1a14')); done(i, f'ui_portrait{n}.png')

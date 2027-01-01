@@ -569,10 +569,11 @@ func _magic_shots() -> void:
 	_yard(50, 32); _cast("bolt"); ticks(4); await shot("g_bolt")
 	if "--look" in OS.get_cmdline_user_args():
 		if "--cast" in OS.get_cmdline_user_args():
-			for i in 8:
+			for i in (8 if not "--town" in OS.get_cmdline_user_args() else 0):
 				_yard(50, 34); g.become(i); g.cam_dist = 13.0; g.cam_yaw = 0.0; g.face = 0.5; ticks(20); await shot("c_%d" % i); g.face = 0.5; g._shoot = 1.0; g._casting = false; ticks(3); await shot("d_%d" % i)
 			g.become(0); g.craft.mode = "wait"; g.craft._float_at = g.pos + Vector3(3, 0, -3); g.face = 2.3; ticks(3); await shot("p_fish"); g.craft.cancel()
-			g.started = false; g.page = "pick"; g.pick = 0; ticks(8); await shot("p_pick"); g.pick = 3; ticks(70); await shot("p_pick3"); g.started = true
+			if "--town" in OS.get_cmdline_user_args(): await get_tree().process_frame
+			else: g.started = false; g.page = "pick"; g.pick = 0; ticks(8); await shot("p_pick"); g.pick = 3; ticks(70); await shot("p_pick3"); g.started = true
 			if "--brief" in OS.get_cmdline_user_args(): return
 			g.cam_dist = 15.0; var k := 0
 			for q: Array in [[7.0, 4.6], [46.3, 2.6], [38.0, 7.6], [41.2, 16.4], [32.9, 8.0], [9.2, -4.6]]: go(q[0], q[1]); g.face = PI; ticks(20); await shot("n_%d" % k); k += 1

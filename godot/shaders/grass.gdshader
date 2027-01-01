@@ -2,7 +2,7 @@ shader_type spatial;
 render_mode cull_disabled, world_vertex_coords, specular_disabled;
 #include "common.gdshaderinc"
 #include "field.gdshaderinc"
-uniform sampler2D atlas : source_color, filter_nearest, repeat_disable;
+uniform sampler2D atlas : source_color, filter_linear_mipmap, repeat_disable;
 varying flat float cell;
 varying vec3 wp;
 varying flat vec3 rt;
@@ -28,8 +28,8 @@ void vertex() {
 	VERTEX.xz += away / max(ad, 0.01) * push * 0.4; VERTEX.y -= push * 0.3; wp = VERTEX;
 }
 void fragment() {
-	vec4 c = texture(atlas, vec2((cell + clamp(UV.x, 0.002, 0.998)) / 10.0, UV.y));
-	if (c.a < 0.5) discard;
+	vec4 c = texture(atlas, vec2((cell + clamp(UV.x, 0.01, 0.99)) / 10.0, clamp(UV.y, 0.01, 0.99)), -0.8);
+	float lod = max(0.0, textureQueryLod(atlas, vec2(UV.x / 10.0, UV.y)).y - 0.8); if (c.a * (1.0 + lod * 0.45) < 0.45) discard; // 멀리서도 잎이 사라지지 않게 한다
 	bool blade = c.b < c.g * 0.85 && c.r > c.g * 0.7 && c.r < c.g;
 	ALBEDO = blade ? c.rgb * COLOR.rgb * 1.5 : c.rgb * (0.85 + COLOR.a * 0.25);
 	if (blade) { // 계절 색

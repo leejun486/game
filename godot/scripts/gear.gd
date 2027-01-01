@@ -97,7 +97,7 @@ func _dye(m: ShaderMaterial) -> void:
 
 func look() -> void:
 	var m := g.hero.material_override as ShaderMaterial; _dye(m); m.set_shader_parameter("w_glow", {"w2": 0.9, "w3": 0.5, "w4": 0.6, "w5": 0.8, "w6": 0.7}.get(on.w, 0.0))
-	if _doll: var d := _doll.material as ShaderMaterial; _dye(d); d.set_shader_parameter("atlas", m.get_shader_parameter("atlas"))
+	if _doll: var d := _doll.material as ShaderMaterial; _dye(d); d.set_shader_parameter("atlas", m.get_shader_parameter("atlas")); d.set_shader_parameter("dye", m.get_shader_parameter("dye"))
 
 ## 맞은 적에게 붙는 효과
 func touch(e: Dictionary) -> void:
