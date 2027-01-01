@@ -68,7 +68,8 @@ func _draw() -> void:
 	if food.id != "": game.craft.icon(self, food.id, Vector2(470, 56), 2.0); _txt(self, _small, Vector2(526, 78), Craft.RECIPES[food.id][4], 20, Color("#c8f4a8")); _txt(self, _small, Vector2(526, 103), "%d:%02d" % [int(food.t) / 60, int(food.t) % 60], 20, CREAM)
 	if game.boss and game.boss.awake():
 		var w := 720.0; var x := size.x / 2 - w / 2; draw_rect(Rect2(x - 5, 61, w + 10, 26), INK); draw_rect(Rect2(x - 3, 63, w + 6, 22), Color("#b98850")); draw_rect(Rect2(x, 66, w, 16), INK); draw_rect(Rect2(x, 66, w * maxf(0.0, game.boss.e.hp / game.boss.e.d.hp), 16), Color("#d8403a")); draw_rect(Rect2(x, 66, w * maxf(0.0, game.boss.e.hp / game.boss.e.d.hp), 6), Color("#f47a5c")); _mid(self, _bold, Vector2(size.x / 2, 50), "등성이의 주인 바람뿔", 24, CREAM)
-	_txt(self, _small, Vector2(18, size.y - 24), "F1 조작 안내", 20, CREAM)
+	_txt(self, _small, Vector2(18, size.y - 24), "F1 조작 안내 · C 장비", 20, CREAM)
+	if game.gear.unseen: _txt(self, _small, Vector2(244, size.y - 24), "새 장비!", 20, Color("#ffd94a"))
 	_skills()
 
 func _skills() -> void:
@@ -185,6 +186,6 @@ func _force(h: Dictionary) -> float: return [1.0, 1.4, 1.25, 1.3, 0.85, 1.05, 2.
 
 func _draw_help() -> void:
 	_over.draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.5)); var r := Rect2(size / 2 - Vector2(340, 294), Vector2(680, 588)); _over.draw_style_box(_panel, r); _txt(_over, _bold, r.position + Vector2(48, 66), "조작 안내", 36, Color("#ffd98a")); var y := 120.0
-	for q: Array in [["W A S D", "이동"], ["Shift", "구르기 (공격을 피할 수 있음)"], ["왼쪽 클릭", "공격 (누르고 있으면 계속)"], ["Space", "가까운 적 공격"], ["Q · R · T", "%s · %s · %s" % [game.kit().q.name, game.kit().r.name, game.kit().t.name]], ["E", "말 걸기, 낚시, 요리, 채집"], ["1 · 2 · I", "물약 · 요리 먹기 · 가방"], ["오른쪽 드래그", "시점 회전"], ["휠 · F11", "확대 · 전체 화면"], ["F2 · F3", "계절 · 날씨 바꿔 보기"]]:
+	for q: Array in [["W A S D", "이동"], ["Shift", "구르기 (공격을 피할 수 있음)"], ["왼쪽 클릭", "공격 (누르고 있으면 계속)"], ["Space", "가까운 적 공격"], ["Q · R · T", "%s · %s · %s" % [game.kit().q.name, game.kit().r.name, game.kit().t.name]], ["E", "말 걸기, 낚시, 요리, 채집"], ["1 · 2 · I · C", "물약 · 요리 먹기 · 가방 · 장비"], ["오른쪽 드래그", "시점 회전"], ["휠 · F11", "확대 · 전체 화면"], ["F2 · F3", "계절 · 날씨 바꿔 보기"]]:
 		_txt(_over, _bold, r.position + Vector2(48, y), q[0], 24, BRASS); _txt(_over, _bold, r.position + Vector2(240, y), q[1], 24, CREAM); y += 43.0
 	_txt(_over, _small, r.position + Vector2(48, 558), "F1 또는 클릭으로 닫기", 20, Color("#c9b898"))

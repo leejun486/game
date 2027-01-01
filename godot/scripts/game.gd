@@ -44,15 +44,17 @@ var talk_name := ""; var talk_lines: Array = []; var talk_ask := false; var help
 var mobs: Array[Dictionary] = []
 var autotest := false
 
-var world: World; var hud: Hud; var fx: Fx; var sfx: Sfx; var hero: Actor; var folk: Folk; var boss: Boss; var craft := Craft.new(); var arts := Heroes.new(); var weather := Weather.new(); var music: Music; var cam: Camera3D; var sun: DirectionalLight3D; var env: Environment; var attr: CameraAttributesPractical; var grade: ShaderMaterial
+var world: World; var hud: Hud; var fx: Fx; var sfx: Sfx; var hero: Actor; var folk: Folk; var boss: Boss; var craft := Craft.new(); var arts := Heroes.new(); var gear := Gear.new(self); var weather := Weather.new(); var music: Music; var cam: Camera3D; var sun: DirectionalLight3D; var env: Environment; var attr: CameraAttributesPractical; var grade: ShaderMaterial
 var _look := Vector3.INF; var _speed := 0.0; var _shoot := 0.0; var _dash := 0.0; var _dir := Vector3.ZERO; var _hurt := 0.0; var _shake := 0.0; var _time := 0.0; var _walk := 0.0; var _save_t := 0.0; var _mote := 0.0; var _fire := 0.0; var _drag := false; var _mouse_used := false; var _talk_done := Callable()
 var _shots: Array[Dictionary] = []; var _rains: Array[Dictionary] = []; var _falling: Array[MeshInstance3D] = []; var _arrow: ArrayMesh; var _arrow_mat: StandardMaterial3D; var _fire_mat: StandardMaterial3D
 
-func max_hp() -> float: return (105.0 + lv * 15) * kit().hp + craft.buff("hp")
-func max_mp() -> float: return (54.0 + lv * 6) * kit().mp
+func max_hp() -> float: return roundf((105.0 + lv * 15) * kit().hp) + craft.buff("hp") + gear.stat("hp")
+func max_mp() -> float: return roundf((54.0 + lv * 6) * kit().mp) + gear.stat("mp")
 func kit() -> Dictionary: return Heroes.LIST[who]
 func need_xp() -> int: return 40 + lv * 35
-func power() -> float: return (11.0 + lv * 3) * (1.0 + bow * 0.15) * (1.0 + craft.buff("atk")) * kit().atk * (1.3 if arts.boost > 0.0 else 1.0)
+func power() -> float: return (11.0 + lv * 3) * (1.0 + bow * 0.15) * (1.0 + craft.buff("atk")) * kit().atk * (1.0 + gear.stat("atk")) * (1.3 if arts.boost > 0.0 else 1.0)
+func crit() -> float: return kit().crit + gear.stat("crit")
+func pace() -> float: return kit().spd * (1.0 + craft.buff("speed") + gear.stat("spd"))
 func hero_y() -> float: return hero.position.y
 
 func _ready() -> void:
@@ -76,7 +78,7 @@ func _ready() -> void:
 	if autotest: add_child(load("res://tests/autotest.gd").new())
 
 func become(i: int) -> void:
-	var was := max_hp(); var wm := max_mp(); who = i; pick = i; hero.setup("hero" if i == 0 else "hero_%d" % i, Vector2i.ONE * kit().cell, 0.036); arts.clear(); hp = maxf(1.0, hp * max_hp() / was); mp = mp * max_mp() / wm
+	var was := max_hp(); var wm := max_mp(); who = i; pick = i; hero.setup("hero" if i == 0 else "hero_%d" % i, Vector2i.ONE * kit().cell, 0.036); gear.look(); arts.clear(); hp = maxf(1.0, hp * max_hp() / was); mp = mp * max_mp() / wm
 
 func _stage() -> void:
 	env = Environment.new(); env.background_mode = Environment.BG_COLOR; env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -97,7 +99,7 @@ func _make_arrow() -> ArrayMesh:
 func save() -> void:
 	if autotest and save_path == "user://save2.json": return
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
-	if f: f.store_string(JSON.stringify({"hero": who, "lv": lv, "xp": xp, "gold": gold, "hp": hp, "mp": mp, "step": step, "count": count, "read": read, "hour": hour, "day": day, "bow": bow, "potions": potions, "side": side, "craft": craft.data(), "weather": weather.data(), "x": pos.x, "z": pos.z}))
+	if f: f.store_string(JSON.stringify({"hero": who, "lv": lv, "xp": xp, "gold": gold, "hp": hp, "mp": mp, "step": step, "count": count, "read": read, "hour": hour, "day": day, "bow": bow, "potions": potions, "side": side, "craft": craft.data(), "gear": gear.data(), "weather": weather.data(), "x": pos.x, "z": pos.z}))
 
 func _load() -> void:
 	if not FileAccess.file_exists(save_path): return
@@ -108,6 +110,8 @@ func _load() -> void:
 	craft.restore(d.get("craft", {})); weather.g = self; weather.restore(d.get("weather", {})); fresh = false; bow = int(d.get("bow", 0)); potions = int(d.get("potions", 0))
 	for id: String in side:
 		var q: Dictionary = d.get("side", {}).get(id, {}); side[id] = {"s": int(q.get("s", 0)), "got": (q.get("got", []) as Array).map(func(v: Variant) -> int: return int(v))}
+	gear.restore(d.get("gear", {}))
+	if hero: gear.look()
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and started and dead <= 0.0: save()
@@ -132,6 +136,9 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_1: drink()
 			KEY_2: if not busy(): craft.eat(craft.quick())
 			KEY_I, KEY_TAB: craft.toggle_bag()
+			KEY_C: craft.toggle_gear()
+			KEY_A, KEY_LEFT: craft.side(-1)
+			KEY_D, KEY_RIGHT: craft.side(1)
 			KEY_W, KEY_UP: craft.move(-1)
 			KEY_S, KEY_DOWN: craft.move(1)
 			KEY_X, KEY_ESCAPE:
@@ -242,7 +249,7 @@ func attack(auto := false) -> void:
 func skill(k: String) -> void:
 	if busy() or cds[k] > 0.0: return
 	if mp < kit()[k].mp: hud.toast("기력이 부족합니다"); return
-	mp -= kit()[k].mp; cds[k] = kit()[k].cd; var a := aim(); _pose(a.dir)
+	mp -= kit()[k].mp; cds[k] = kit()[k].cd * (1.0 - gear.stat("cd")); var a := aim(); _pose(a.dir)
 	arts.skill(who, k, a)
 
 func dash() -> void:
@@ -261,20 +268,21 @@ func rain(at: Vector3, r: float, mul: float, mesh: Mesh = null, mat: Material = 
 
 func _spawn(kind: String, at: Vector2) -> void:
 	var d: Dictionary = KINDS[kind]; var a := Actor.new().setup(kind, d.cell, d.px); add_child(a)
-	mobs.append({"kind": kind, "d": d, "a": a, "home": at, "p": world.collide(Vector3(at.x, 0, at.y), d.r), "hp": float(d.hp), "face": randf() * TAU, "t": randf() * 9.0, "state": "idle", "wait": randf() * 3.0, "goal": null, "atk": 0.0, "hit": 0.0, "dead": 0.0, "k": Vector3.ZERO, "mv": 0.0})
+	mobs.append({"kind": kind, "d": d, "a": a, "home": at, "p": world.collide(Vector3(at.x, 0, at.y), d.r), "hp": float(d.hp), "face": randf() * TAU, "t": randf() * 9.0, "state": "idle", "wait": randf() * 3.0, "goal": null, "atk": 0.0, "hit": 0.0, "dead": 0.0, "burn": 0.0, "slow": 0.0, "k": Vector3.ZERO, "mv": 0.0})
 
-func damage(e: Dictionary, mul: float) -> void:
+func damage(e: Dictionary, mul: float, touch := true) -> void:
 	if e.dead > 0.0: return
-	var crit: bool = randf() < kit().crit; var n := roundi(power() * mul * randf_range(0.88, 1.12) * (1.8 if crit else 1.0)); var top: Vector3 = e.a.position + Vector3.UP * e.d.h
+	var lucky: bool = touch and randf() < crit(); var n := roundi(power() * mul * randf_range(0.88, 1.12) * (1.8 if lucky else 1.0)); var top: Vector3 = e.a.position + Vector3.UP * e.d.h
 	e.hp -= n; e.hit = 1.0
 	if e.kind == "ram": boss.wake()
 	elif e.state == "idle": e.state = "chase"
-	hud.pop(top, str(n) + ("!" if crit else ""), Color("#ffc93c") if crit else Color.WHITE); fx.burst(e.a.position + Vector3.UP * 0.7, 7, "#a0764f" if e.kind == "boar" else "#ff8b6b"); sfx.play("hit")
+	hud.pop(top, str(n) + ("!" if lucky else ""), Color("#ffc93c") if lucky else Color.WHITE); fx.burst(e.a.position + Vector3.UP * 0.7, 7, "#a0764f" if e.kind == "boar" else "#ff8b6b")
+	if touch: sfx.play("hit"); gear.touch(e)
 	if e.hp > 0.0: return
 	sfx.play("coin", 0.7)
-	e.dead = 0.01; var g := randi_range(e.d.gold[0], e.d.gold[1]); gold += g; hud.pop(top + Vector3.UP * 0.5, "+%d" % g, Color("#ffe08a")); fx.burst(e.a.position + Vector3.UP * 0.5, 18, "#ffd35c", {"glow": 1.8, "up": 4.0}); gain_xp(e.d.xp)
+	e.dead = 0.01; var g := randi_range(e.d.gold[0], e.d.gold[1]); g = roundi(g * (1.0 + gear.stat("gold"))); gold += g; hud.pop(top + Vector3.UP * 0.5, "+%d" % g, Color("#ffe08a")); fx.burst(e.a.position + Vector3.UP * 0.5, 18, "#ffd35c", {"glow": 1.8, "up": 4.0}); gain_xp(e.d.xp)
 	if e.kind == "ram": boss.fell()
-	craft.drop(e.kind, top + Vector3.UP)
+	craft.drop(e.kind, top + Vector3.UP); gear.drop(e.kind)
 	if QUEST[step].get("kill", "") == e.kind: count += 1; _check()
 
 func gain_xp(n: int) -> void:
@@ -284,7 +292,7 @@ func gain_xp(n: int) -> void:
 
 func hurt(n: int) -> void:
 	if dead > 0.0 or _dash > 0.0: return
-	n = roundi(n * 0.5) if arts.guard > 0.0 else n; hp = maxf(0.0, hp - n); _hurt = 1.0; _shake = 0.22; hud.pop(hero.position + Vector3.UP * 1.9, "-%d" % n, Color("#ff7b6b")); sfx.play("hurt")
+	n = maxi(1, roundi(n * (0.5 if arts.guard > 0.0 else 1.0) * (1.0 - gear.stat("def")))); hp = maxf(0.0, hp - n); _hurt = 1.0; _shake = 0.22; hud.pop(hero.position + Vector3.UP * 1.9, "-%d" % n, Color("#ff7b6b")); sfx.play("hurt")
 	if craft.active(): craft.cancel()
 	if hp <= 0.0: dead = 2.6; hud.toast("쓰러졌습니다. 안전한 곳에서 다시 일어납니다")
 
@@ -364,7 +372,7 @@ func tick(dt: float) -> void:
 	_time += dt
 	if not help_open: _play(dt)
 	weather.tick(dt); sfx.step(dt); _sky(); _camera(dt)
-	fx.step(dt); hud.step(dt)
+	fx.step(dt); hud.step(dt); gear.step()
 	grade.set_shader_parameter("night", night); grade.set_shader_parameter("hurt", _hurt)
 
 func _play(dt: float) -> void:
@@ -381,7 +389,7 @@ func _play(dt: float) -> void:
 		if _save_t > 8.0: _save_t = 0.0; save()
 	var v := Vector3.ZERO if busy() else move_input()
 	if _dash > 0.0: pos += _dir * dt * 14.5
-	else: pos += v * dt * 5.2 * kit().spd * (1.0 + craft.buff("speed")) * (0.5 if _shoot > 0.3 else 1.0)
+	else: pos += v * dt * 5.2 * pace() * (0.5 if _shoot > 0.3 else 1.0)
 	pos = world.collide(pos, 0.33); _speed = v.length()
 	if _speed > 0.1 and _shoot < 0.3 and _dash <= 0.0: face = atan2(v.x, v.z)
 	for e in mobs:
@@ -398,7 +406,7 @@ func _play(dt: float) -> void:
 	elif _shoot > 0.0: col = 9 if _shoot > 0.55 else 8
 	elif _speed > 0.1: col = 2 + int(_walk) % 6
 	if craft.pose() >= 0 and dead <= 0.0: col = craft.pose()
-	hero.show_frame(col, cam_yaw); craft.tick(dt); arts.tick(dt)
+	hero.show_frame(col, cam_yaw); craft.tick(dt); arts.tick(dt); gear.tick(dt)
 	if started and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT): attack()
 	if Input.is_physical_key_pressed(KEY_SPACE): attack(true)
 	if step == 6 and boss == null: _spawn("ram", Boss.HOME); boss = Boss.new(self); boss.e = mobs[-1]; boss.reset()
@@ -442,7 +450,7 @@ func _mob(e: Dictionary, dt: float) -> void:
 			var was: float = e.atk; e.atk += dt
 			if was < 0.5 and e.atk >= 0.5 and d < e.d.r + 1.35: hurt(roundi(e.d.dmg * randf_range(0.85, 1.15)))
 			if e.atk > 1.1: e.state = "chase"
-	e.p += Vector3(sin(e.face), 0, cos(e.face)) * mv * e.d.speed * dt + e.k * dt; e.k *= 1.0 - minf(1.0, dt * 9.0)
+	e.p += Vector3(sin(e.face), 0, cos(e.face)) * mv * e.d.speed * (0.5 if e.slow > 0.0 else 1.0) * dt + e.k * dt; e.k *= 1.0 - minf(1.0, dt * 9.0)
 	for o in mobs:
 		if is_same(o, e) or o.dead > 0.0: continue
 		var q := Vector2(e.p.x - o.p.x, e.p.z - o.p.z); var r: float = e.d.r + o.d.r

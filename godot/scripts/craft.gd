@@ -160,6 +160,7 @@ func _stop_needle() -> void:
 
 # ── 입력 ─────────────────────────────────────
 func press() -> void:
+	if mode in ["gear", "shop"]: g.gear.press(); return
 	match mode:
 		"wait": _lose("너무 빨리 당겼습니다")
 		"bite": mode = "reel"; zone = 0.35; spot = 0.45; hold = 0.4; _vel = 0.0; _next = 0.0; g.sfx.play("splash")
@@ -171,11 +172,20 @@ func press() -> void:
 			var d := dishes()
 			if d: eat(d[mini(_pick, d.size() - 1)]); _pick = clampi(_pick, 0, maxi(0, dishes().size() - 1))
 
+func side(by: int) -> void:
+	if mode == "gear": g.gear.side(by)
+
+func toggle_gear() -> void:
+	if mode == "gear": g.sfx.play("talk"); cancel()
+	elif mode == "bag" or mode == "" and not g.busy(): g.gear.open()
+
 func move(by: int) -> void:
+	if mode in ["gear", "shop"]: g.gear.move(by); return
 	var n: int = RECIPES.size() if mode == "menu" else dishes().size() if mode == "bag" else 0
 	if n > 0: _pick = posmod(_pick + by, n); g.sfx.play("talk")
 
 func click(at: Vector2) -> void:
+	if mode in ["gear", "shop"]: g.gear.click(at); return
 	if mode in ["menu", "bag"]:
 		for i in _rows.size():
 			if _rows[i].has_point(at):
@@ -186,7 +196,7 @@ func click(at: Vector2) -> void:
 
 func toggle_bag() -> void:
 	if mode == "bag": cancel()
-	elif mode == "" and not g.busy(): mode = "bag"; _pick = 0; _rows.clear(); g.sfx.play("talk")
+	elif mode == "gear" or mode == "" and not g.busy(): mode = "bag"; _pick = 0; _rows.clear(); g.sfx.play("talk")
 
 func escape() -> void:
 	if mode in ["cook", "show", "done"]: return # 결과가 정해지는 중에는 나가지 않는다
@@ -281,6 +291,7 @@ func draw(h: Hud) -> void:
 		for i in 3: o.draw_circle(r.position + Vector2(520 + i * 34, -34), 11, INK); o.draw_circle(r.position + Vector2(520 + i * 34, -34), 8, Color("#ffcf4a") if i < good else Color("#8a4a3a") if i < round_ else Color("#4a3a32"))
 		o.draw_rect(r, INK); o.draw_rect(r.grow(-4), Color("#5a3324")); o.draw_rect(Rect2(r.position.x + 4 + (mark - half) * 592, r.position.y + 4, half * 2 * 592, 36), Color("#f0a83c")); o.draw_rect(Rect2(r.position.x + 4 + (mark - half * 0.35) * 592, r.position.y + 4, half * 0.7 * 592, 36), Color("#ffe07a")); o.draw_rect(Rect2(r.position.x + needle * 592, r.position.y - 8, 8, 60), CREAM); _hint(h, "바늘이 노란 칸에 오면 E · 클릭 (%d/3)" % (round_ + 1))
 	elif mode == "bag": _bag(h)
+	elif mode in ["gear", "shop"]: g.gear.draw(h)
 
 func _hint(h: Hud, s: String) -> void:
 	var w := h._bold.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + 60; var r := Rect2(h.size.x / 2 - w / 2, h.size.y - 250, w, 52); h._over.draw_style_box(h._panel, r); h._txt(h._over, h._bold, r.position + Vector2(30, 35), s, 24, CREAM)
@@ -306,4 +317,4 @@ func _bag(h: Hud) -> void:
 		var known: bool = not FISH.has(id) or dex.has(id); var p := Vector2(r.position.x + 530, y + 40 + i * 50); icon(o, id, p, 1.5, Color.WHITE if known else Color(0.05, 0.05, 0.08)); h._txt(o, h._small, p + Vector2(50, 26), ITEMS[id][0] if known else "???", 20, CREAM if have(id) else Color("#a89880")); h._txt(o, h._small, p + Vector2(220, 26), "x%d" % have(id), 20, CREAM if have(id) else Color("#a89880"))
 		if FISH.has(id): h._txt(o, h._small, p + Vector2(290, 26), "최고 %dcm" % dex[id] if dex.has(id) else "", 20, Color("#a8dcf0"))
 		i += 1
-	h._txt(o, h._small, r.position + Vector2(44, 582), "W · S 고르기     E 먹기     I 닫기", 20, Color("#c9b898"))
+	h._txt(o, h._small, r.position + Vector2(44, 582), "W · S 고르기     E 먹기     C 장비     I 닫기", 20, Color("#c9b898"))

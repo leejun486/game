@@ -59,6 +59,7 @@ func _run() -> void:
 		g.start(); go(44.5, 11.5); ticks(20); await shot("village"); go(38.6, 15.4); await shot("pen"); g.hour = 21.5; go(45, 11); ticks(20); await shot("village_night"); g.hour = 11.0; g.step = 6; go(3, -46); g.boss._rest = 0.0; ticks(22); await shot("boss"); get_tree().quit(); return
 	if only.begins_with("hero"): await _hero(int(only.substr(4))); print("실패 %d개" % failed); get_tree().quit(1 if failed else 0); return
 	if only == "fresh": _fresh(); return
+	if only == "gear": await _gear_shots(); get_tree().quit(); return
 	if only == "pick":
 		await shot("p_title"); tap(KEY_ENTER); await shot("p_0")
 		for i in [1, 2, 4, 6]: g.pick = i; ticks(40); await shot("p_%d" % i)
@@ -71,8 +72,8 @@ func _run() -> void:
 	x = g.pos.x; key(KEY_D); ticks(3); tap(KEY_SHIFT); ticks(10); key(KEY_D, false); check("구르기", g.pos.x > x + 3.0)
 	meet("bori"); await shot("t_talk"); finish(); check("보리의 부탁", g.step == 1)
 	meet("sori"); finish(); meet("dalrae"); finish(); check("주민 부탁 두 개 받음", g.side.sheep.s == 1 and g.side.herb.s == 1)
-	var gold := g.gold; g.gold = 15; var had := g.potions; meet("dalrae"); finish(); check("물약 사기", g.potions == had + 1 and g.gold == 0); meet("smith"); finish(); check("금화가 없으면 못 벼림", g.bow == 0)
-	g.gold = 40; meet("smith"); tap(KEY_X); check("거절하기", g.bow == 0 and g.gold == 40 and g.talk_lines.is_empty()); meet("smith"); finish(); check("활 벼리기", g.bow == 1 and g.gold == 0)
+	var gold := g.gold; g.gold = 15; var had := g.potions; meet("dalrae"); finish(); tap(KEY_E); tap(KEY_X); check("물약 사기", g.potions == had + 1 and g.gold == 0); meet("smith"); tap(KEY_E); check("금화가 없으면 못 벼림", g.bow == 0 and g.craft.mode == "shop")
+	tap(KEY_X); g.gold = 40; meet("smith"); tap(KEY_X); check("가게 나가기", g.bow == 0 and g.gold == 40 and not g.craft.active()); meet("smith"); tap(KEY_E); tap(KEY_X); check("무기 벼리기", g.bow == 1 and g.gold == 0)
 	for h in g.folk._herbs.slice(0, 5): go(h.n.position.x, h.n.position.z + 1.0); tap(KEY_E); ticks(3)
 	check("바람풀 다섯 포기", g.side.herb.s == 2)
 	for s in g.folk._sheep.filter(func(b: Dictionary) -> bool: return b.lost >= 0): g.pos = s.p + Vector3(0.9, 0, 0); g.tick(0.01); tap(KEY_E); ticks(3)
@@ -93,7 +94,7 @@ func _run() -> void:
 	g.save_path = "user://autotest.json"; g.save(); var was := [g.step, g.gold, g.bow, g.potions, g.side.sheep.s, g.side.herb.s, g.side.cook.s, g.craft.data().duplicate(true)]; g.craft.restore({}); g.side.cook.s = 0; g.step = 0; g.gold = 0; g.bow = 0; g.potions = 0; g.side.sheep.s = 0; g.side.herb.s = 0; g._load(); DirAccess.remove_absolute(g.save_path); g.save_path = "user://save2.json"; check("저장하고 이어하기", was.slice(0, 7) == [g.step, g.gold, g.bow, g.potions, g.side.sheep.s, g.side.herb.s, g.side.cook.s] and was[7].bag == g.craft.bag and was[7].dex == g.craft.dex and was[7].garden == g.craft.garden)
 	go(13, -8.6); check("나루터 위에 섬", absf(g.hero.position.y - 0.27) < 0.03); go(21, -11); check("물에 들어가지 않음", Vector2(g.pos.x - 21, g.pos.z + 11).length() > 8.0)
 	go(44.8, -4.4); check("집 안으로 못 들어감", Vector2(g.pos.x - 44.8, g.pos.z + 4.4).length() > 2.0)
-	_seasons()
+	_gear(); _seasons()
 	tap(KEY_F1); check("안내 열기", g.help_open); tap(KEY_F1); check("안내 닫기", not g.help_open)
 	print("실패 %d개" % failed); get_tree().quit(1 if failed else 0)
 
@@ -270,3 +271,36 @@ func _fresh() -> void:
 		g.who = 0; g._load(); check("캐릭터 저장", g.who == 6); g.started = false; g.page = "title"; g.menu = 0; tap(KEY_W); tap(KEY_ENTER); check("새로 시작 화면", g.page == "pick" and g.renew); g.pick = 3; tap(KEY_ENTER); return
 	check("새로 시작: 하늬, 레벨 1, 금화 0", g.started and g.who == 3 and g.gold == 0 and g.lv == 1 and g.step == 0 and g.hp == g.max_hp()); check("지난 기록 보관", FileAccess.file_exists(old) and "77" in FileAccess.get_file_as_string(old))
 	DirAccess.remove_absolute(p); DirAccess.remove_absolute(old); print("실패 %d개" % failed); get_tree().quit(1 if failed else 0)
+
+func _gear() -> void:
+	var q := g.gear; check("이야기 보상 장비", ["c1", "c2", "c4", "w4"].all(func(id: String) -> bool: return id in q.own)); q.restore({"own": [], "on": {}}); check("지난 기록에도 보상 챙김", ["c1", "c2", "c4", "w4"].all(func(id: String) -> bool: return id in q.own) and q.on.w == "w0")
+	go(44, 8 + 6); g.gold = 1000; meet("smith")
+	for i in 3: tap(KEY_S); tap(KEY_E)
+	tap(KEY_E); check("대장간에서 장비 사기", ["w1", "a1", "a4"].all(func(id: String) -> bool: return id in q.own) and g.gold == 1000 - 350); tap(KEY_X); meet("dalrae"); tap(KEY_S); tap(KEY_E); tap(KEY_X); check("반지 사기", "c3" in q.own and g.gold == 530)
+	var n := 0
+	for kind: String in ["mushroom", "boar"]:
+		for i in 80: q.drop(kind); n += 1
+	check("몬스터가 장비 넷을 떨어뜨림, 모두 %d종" % q.own.size(), q.own.size() == Gear.ITEMS.size())
+	# 한 벌씩 입어 보며 능력치가 적힌 대로 바뀌는지
+	g.hp = g.max_hp(); g.craft.food = {"id": "", "t": 0.0, "max": 0.0}; var base := [g.power(), g.max_hp(), g.max_mp(), g.crit(), g.pace()]; var bad := []
+	for id: String in Gear.ITEMS:
+		if id in ["w0", "a0"]: continue
+		q.on = {"w": "w0", "a": "a0", "c": ""}; q.equip(id); var s: Dictionary = Gear.ITEMS[id][1]
+		var now := [g.power(), g.max_hp(), g.max_mp(), g.crit(), g.pace()]; var want := [base[0] * (1.0 + s.get("atk", 0.0)), base[1] + s.get("hp", 0.0), base[2] + s.get("mp", 0.0), base[3] + s.get("crit", 0.0), base[4] * (1.0 + s.get("spd", 0.0))]
+		for i in 5:
+			if not is_equal_approx(now[i], want[i]): bad.append("%s/%d" % [id, i])
+	check("능력치가 설명대로 %s" % [bad], bad.is_empty())
+	q.on = {"w": "w0", "a": "a0", "c": ""}; tap(KEY_C); check("장비 화면 열기", g.craft.mode == "gear"); ticks(2); tap(KEY_S); tap(KEY_E); tap(KEY_D); tap(KEY_S); tap(KEY_E); tap(KEY_D); tap(KEY_E); check("키로 갈아입기 %s" % [q.on], q.on == {"w": "w1", "a": "a1", "c": "c1"}); tap(KEY_E); check("장신구 빼기", q.on.c == ""); tap(KEY_C); check("장비 화면 닫기", not g.craft.active())
+	q.equip("a3"); g.arts.guard = 0.0; g._dash = 0.0; g.hp = 100.0; g.hurt(40); check("피해 15% 감소", is_equal_approx(g.hp, 66.0)); q.equip("c4"); g.cds.q = 0.0; g.mp = 60.0; g.skill("q"); check("기술 대기 15% 감소", is_equal_approx(g.cds.q, g.kit().q.cd * 0.85))
+	var e: Dictionary = g.mobs[0]; e.dead = 0.0; e.hp = 9999.0; q.equip("w2"); g.damage(e, 1.0); var hp0: float = e.hp; for i in 110: q.tick(0.033)
+	var burnt: float = (hp0 - e.hp) / g.power(); check("불씨: 3초 동안 위력 %.2f" % burnt, burnt > 0.5 and burnt < 1.1 and e.burn <= 0.0); q.equip("w3"); g.damage(e, 1.0); check("서리: 느려짐", e.slow > 2.0); e.hp = float(e.d.hp)
+	g.save_path = "user://gear.json"; var was: Dictionary = q.data().duplicate(true); g.save(); q.restore({}); g._load(); DirAccess.remove_absolute(g.save_path); g.save_path = "user://save2.json"; was.unseen = q.unseen; check("장비 저장", q.data() == was and (g.hero.material_override as ShaderMaterial).get_shader_parameter("w_on"))
+	for i in 8: g.become(i); check("%s: %s" % [g.kit().name, q.title("w4")], (g.hero.material_override as ShaderMaterial).get_shader_parameter("w_on") and q.on.w == "w3")
+	g.become(0); q.on = {"w": "w0", "a": "a0", "c": ""}; q.look(); g.hp = g.max_hp()
+
+func _gear_shots() -> void:
+	g.become(1); g.start(); g.step = 1; g.gold = 185; g.bow = 2; g.lv = 4; g.hp = g.max_hp(); var q := g.gear; q.own = ["w0", "w1", "w2", "w4", "a0", "a1", "a3", "c1", "c3"]; q.on = {"w": "w1", "a": "a0", "c": "c1"}; q.look(); go(44.5, 11.5)
+	tap(KEY_C); tap(KEY_S); ticks(3); await shot("g_weapon"); tap(KEY_E); tap(KEY_D); tap(KEY_S); tap(KEY_S); ticks(3); await shot("g_armor"); tap(KEY_C); g.side.herb.s = 3; meet("smith"); tap(KEY_S); ticks(20); await shot("g_shop"); tap(KEY_X); g.hud._toast_t = 0.0
+	var sets := [[0, "w2", "a3"], [1, "w4", "a4"], [2, "w3", "a2"], [4, "w2", "a4"], [6, "w4", "a3"], [7, "w3", "a1"]]
+	for i in sets.size():
+		var s: Array = sets[i]; g.become(s[0]); q.on = {"w": s[1], "a": s[2], "c": ""}; q.look(); go(1.5, 1.5); g.face = PI / 4; ticks(3); await shot("g_look%d" % i)

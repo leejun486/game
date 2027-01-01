@@ -113,23 +113,17 @@ func _talk(id: String) -> void:
 				else: g.say(who, ["으음, 겉은 바삭하고 속은 촉촉해! 정말 잘 구웠구나.", "이걸로 재료를 더 사렴. 모닥불은 언제든 써도 돼."], func() -> void: g.craft.add(dish, -1); g.craft.add("mush"); g.craft.add("meat"); _give("cook", 80, 50, ", 향버섯, 멧돼지 고기"))
 			else: g.say(who, ["푹 쉬고 갈래? 아침까지 재워 줄게. 값은 안 받아."], func() -> void: g.hp = g.max_hp(); g.mp = g.max_mp(); g.day += 1 if g.hour > 8.0 else 0; g.hour = 8.0; g.hud.toast("푹 쉬었습니다. 아침이 밝았습니다"); g.save(), true)
 		"smith":
-			var cost := 40 + g.bow * 45
-			if g.bow >= 5: g.say(who, ["더 벼릴 데가 없군. 내 평생 가장 좋은 무기야."])
-			else: g.say(who, ["자네 무기를 %d단계로 벼려 줄까? 위력이 15%% 오르고, 금화 %d닢이 드네." % [g.bow + 1, cost]], func() -> void:
-				if g.gold < cost: g.hud.toast("금화가 부족합니다"); return
-				g.gold -= cost; g.bow += 1; g.sfx.play("pot"); g.sfx.play("level"); g.hud.toast("무기가 %d단계가 되었습니다" % g.bow); g.fx.burst(g.hero.position + Vector3.UP, 26, "#ffc860", {"glow": 2.2, "up": 4.0}); g.save(), true)
+			g.gear.open("smith")
 		"dalrae":
 			match int(g.side.herb.s):
 				0: g.say(who, ["어머, 손님! 물약을 만들 바람풀이 똑 떨어졌지 뭐예요.", "물거울 못 둘레에 푸르게 빛나는 풀이에요. 다섯 포기만 캐다 주실래요?"], func() -> void: g.side.herb.s = 1; g.sfx.play("quest"); g.hud.toast("부탁을 받았습니다"); g.save())
-				2: g.say(who, ["이 향기! 틀림없는 바람풀이네요. 약속한 값에 물약도 얹어 드릴게요."], func() -> void: g.potions += 3; _give("herb", 70, 45, ", 물약 3병"))
-				_: g.say(who, ["물약 한 병에 금화 15닢이에요. 하나 드릴까요?"], func() -> void:
-					if g.gold < 15: g.hud.toast("금화가 부족합니다"); return
-					g.gold -= 15; g.potions += 1; g.sfx.play("coin"); g.hud.toast("물약을 샀습니다 (1번 키로 마시기)"); g.save(), true)
+				2: g.say(who, ["이 향기! 틀림없는 바람풀이네요. 약속한 값에 물약도 얹어 드릴게요."], func() -> void: g.potions += 3; _give("herb", 70, 45, ", 물약 3병"); g.gear.catch_up(true))
+				_: g.gear.open("dalrae")
 		"sori":
 			match int(g.side.sheep.s):
 				0: g.say(who, ["흑, 우리 문을 열어 뒀더니 양 세 마리가 나가 버렸어!", "두 마리는 서쪽 길 아래 풀밭에, 한 마리는 못 건너편에서 봤어. 찾으면 쓰다듬어 줘. 그럼 집으로 올 거야."], func() -> void: g.side.sheep.s = 1; g.sfx.play("quest"); g.hud.toast("부탁을 받았습니다"); g.save())
 				1: g.say(who, ["양들은 겁이 많으니까 살살 다가가야 해!"])
-				2: g.say(who, ["와, 다 돌아왔어! 고마워! 이거 내 보물인데 줄게."], func() -> void: _give("sheep", 60, 40, ""))
+				2: g.say(who, ["와, 다 돌아왔어! 고마워! 이거 내 보물인데 줄게."], func() -> void: _give("sheep", 60, 40, ""); g.gear.catch_up(true))
 				_: g.say(who, ["양들이 너를 좋아하나 봐. 강아지 콩이도!"])
 		"maru": _maru(who)
 
@@ -138,6 +132,6 @@ func _maru(who: String) -> void:
 		0: g.say(who, ["음? 마을에서 온 젊은이로군. 보리는 잘 있는가?"])
 		1: g.say(who, ["오, 보리의 수프로군! 아직 따뜻해. 고맙네.", "내가 내려가지 못한 까닭이 있네. 이 언덕에 바람이 멎은 지 열흘째야.", "서쪽 옛길에 표식석 두 개가 있네. 거기 새겨진 문양을 읽어 주겠나?"], func() -> void: g.gold += 20; g.gain_xp(20); g.advance())
 		4: g.say(who, ["바람과 뿌리라. 그렇다면 막힌 곳은 북쪽 등성이겠구먼.", "돌을 짊어진 멧돼지들이 바람길에 눌러앉은 게야. 이걸 받고 힘을 좀 더 써 주게."], func() -> void: g.gold += 60; g.potions += 1; g.advance())
-		7: g.say(who, ["들리는가? 솔숲이 다시 노래하는구먼. 바람뿔도 제자리로 돌아갔어.", "자네 덕분이네. 마을 사람들도 이 바람을 느끼고 있을 게야."], func() -> void: g.gold += 150; g.gain_xp(120); g.advance(); g.hud.toast("첫 장 완료: 바람이 돌아오다"))
+		7: g.say(who, ["들리는가? 솔숲이 다시 노래하는구먼. 바람뿔도 제자리로 돌아갔어.", "자네 덕분이네. 마을 사람들도 이 바람을 느끼고 있을 게야.", "이건 바람뿔이 남기고 간 뿔 조각일세. 지니고 다니게."], func() -> void: g.gold += 150; g.gain_xp(120); g.advance(); g.gear.catch_up(true); g.hud.toast("첫 장 완료: 바람이 돌아오다"))
 		8: g.say(who, ["바람이 좋구먼. 쉬어 가게, 젊은이."])
 		_: g.say(who, ["서두르지 말게. 언덕은 어디 가지 않으니."])

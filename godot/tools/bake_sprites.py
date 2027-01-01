@@ -27,6 +27,9 @@ MAT = {
     'glow': ramp('e08a20', 'ffc040', 'ffe070', 'fff4b0'), 'tusk': ramp('a89878', 'd8caa4', 'f6ecd0', 'ffffff'),
 }
 
+# 장비로 색이 바뀌는 곳은 재질 이름 앞에 c:(옷), w:(무기)를 붙인다. 알파에 CODE + 밝기 단계(0~3) + 틈새면 4를 적어 게임에서 알아본다
+CODE = {'c:': 232, 'w:': 240}
+def solid(im): im = im.copy(); im[im[..., 3] > 127, 3] = 255; return im
 def ell(c, r, m): return ('e', V(*c), V(*r), None, m)
 def cap(a, b, ra, rb, m): return ('c', V(*a), V(*b), (ra, rb), m)
 def rbox(c, h, r, m, rot=None): return ('b', V(*c), V(*h), (r, rot), m)
@@ -79,11 +82,11 @@ def render(prims, yaw, W, H, px, foot=5):
         ao = np.clip(field(p + N * 0.09, prims)[0] / 0.09, 0, 1)
         lit = (N @ L) * 0.5 + 0.5; lit = lit * (0.55 + 0.45 * ao)
         for j, i in enumerate(hs):
-            m = prims[idx[i]][4]
+            m = prims[idx[i]][4]; kind = CODE.get(m[:2], 0); m = m[2:] if kind else m
             if m == 'cloak':
                 q = np.floor(p[j] * 11 + 50).astype(int); m = ('leafA', 'leafB', 'leafA', 'leafC', 'leafB')[(q[0] * 7 + q[1] * 13 + q[2] * 5) % 5]
             s = min(3, int(lit[j] * 4.35 - 0.35)); s = max(0, s)
-            img[i, :3] = MAT[m][s]; img[i, 3] = 255
+            img[i, :3] = MAT[m][s]; img[i, 3] = kind + s if kind else 255
     img = img.reshape(H, W, 4); dep = np.where(hit, t, 9).reshape(H, W); mi = np.where(hit, idx, -1).reshape(H, W)
     out = img.copy(); A = img[..., 3] > 0
     for y in range(H):
@@ -93,7 +96,7 @@ def render(prims, yaw, W, H, px, foot=5):
                 src = [img[q] for q in nb if A[q]]
                 if src: c = np.mean(src, axis=0)[:3] * 0.22; out[y, x] = (int(c[0]), int(c[1]), int(c[2] + 10), 255)
             elif any(A[q] and dep[y, x] - dep[q] > 0.13 for q in nb):
-                out[y, x, :3] = (img[y, x, :3] * 0.55).astype(np.uint8)
+                out[y, x, :3] = (img[y, x, :3] * 0.55).astype(np.uint8); out[y, x, 3] = img[y, x, 3] + (4 if img[y, x, 3] < 255 else 0)
     return out
 
 def human(pose, look):
@@ -108,9 +111,9 @@ def human(pose, look):
     body = look['body']
     T += [cap((0, 0.98, z), (0, 0.52, 0), 0.13, 0.25, body), ell((0, 0.5, 0), (0.29, 0.07, 0.25), look.get('hem', body))]
     if look.get('cloak'):
-        T += [cap((0, 0.99, z - 0.01), (0, 0.66, -0.03 - abs(lean) * 0.05), 0.17, 0.33, 'cloak')]
+        T += [cap((0, 0.99, z - 0.01), (0, 0.66, -0.03 - abs(lean) * 0.05), 0.17, 0.33, 'c:cloak')]
         for i in range(9):
-            a = i / 9 * math.tau; T.append(ell((math.sin(a) * 0.3, 0.55 + (i % 3) * 0.02, math.cos(a) * 0.27 - 0.04 - abs(lean) * 0.06), (0.1, 0.1, 0.07), ('leafB', 'leafA', 'leafC')[i % 3]))
+            a = i / 9 * math.tau; T.append(ell((math.sin(a) * 0.3, 0.55 + (i % 3) * 0.02, math.cos(a) * 0.27 - 0.04 - abs(lean) * 0.06), (0.1, 0.1, 0.07), ('c:leafB', 'c:leafA', 'c:leafC')[i % 3]))
         T += [ell((0.02, 1.0, 0.15 + z), (0.06, 0.06, 0.05), 'gold'), ell((-0.16, 0.8, -0.28), (0.06, 0.06, 0.05), 'red'), ell((0.2, 0.68, 0.24), (0.05, 0.05, 0.05), 'red')]
     else:
         T += [cap((-0.2, 0.68, 0.04), (0.2, 0.68, 0.04), 0.07, 0.07, 'gold')]
@@ -160,7 +163,7 @@ def human(pose, look):
     if look.get('bow') and hand:
         hx, hyy, hzz = hand; up = 0.42 if shoot else 0.36; fw = 0.0 if shoot else -0.16
         pts = [(hx - 0.02, hyy + up * k, hzz + 0.05 - 0.17 * k * k + fw * k) for k in (-1, -0.66, -0.33, 0, 0.33, 0.66, 1)]
-        for a, c2 in zip(pts, pts[1:]): T.append(cap(a, c2, 0.027, 0.027, 'wood'))
+        for a, c2 in zip(pts, pts[1:]): T.append(cap(a, c2, 0.027, 0.027, 'w:wood'))
         T.append(cap(pts[2], pts[4], 0.036, 0.036, 'gold'))
         if pull is not None: T.append(cap((0, 0.95, pull), (hx, hyy + 0.02, hzz + 0.2), 0.016, 0.016, 'steel')); T.append(ell((hx - 0.0, hyy + 0.02, hzz + 0.2), (0.035, 0.035, 0.05), 'steel'))
         T += [cap((0.16, 0.62, -0.33), (-0.1, 1.04, -0.3), 0.085, 0.085, 'leather'), cap((-0.1, 1.05, -0.3), (-0.17, 1.17, -0.29), 0.05, 0.05, 'red'), cap((-0.05, 1.06, -0.33), (-0.1, 1.2, -0.33), 0.03, 0.03, 'streak')]
@@ -245,7 +248,7 @@ BORI = dict(body='teal', hem='teal', hair='hairR', bun=True, apron=True, sleeve=
 SMITH = dict(body='leather', hem='leather', hair='hairB', beard='hairB', scarf='red', sleeve='skin', apron=False)
 SORI = dict(body='sun', hem='red', hair='hairB', tails=True, sleeve='sun')
 DALRAE = dict(body='red', hem='gold', hair='hairR', scarf='sun', sleeve='linen', bun=True)
-HERO = dict(streak='streak', body='leather', hem='red', cloak=True, scarf='red', hair='hair', sleeve='leafB', bow=True)
+HERO = dict(streak='streak', body='leather', hem='red', cloak=True, scarf='red', hair='hair', sleeve='c:leafB', bow=True)
 ELDER = dict(body='robe', hem='gold', hair='beard', hat=True, staff=True, sleeve='robe')
 W6 = [dict(leg=math.sin(i / 6 * math.tau), arm=math.sin(i / 6 * math.tau), bob=abs(math.cos(i / 6 * math.tau)) * 0.045, lean=0.7) for i in range(6)]
 JOBS = {
@@ -271,4 +274,4 @@ if __name__ == '__main__':
             h, w = im.shape[:2]; sheets[n][d * h:(d + 1) * h, f * w:(f + 1) * w] = im
     for n, s in sheets.items(): Image.fromarray(s).save(ART / f'{n}.png'); print(n, s.shape)
     # 초상화는 주인공 얼굴을 크게 찍는다
-    im = render(human(dict(), HERO), 0.35, 96, 150, 0.0125, 0); Image.fromarray(im[8:96]).save(ART / 'portrait.png')
+    im = render(human(dict(), HERO), 0.35, 96, 150, 0.0125, 0); Image.fromarray(solid(im[8:96])).save(ART / 'portrait.png')
