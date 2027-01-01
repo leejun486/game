@@ -143,3 +143,7 @@ def ui():
     i = Image.new('RGBA', (10, 10)); d = ImageDraw.Draw(i); d.ellipse([0, 0, 9, 9], fill=hx('7a4a18')); d.ellipse([1, 1, 8, 8], fill=hx('e8aa3c')); d.rectangle([3, 2, 4, 6], fill=hx('fff0a8')); i.resize((20, 20), 0).save(ART / 'ic_gold.png')
 
 foliage(); leaves(); ui()
+
+def potion():
+    i, d = canvas(72, 72); circ(d, 36, 36, 36, fill=hx('241a20')); circ(d, 36, 30, 26, fill=hx('3a2a34')); poly(d, [(30, 14), (42, 14), (42, 26), (54, 44), (50, 58), (22, 58), (18, 44), (30, 26)], fill=INK); poly(d, [(32, 16), (40, 16), (40, 27), (51, 45), (48, 55), (24, 55), (21, 45), (32, 27)], fill=hx('d8ecf0')); poly(d, [(26, 38), (46, 38), (51, 45), (48, 55), (24, 55), (21, 45)], fill=hx('e0404c')); poly(d, [(27, 41), (32, 41), (28, 52), (25, 52)], fill=hx('ff9a9c')); d.rectangle([30 * S, 10 * S, 42 * S, 16 * S], fill=hx('a8703c')); done(i, 'ic_potion.png')
+potion()

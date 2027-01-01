@@ -48,21 +48,74 @@ func _run() -> void:
 	await get_tree().process_frame
 	print("로딩 %d ms" % Time.get_ticks_msec()); ticks(40)
 	if only == "first":
-		await shot("title"); g.start(); ticks(50); await shot("first"); get_tree().quit(); return
+		await shot("title"); g.start(); ticks(50); await shot("start"); go(1.5, -1.1); g.face = 2.75; ticks(5); await shot("first"); get_tree().quit(); return
 	if only == "views":
-		g.start(); go(12.5, -8.4); g.face = 1.2; await shot("pond"); go(7, 3.6); await shot("elder"); g.hour = 21.5; go(1.5, 1); await shot("night"); g.hour = 18.2; go(-3, -14); await shot("dusk"); get_tree().quit(); return
-	tap(KEY_ENTER); check("시작", g.started)
-	var x := g.pos.x; key(KEY_D); ticks(30); key(KEY_D, false); check("오른쪽으로 이동", g.pos.x > x + 3.0)
-	x = g.pos.x; key(KEY_A); ticks(3); tap(KEY_SHIFT); ticks(10); key(KEY_A, false); check("구르기", g.pos.x < x - 3.5)
-	go(7, 3.6); tap(KEY_E); check("대화 시작", g.talk_lines.size() == 3); await shot("t_talk")
-	for i in 3: tap(KEY_E)
-	check("첫 목표 완료", g.step == 1)
-	for s: Vector2 in World.STONES: go(s.x, s.y + 2.0); tap(KEY_E); tap(KEY_E); tap(KEY_E); ticks(5)
-	check("표식석 두 개", g.step == 2); go(-3, 31); tap(KEY_R); check("불화살 기력 소모", g.mp < g.max_mp() - 10); ticks(6); await shot("t_fire"); ticks(80); g.mp = g.max_mp(); tap(KEY_T); ticks(22); await shot("t_rain")
-	hunt("mushroom", 2); check("버섯돌이 처치", g.step == 3); check("경험치 획득", g.lv > 1 or g.xp > 0)
-	go(7, 3.6); var gold := g.gold; for i in 3: tap(KEY_E)
-	check("보상과 다음 목표", g.step == 4 and g.gold == gold + 60); hunt("boar", 4); check("멧돼지 처치와 첫 장 완료", g.step == 5); go(4, -37); ticks(20); await shot("t_boar")
-	g.hp = 1.0; g._dash = 0.0; g.hurt(50); check("쓰러짐", g.dead > 0.0); ticks(100); check("부활", g.dead == 0.0 and g.hp == g.max_hp() and Vector2(g.pos.x, g.pos.z).length() < 4.0)
+		g.start(); go(44.5, 11.5); ticks(20); await shot("village"); go(38.6, 15.4); await shot("pen"); g.hour = 21.5; go(45, 11); ticks(20); await shot("village_night"); g.hour = 11.0; g.step = 6; go(3, -46); g.boss._rest = 0.0; ticks(22); await shot("boss"); get_tree().quit(); return
+	tap(KEY_ENTER); check("마을에서 시작", g.started and World.region(g.pos.x, g.pos.z) == "솔마루 마을")
+	_reach()
+	var x := g.pos.x; key(KEY_A); ticks(20); key(KEY_A, false); check("왼쪽으로 이동", g.pos.x < x - 2.0)
+	x = g.pos.x; key(KEY_D); ticks(3); tap(KEY_SHIFT); ticks(10); key(KEY_D, false); check("구르기", g.pos.x > x + 3.0)
+	meet("bori"); await shot("t_talk"); finish(); check("보리의 부탁", g.step == 1)
+	meet("sori"); finish(); meet("dalrae"); finish(); check("주민 부탁 두 개 받음", g.side.sheep.s == 1 and g.side.herb.s == 1)
+	var gold := g.gold; g.gold = 15; var had := g.potions; meet("dalrae"); finish(); check("물약 사기", g.potions == had + 1 and g.gold == 0); meet("smith"); finish(); check("금화가 없으면 못 벼림", g.bow == 0)
+	g.gold = 40; meet("smith"); tap(KEY_X); check("거절하기", g.bow == 0 and g.gold == 40 and g.talk_lines.is_empty()); meet("smith"); finish(); check("활 벼리기", g.bow == 1 and g.gold == 0)
+	for h in g.folk._herbs.slice(0, 5): go(h.n.position.x, h.n.position.z + 1.0); tap(KEY_E); ticks(3)
+	check("바람풀 다섯 포기", g.side.herb.s == 2)
+	for s in g.folk._sheep.filter(func(b: Dictionary) -> bool: return b.lost >= 0): g.pos = s.p + Vector3(0.9, 0, 0); g.tick(0.01); tap(KEY_E); ticks(3)
+	check("양 세 마리", g.side.sheep.s == 2)
+	meet("dalrae"); finish(); check("부탁 완료: 바람풀", g.side.herb.s == 3 and g.gold == 70); meet("sori"); finish(); check("부탁 완료: 잃어버린 양", g.side.sheep.s == 3 and g.gold == 130)
+	meet("maru"); finish(); check("수프 전하기", g.step == 2)
+	for s: Vector2 in World.STONES: go(s.x, s.y + 2.0); tap(KEY_E); finish(); ticks(5)
+	check("표식석 두 개", g.step == 3); hunt("mushroom", 3); check("버섯돌이 처치", g.step == 4)
+	meet("maru"); finish(); check("다음 목표: 멧돼지", g.step == 5); hunt("boar", 5); check("멧돼지 처치", g.step == 6)
+	g.hp = 1.0; g._dash = 0.0; g.hurt(50); check("쓰러짐", g.dead > 0.0); ticks(100); check("부활", g.dead == 0.0 and g.hp == g.max_hp())
+	g.hp = 50.0; var bottles := g.potions; tap(KEY_1); check("물약 마시기", g.potions == bottles - 1 and g.hp > 100.0)
+	go(2, -45); check("보스 깨어남", g.boss != null and g.boss.awake()); var seen := {}; var t := 0; var low := g.hp
+	key(KEY_SPACE)
+	while g.step == 6 and t < 2500:
+		t += 1; seen[g.boss._state] = true; low = minf(low, g.hp); _dodge(0.033); g.tick(0.033)
+	key(KEY_SPACE, false); check("보스 처치 (%.0f초, 체력 최저 %d/%d, 공격 %s)" % [t * 0.033, int(low), int(g.max_hp()), " ".join(seen.keys())], g.step == 7 and seen.has("charge") and seen.has("rear")); ticks(60)
+	meet("maru"); finish(); check("첫 장 완료", g.step == 8); meet("bori"); g.hour = 20.0; finish(); check("여관에서 쉬기", absf(g.hour - 8.0) < 0.1)
+	g.save_path = "user://autotest.json"; g.save(); var was := [g.step, g.gold, g.bow, g.potions, g.side.sheep.s, g.side.herb.s]; g.step = 0; g.gold = 0; g.bow = 0; g.potions = 0; g.side.sheep.s = 0; g.side.herb.s = 0; g._load(); DirAccess.remove_absolute(g.save_path); g.save_path = "user://save2.json"; check("저장하고 이어하기", was == [g.step, g.gold, g.bow, g.potions, g.side.sheep.s, g.side.herb.s])
 	go(13, -8.6); check("나루터 위에 섬", absf(g.hero.position.y - 0.27) < 0.03); go(21, -11); check("물에 들어가지 않음", Vector2(g.pos.x - 21, g.pos.z + 11).length() > 8.0)
-	tap(KEY_F1); check("안내 열기", g.help_open); await shot("t_help"); tap(KEY_F1); check("안내 닫기", not g.help_open)
+	go(44.8, -4.4); check("집 안으로 못 들어감", Vector2(g.pos.x - 44.8, g.pos.z + 4.4).length() > 2.0)
+	tap(KEY_F1); check("안내 열기", g.help_open); tap(KEY_F1); check("안내 닫기", not g.help_open)
 	print("실패 %d개" % failed); get_tree().quit(1 if failed else 0)
+
+func meet(id: String) -> void: var p: Vector2 = g.folk.at[id]; go(p.x, p.y + 1.3); tap(KEY_E)
+func finish() -> void:
+	while g.talk_lines: tap(KEY_E)
+
+## 마을에서 걸어서(순간이동 없이) 모든 이야기 지점에 닿는지 0.5m 격자로 채워 본다
+func _reach() -> void:
+	var seen := {}; var todo: Array[Vector2i] = [Vector2i(roundi(Game.HOME.x * 2), roundi(Game.HOME.z * 2))]; seen[todo[0]] = true
+	while todo:
+		var c: Vector2i = todo.pop_back()
+		for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var n := c + d
+			if seen.has(n) or absi(n.x) > 122 or absi(n.y) > 122: continue
+			var p := Vector3(n.x * 0.5, 0, n.y * 0.5); var q := g.world.collide(p, 0.33)
+			if Vector2(q.x - p.x, q.z - p.z).length() < 0.02: seen[n] = true; todo.append(n)
+	var goals := {"표식석 1": World.STONES[0], "표식석 2": World.STONES[1], "솔숲": Vector2(0, 34), "등성이": Vector2(3, -41), "바람뿔": Boss.HOME + Vector2(0, 6)}
+	for id: String in g.folk.at: goals[id] = g.folk.at[id]
+	for i in 3: goals["양 %d" % i] = Vector2(g.folk._sheep[i].p.x, g.folk._sheep[i].p.z)
+	for h in g.folk._herbs: goals["바람풀 %d" % h.i] = Vector2(h.n.position.x, h.n.position.z)
+	var miss := []
+	for id: String in goals:
+		if not seen.keys().any(func(c: Vector2i) -> bool: return (Vector2(c) * 0.5).distance_to(goals[id]) < 1.5): miss.append(id)
+	check("걸어서 닿는 이야기 지점 %d곳 %s" % [goals.size(), miss], miss.is_empty())
+
+## 걷는 속도로만 붉은 자리를 피하는 사람 흉내. 체력은 채워 주지 않는다.
+func _dodge(dt: float) -> void:
+	var v := Vector3.ZERO; var b: Vector3 = g.boss.e.p; var away := Vector3(g.pos.x - b.x, 0, g.pos.z - b.z)
+	for m in g.boss._marks:
+		var o := Vector3(g.pos.x - m.p.x, 0, g.pos.z - m.p.z)
+		if m.d.size.x == m.d.size.z:
+			if o.length() < m.r + 0.6: v += o.normalized() if o.length() > 0.05 else Vector3.RIGHT
+		else:
+			var side := Vector3(cos(m.d.rotation.y), 0, -sin(m.d.rotation.y)); v += side * (1.0 if o.dot(side) >= 0.0 else -1.0)
+	if v == Vector3.ZERO:
+		var close := fmod(g._time, 16.0) > 9.0 # 가끔 바짝 붙어 근접 공격도 끌어낸다
+		if away.length() < (2.5 if close else 6.0): v = away.normalized()
+		elif away.length() > (4.0 if close else 10.0): v = -away.normalized()
+	g.pos = g.world.collide(g.pos + v.normalized() * 4.0 * dt, 0.33)

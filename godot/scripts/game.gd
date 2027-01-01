@@ -2,7 +2,7 @@ class_name Game
 extends Node3D
 ## 솔바람 언덕: 조작, 전투, 이야기, 시점, 낮과 밤
 
-const SAVE := "user://save.json"
+var save_path := "user://save2.json" # 자동 검사는 다른 파일을 쓴다
 const SKILLS := {
 	"q": {"key": "Q", "mp": 12, "cd": 3.0, "name": "세 갈래 화살"},
 	"r": {"key": "R", "mp": 18, "cd": 6.0, "name": "불화살"},
@@ -11,21 +11,26 @@ const SKILLS := {
 const KINDS := {
 	"mushroom": {"hp": 46, "dmg": 8, "speed": 2.3, "xp": 18, "gold": [4, 11], "r": 0.42, "h": 1.15, "cell": Vector2i(48, 48), "px": 0.033},
 	"boar": {"hp": 105, "dmg": 15, "speed": 3.3, "xp": 38, "gold": [10, 22], "r": 0.6, "h": 1.5, "cell": Vector2i(72, 64), "px": 0.036},
+	"ram": {"hp": 1500, "dmg": 26, "speed": 2.6, "xp": 260, "gold": [120, 150], "r": 1.15, "h": 2.9, "cell": Vector2i(112, 96), "px": 0.036},
 }
 const SPAWNS := {
 	"mushroom": [Vector2(-3, 27), Vector2(5, 31), Vector2(-8, 36), Vector2(1, 40), Vector2(10, 38), Vector2(-14, 29), Vector2(-3, 47), Vector2(-24, 2), Vector2(24, 14)],
 	"boar": [Vector2(3, -35), Vector2(12, -41), Vector2(-4, -45), Vector2(6, -52), Vector2(-12, -38)],
 }
 const QUEST := [
-	{"t": "언덕지기 마루와 이야기하자", "d": "광장 동쪽 길목에 삿갓을 쓴 노인이 서 있다."},
+	{"t": "여관 주인 보리와 이야기하자", "d": "가운데 파란 지붕 집 앞에서 보리가 기다린다."},
+	{"t": "마루에게 따뜻한 수프를 전하자", "d": "마을 서쪽 길 끝, 돌 광장에 언덕지기 마루가 있다."},
 	{"t": "옛길의 표식석 문양 두 개를 읽자", "d": "서쪽 솔숲 옛길을 따라가면 이끼 낀 표식석이 있다.", "n": 2},
 	{"t": "버섯돌이를 물리치자", "d": "남쪽 버섯 들판에서 버섯돌이들이 길을 막고 있다.", "n": 5, "kill": "mushroom"},
 	{"t": "마루에게 돌아가 알리자", "d": "문양의 뜻을 마루에게 물어보자."},
 	{"t": "돌등 멧돼지를 물리치자", "d": "북쪽 등성이의 멧돼지들이 바람길을 막고 있다.", "n": 3, "kill": "boar"},
-	{"t": "언덕을 자유롭게 둘러보자", "d": "첫 장의 이야기를 마쳤다. 바람이 다시 분다."},
+	{"t": "등성이의 주인 바람뿔을 잠재우자", "d": "북쪽 끝 마당에 거대한 산양이 버티고 있다. 붉은 자리를 피하자.", "n": 1, "kill": "ram"},
+	{"t": "마루에게 바람 소식을 전하자", "d": "바람뿔이 물러났다. 광장의 마루에게 돌아가자."},
+	{"t": "언덕을 자유롭게 둘러보자", "d": "첫 장을 마쳤다. 마을 사람들의 부탁을 들어주자."},
 ]
 const STONE_NAMES := ["바람 문양 표식석", "뿌리 문양 표식석"]
 const START := Vector3(1.5, 0, -1.1)
+const HOME := Vector3(45.2, 0, 3.6)
 # 시각, 안개, 햇빛 색, 햇빛 세기, 주변광 색, 주변광 세기
 const SKY := [
 	[0.0, "#16264a", "#8ea6e0", 0.6, "#7088bc", 0.72], [5.0, "#26365c", "#8d9fe0", 0.5, "#6a80c0", 0.5], [6.6, "#d8ab8c", "#ffb070", 1.3, "#c5b8e0", 0.6],
@@ -33,22 +38,23 @@ const SKY := [
 	[19.6, "#2b3560", "#98a6e0", 0.65, "#7488bc", 0.72], [24.0, "#16264a", "#8ea6e0", 0.6, "#7088bc", 0.72]]
 
 var lv := 1; var xp := 0; var gold := 0; var hp := 120.0; var mp := 60.0
+var bow := 0; var potions := 2; var side := {"sheep": {"s": 0, "got": []}, "herb": {"s": 0, "got": []}}; var fresh := true
 var step := 0; var count := 0; var read: Array = []; var hour := 10.5; var day := 1
 var pos := START; var face := 2.75; var started := false; var dead := 0.0; var night := 0.0
 var cds := {"a": 0.0, "q": 0.0, "r": 0.0, "t": 0.0, "dash": 0.0}
 var cam_yaw := 0.0; var cam_pitch := 0.245; var cam_dist := 21.5
-var talk_name := ""; var talk_lines: Array = []; var help_open := false
+var talk_name := ""; var talk_lines: Array = []; var talk_ask := false; var help_open := false
 var mobs: Array[Dictionary] = []
 var autotest := false
 
-var world: World; var hud: Hud; var fx: Fx; var sfx: Sfx; var hero: Actor; var elder: Actor; var cam: Camera3D; var sun: DirectionalLight3D; var env: Environment; var attr: CameraAttributesPractical; var grade: ShaderMaterial
+var world: World; var hud: Hud; var fx: Fx; var sfx: Sfx; var hero: Actor; var folk: Folk; var boss: Boss; var music: Music; var cam: Camera3D; var sun: DirectionalLight3D; var env: Environment; var attr: CameraAttributesPractical; var grade: ShaderMaterial
 var _look := Vector3.INF; var _speed := 0.0; var _shoot := 0.0; var _dash := 0.0; var _dir := Vector3.ZERO; var _hurt := 0.0; var _shake := 0.0; var _time := 0.0; var _walk := 0.0; var _save_t := 0.0; var _mote := 0.0; var _fire := 0.0; var _drag := false; var _mouse_used := false; var _talk_done := Callable()
 var _shots: Array[Dictionary] = []; var _rains: Array[Dictionary] = []; var _falling: Array[MeshInstance3D] = []; var _arrow: ArrayMesh; var _arrow_mat: StandardMaterial3D; var _fire_mat: StandardMaterial3D
 
 func max_hp() -> float: return 105.0 + lv * 15
 func max_mp() -> float: return 54.0 + lv * 6
 func need_xp() -> int: return 40 + lv * 35
-func power() -> float: return 11.0 + lv * 3
+func power() -> float: return (11.0 + lv * 3) * (1.0 + bow * 0.15)
 func hero_y() -> float: return hero.position.y
 
 func _ready() -> void:
@@ -57,7 +63,7 @@ func _ready() -> void:
 	_stage(); world = World.new(); add_child(world); world.build()
 	fx = Fx.new(); add_child(fx); sfx = Sfx.new(); add_child(sfx)
 	hero = Actor.new().setup("hero", Vector2i(64, 64), 0.036); add_child(hero)
-	elder = Actor.new().setup("elder", Vector2i(64, 64), 0.036); add_child(elder); elder.position = Vector3(World.ELDER.x, world.height(World.ELDER.x, World.ELDER.y), World.ELDER.y); elder.facing = -1.0; world.block(World.ELDER.x, World.ELDER.y, 0.35)
+	folk = Folk.new(); add_child(folk); folk.setup(self); music = Music.new(); add_child(music)
 	for kind: String in SPAWNS:
 		for p: Vector2 in SPAWNS[kind]: _spawn(kind, p)
 	_arrow = _make_arrow()
@@ -84,16 +90,19 @@ func _make_arrow() -> ArrayMesh:
 
 # ── 저장 ─────────────────────────────────────
 func save() -> void:
-	if autotest: return
-	var f := FileAccess.open(SAVE, FileAccess.WRITE)
-	if f: f.store_string(JSON.stringify({"lv": lv, "xp": xp, "gold": gold, "hp": hp, "mp": mp, "step": step, "count": count, "read": read, "hour": hour, "day": day, "x": pos.x, "z": pos.z}))
+	if autotest and save_path == "user://save2.json": return
+	var f := FileAccess.open(save_path, FileAccess.WRITE)
+	if f: f.store_string(JSON.stringify({"lv": lv, "xp": xp, "gold": gold, "hp": hp, "mp": mp, "step": step, "count": count, "read": read, "hour": hour, "day": day, "bow": bow, "potions": potions, "side": side, "x": pos.x, "z": pos.z}))
 
 func _load() -> void:
-	if not FileAccess.file_exists(SAVE): return
-	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
+	if not FileAccess.file_exists(save_path): return
+	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(save_path))
 	if not d is Dictionary: return
 	lv = int(d.get("lv", 1)); xp = int(d.get("xp", 0)); gold = int(d.get("gold", 0)); hp = maxf(1.0, d.get("hp", 120.0)); mp = d.get("mp", 60.0); step = clampi(int(d.get("step", 0)), 0, QUEST.size() - 1); count = int(d.get("count", 0)); hour = d.get("hour", 10.5); day = int(d.get("day", 1)); pos = Vector3(d.get("x", START.x), 0, d.get("z", START.z))
 	for i: Variant in d.get("read", []): read.append(int(i))
+	fresh = false; bow = int(d.get("bow", 0)); potions = int(d.get("potions", 0))
+	for id: String in side:
+		var q: Dictionary = d.get("side", {}).get(id, {}); side[id] = {"s": int(q.get("s", 0)), "got": (q.get("got", []) as Array).map(func(v: Variant) -> int: return int(v))}
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and started and dead <= 0.0: save()
@@ -114,6 +123,9 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_R: skill("r")
 			KEY_T: skill("t")
 			KEY_SHIFT: dash()
+			KEY_1: drink()
+			KEY_X, KEY_ESCAPE:
+				if talk_lines and talk_ask: talk_lines = []; _talk_done = Callable(); sfx.play("talk")
 			KEY_SPACE: if talk_lines: next_talk()
 	elif e is InputEventMouseButton:
 		_mouse_used = true
@@ -129,7 +141,9 @@ func _unhandled_input(e: InputEvent) -> void:
 
 func start() -> void:
 	if started: return
-	started = true; cam_yaw = 0.0; sfx.play("quest"); hud.toast(World.region(pos.x, pos.z))
+	started = true; cam_yaw = 0.0; face = 2.75
+	if fresh: fresh = false; pos = HOME; face = 0.4; _look = Vector3.INF; hero.position = pos # 첫 시작은 마을에서
+	sfx.play("quest"); hud.toast(World.region(pos.x, pos.z))
 
 func _axis(neg: Key, neg2: Key, plus: Key, plus2: Key) -> float:
 	return float(Input.is_physical_key_pressed(plus) or Input.is_physical_key_pressed(plus2)) - float(Input.is_physical_key_pressed(neg) or Input.is_physical_key_pressed(neg2))
@@ -191,10 +205,12 @@ func damage(e: Dictionary, mul: float) -> void:
 	if e.dead > 0.0: return
 	var crit := randf() < 0.15; var n := roundi(power() * mul * randf_range(0.88, 1.12) * (1.8 if crit else 1.0)); var top: Vector3 = e.a.position + Vector3.UP * e.d.h
 	e.hp -= n; e.hit = 1.0
-	if e.state == "idle": e.state = "chase"
+	if e.kind == "ram": boss.wake()
+	elif e.state == "idle": e.state = "chase"
 	hud.pop(top, str(n) + ("!" if crit else ""), Color("#ffc93c") if crit else Color.WHITE); fx.burst(e.a.position + Vector3.UP * 0.7, 7, "#a0764f" if e.kind == "boar" else "#ff8b6b"); sfx.play("hit")
 	if e.hp > 0.0: return
 	e.dead = 0.01; var g := randi_range(e.d.gold[0], e.d.gold[1]); gold += g; hud.pop(top + Vector3.UP * 0.5, "+%d" % g, Color("#ffe08a")); fx.burst(e.a.position + Vector3.UP * 0.5, 18, "#ffd35c", {"glow": 1.8, "up": 4.0}); gain_xp(e.d.xp)
+	if e.kind == "ram": boss.fell()
 	if QUEST[step].get("kill", "") == e.kind: count += 1; _check()
 
 func gain_xp(n: int) -> void:
@@ -205,7 +221,7 @@ func gain_xp(n: int) -> void:
 func hurt(n: int) -> void:
 	if dead > 0.0 or _dash > 0.0: return
 	hp = maxf(0.0, hp - n); _hurt = 1.0; _shake = 0.22; hud.pop(hero.position + Vector3.UP * 1.9, "-%d" % n, Color("#ff7b6b")); sfx.play("hurt")
-	if hp <= 0.0: dead = 2.6; hud.toast("쓰러졌습니다. 광장에서 다시 일어납니다")
+	if hp <= 0.0: dead = 2.6; hud.toast("쓰러졌습니다. 안전한 곳에서 다시 일어납니다")
 
 func _boom(at: Vector3, mul: float) -> void:
 	var p := Vector3(at.x, world.height(at.x, at.z) + 0.4, at.z); fx.burst(p, 70, "#ff7a22", {"spd": 6.0, "up": 5.0, "size": 0.18, "glow": 2.6, "life": 0.7}); fx.burst(p, 25, "#4a3a34", {"spd": 3.0, "up": 3.0, "size": 0.24, "g": -1.0, "life": 1.0}); _shake = 0.28; sfx.play("boom")
@@ -215,43 +231,61 @@ func _boom(at: Vector3, mul: float) -> void:
 # ── 이야기 ───────────────────────────────────
 func targets() -> Array:
 	match step:
-		0, 3: return [World.ELDER]
-		1: return range(2).filter(func(i: int) -> bool: return not i in read).map(func(i: int) -> Vector2: return World.STONES[i])
-		2: return [Vector2(0, 34)]
-		4: return [Vector2(3, -41)]
+		0: return [Folk.PEOPLE.bori[2]]
+		1, 4, 7: return [World.ELDER]
+		2: return range(2).filter(func(i: int) -> bool: return not i in read).map(func(i: int) -> Vector2: return World.STONES[i])
+		3: return [Vector2(0, 34)]
+		5: return [Vector2(3, -41)]
+		6: return [Boss.HOME]
 	return []
 
 func near_target() -> Dictionary:
 	var p := Vector2(pos.x, pos.z)
-	if p.distance_to(World.ELDER) < 2.6: return {"label": "마루와 이야기하기", "npc": true}
 	for i in 2:
 		if p.distance_to(World.STONES[i]) < 2.8: return {"label": STONE_NAMES[i] + " 읽기", "stone": i}
-	return {}
+	return folk.near()
 
-func say(who: String, lines: Array, done := Callable()) -> void: talk_name = who; talk_lines = lines.duplicate(); _talk_done = done; sfx.play("talk")
+func drink() -> void:
+	if busy() or potions <= 0: return
+	if hp >= max_hp(): hud.toast("체력이 가득합니다"); return
+	potions -= 1; hp = minf(max_hp(), hp + max_hp() * 0.5); sfx.play("read"); fx.burst(hero.position + Vector3.UP, 20, "#ff8a8a", {"glow": 1.6, "up": 3.0})
+
+## 머리 위 표시: ! 새 이야기, ? 끝낸 부탁
+func sign_of(id: String) -> String:
+	match id:
+		"bori": return "!" if step == 0 else ""
+		"maru": return "!" if step == 1 else "?" if step in [4, 7] else ""
+		"sori", "dalrae": var s: int = side["sheep" if id == "sori" else "herb"].s; return "!" if s == 0 else "?" if s == 2 else ""
+	return ""
+
+func side_targets() -> Array:
+	var out := []
+	for id: String in side:
+		if side[id].s == 2: out.append(Folk.PEOPLE[Folk.SIDE[id].who][2])
+		elif side[id].s == 1:
+			var all: Array = Folk.LOST if id == "sheep" else Folk.HERBS
+			for i in all.size():
+				if not i in side[id].got: out.append(all[i])
+	return out
+
+func say(who: String, lines: Array, done := Callable(), ask := false) -> void: talk_ask = ask; talk_name = who; talk_lines = lines.duplicate(); _talk_done = done; sfx.play("talk")
 func next_talk() -> void:
 	talk_lines.pop_front(); sfx.play("talk")
 	if talk_lines.is_empty() and _talk_done.is_valid(): var f := _talk_done; _talk_done = Callable(); f.call()
-func _advance() -> void: step += 1; count = 0; sfx.play("quest"); hud.toast("새 목표"); save()
+func advance() -> void: step += 1; count = 0; sfx.play("quest"); hud.toast("새 목표"); save()
 func _check() -> void:
-	if QUEST[step].has("n") and count >= QUEST[step].n: _advance()
+	if QUEST[step].has("n") and count >= QUEST[step].n: advance()
 
 func interact() -> void:
 	if not started or dead > 0.0 or help_open: return
 	if talk_lines: next_talk(); return
 	var t := near_target()
-	if t.has("npc"):
-		elder.facing = atan2(pos.x - elder.position.x, pos.z - elder.position.z); face = elder.facing + PI
-		match step:
-			0: say("언덕지기 마루", ["오, 활을 멘 젊은이로군. 이 언덕에 바람이 멎은 지 벌써 열흘째라네.", "서쪽 옛길에 표식석 두 개가 있네. 거기 새겨진 문양을 읽어 주겠나?", "내 눈은 이제 흐려서, 돌의 말을 알아볼 수가 없어."], _advance)
-			3: say("언덕지기 마루", ["바람과 뿌리라. 그렇다면 막힌 곳은 북쪽 등성이겠구먼.", "돌을 짊어진 멧돼지들이 바람길에 눌러앉은 게야. 이걸 받고 힘을 좀 더 써 주게."], func() -> void: gold += 60; _advance())
-			5: say("언덕지기 마루", ["들리는가? 솔숲이 다시 노래하는구먼. 고맙네, 젊은이."])
-			_: say("언덕지기 마루", ["서두르지 말게. 언덕은 어디 가지 않으니."])
-	elif t.has("stone"):
+	if t.has("stone"):
 		var i: int = t.stone; var lines := ["세 갈래로 흐르는 바람 문양이다. 푸른 빛이 새어 나온다.", "\"바람은 북쪽 등성이에서 태어나 광장에서 쉰다.\""] if i == 0 else ["땅속으로 뻗은 뿌리 문양이다. 손을 대자 희미하게 따뜻하다.", "\"뿌리가 깊으면 바람을 두려워하지 않는다.\""]
 		say(STONE_NAMES[i], lines, func() -> void:
-			if step != 1 or i in read: return
+			if step != 2 or i in read: return
 			read.append(i); count = read.size(); var s: Vector2 = World.STONES[i]; fx.burst(Vector3(s.x, world.height(s.x, s.y) + 1.3, s.y + 0.6), 40, "#7df0ff", {"glow": 2.0, "g": -1.0, "life": 1.4}); sfx.play("read"); _check())
+	elif t: folk.use(t)
 
 # ── 매 프레임 ────────────────────────────────
 func _process(dt: float) -> void:
@@ -271,7 +305,7 @@ func _play(dt: float) -> void:
 	_shoot = maxf(0.0, _shoot - dt * 3.0); _hurt = maxf(0.0, _hurt - dt * 2.0); _shake = maxf(0.0, _shake - dt); _dash = maxf(0.0, _dash - dt)
 	if dead > 0.0:
 		dead -= dt
-		if dead <= 0.0: dead = 0.0; hp = max_hp(); mp = max_mp(); pos = START; save()
+		if dead <= 0.0: dead = 0.0; hp = max_hp(); mp = max_mp(); pos = HOME if Vector2(pos.x, pos.z).distance_to(Village.CENTER) < 30.0 else START; save()
 	elif started:
 		hp = minf(max_hp(), hp + dt * (0.6 if nearest(9.0) else 3.0)); mp = minf(max_mp(), mp + dt * 3.2)
 		_save_t += dt
@@ -291,18 +325,22 @@ func _play(dt: float) -> void:
 	elif _dash > 0.0: col = 10 + int((0.3 - _dash) / 0.3 * 3.99)
 	elif _shoot > 0.0: col = 9 if _shoot > 0.55 else 8
 	elif _speed > 0.1: col = 2 + int(_walk) % 6
-	hero.show_frame(col, cam_yaw); elder.show_frame(int(_time * 1.1) % 2, cam_yaw)
+	hero.show_frame(col, cam_yaw)
 	if started and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT): attack()
 	if Input.is_physical_key_pressed(KEY_SPACE): attack(true)
+	if step == 6 and boss == null: _spawn("ram", Boss.HOME); boss = Boss.new(self); boss.e = mobs[-1]; boss.reset()
 	for e in mobs: _mob(e, dt)
+	folk.tick(dt); music.want("boss" if boss and boss.awake() else "night" if night > 0.6 else "village" if Vector2(pos.x, pos.z).distance_to(Village.CENTER) < 17.0 else "day")
 	_arrows(dt); _ambient(dt); world.thin(pos)
 
 func _mob(e: Dictionary, dt: float) -> void:
 	var a: Actor = e.a; e.t += dt
 	if e.dead > 0.0:
 		e.dead += dt; a.scale = Vector3(1.0 + e.dead * 0.8, maxf(0.02, 1.0 - e.dead * 2.4), 1); a.flash(0.6); a.visible = e.dead < 0.42
+		if e.kind == "ram" and e.dead > 1.0: return
 		if e.dead > 14.0: e.dead = 0.0; e.hp = float(e.d.hp); e.state = "idle"; e.p = world.collide(Vector3(e.home.x, 0, e.home.y), e.d.r); a.visible = true; a.scale = Vector3.ONE
 		return
+	if e.kind == "ram": boss.tick(dt); return
 	var to := Vector2(pos.x - e.p.x, pos.z - e.p.z); var d := to.length(); var mv := 0.0
 	match e.state:
 		"idle":
@@ -366,6 +404,9 @@ func _ambient(dt: float) -> void:
 	if _fire > 0.045:
 		_fire = 0.0
 		for f in world.fires: fx.burst(f + Vector3(randf_range(-0.22, 0.22), 0, randf_range(-0.22, 0.22)), 1, ["#ff7a22", "#ffb53a", "#ffdc70"][randi() % 3], {"spd": 0.25, "up": 1.5, "g": -0.6, "size": 0.15, "glow": 2.2, "life": 0.65})
+	if randf() < dt * 7.0:
+		for c in world.village.chimneys:
+			if randf() < 0.5: fx.burst(c, 1, "#c8ccd0", {"spd": 0.2, "up": 0.9, "g": -0.35, "size": 0.26, "life": 2.6})
 	if _mote > 0.09:
 		_mote = 0.0; var x := pos.x + randf_range(-13, 13); var z := pos.z + randf_range(-14, 6)
 		fx.burst(Vector3(x, world.height(x, z) + randf_range(0.5, 2.5), z), 1, "#c8ff7a" if night > 0.5 else "#fff6d0", {"spd": 0.6, "up": 0.4, "g": -0.05, "size": 0.05, "life": 4.0, "glow": 3.0 if night > 0.5 else 1.3})

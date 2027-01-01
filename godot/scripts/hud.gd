@@ -9,7 +9,7 @@ var _tex := {}; var _map: ColorRect; var _over: Control; var _pops: Array[Dictio
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_IGNORE
-	for n: String in ["ui_portrait", "ui_bar_hp", "ui_bar_hp_fill", "ui_bar_mp", "ui_bar_mp_fill", "ui_map", "ui_clock", "ui_plate", "ui_skill", "ui_skill_big", "ui_key", "ui_panel", "ic_q", "ic_r", "ic_t", "ic_gold"]: _tex[n] = load("res://art/%s.png" % n)
+	for n: String in ["ui_portrait", "ui_bar_hp", "ui_bar_hp_fill", "ui_bar_mp", "ui_bar_mp_fill", "ui_map", "ui_clock", "ui_plate", "ui_skill", "ui_skill_big", "ui_key", "ui_panel", "ic_q", "ic_r", "ic_t", "ic_gold", "ic_potion"]: _tex[n] = load("res://art/%s.png" % n)
 	_panel = StyleBoxTexture.new(); _panel.texture = _tex.ui_panel; _panel.set_texture_margin_all(22)
 	_map = ColorRect.new(); _map.size = Vector2(254, 254); _map.mouse_filter = MOUSE_FILTER_IGNORE; var m := ShaderMaterial.new(); m.shader = load("res://shaders/minimap.gdshader"); m.set_shader_parameter("surface", load("res://art/surface.png")); _map.material = m; add_child(_map)
 	_over = Control.new(); _over.mouse_filter = MOUSE_FILTER_IGNORE; _over.draw.connect(_draw_over); add_child(_over); _over.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -51,7 +51,14 @@ func _draw() -> void:
 	if at:
 		at.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.distance_to(here) < b.distance_to(here)); var d: Vector2 = at[0] - here
 		where = "%s · 지도상 %s %dm" % [World.region(at[0].x, at[0].y), ["동쪽", "남동쪽", "남쪽", "남서쪽", "서쪽", "북서쪽", "북쪽", "북동쪽"][posmod(roundi(d.angle() / (PI / 4)), 8)], roundi(d.length())]
-	_txt(self, _small, Vector2(52, 254), where, 20, BRASS); _txt(self, _small, Vector2(52, 281), q.d, 20, Color("#eee4d0")); _txt(self, _small, Vector2(18, size.y - 24), "F1 조작 안내", 20, CREAM)
+	_txt(self, _small, Vector2(52, 254), where, 20, BRASS); _txt(self, _small, Vector2(52, 281), q.d, 20, Color("#eee4d0")); var y := 322.0
+	for id: String in Folk.SIDE:
+		var s: Dictionary = game.side[id]; var d: Dictionary = Folk.SIDE[id]
+		if s.s == 1 or s.s == 2: draw_circle(Vector2(28, y - 8), 7, INK); draw_circle(Vector2(28, y - 8), 5, Color("#7fd0c0")); _txt(self, _small, Vector2(52, y), "%s (%d/%d)" % [d.t, s.got.size(), d.n] if s.s == 1 else d.back, 20, Color("#c8f4e8")); y += 30.0
+	draw_texture(_tex.ic_potion, Vector2(size.x / 2 - 262, size.y - 128), Color.WHITE if game.potions > 0 else Color(0.4, 0.4, 0.4)); draw_texture(_tex.ui_skill, Vector2(size.x / 2 - 290, size.y - 156)); _txt(self, _bold, Vector2(size.x / 2 - 218, size.y - 62), str(game.potions), 24, CREAM); draw_texture(_tex.ui_key, Vector2(size.x / 2 - 282, size.y - 46)); _mid(self, _small, Vector2(size.x / 2 - 226, size.y - 22), "1 물약", 20, CREAM)
+	if game.boss and game.boss.awake():
+		var w := 720.0; var x := size.x / 2 - w / 2; draw_rect(Rect2(x - 5, 61, w + 10, 26), INK); draw_rect(Rect2(x - 3, 63, w + 6, 22), Color("#b98850")); draw_rect(Rect2(x, 66, w, 16), INK); draw_rect(Rect2(x, 66, w * maxf(0.0, game.boss.e.hp / game.boss.e.d.hp), 16), Color("#d8403a")); draw_rect(Rect2(x, 66, w * maxf(0.0, game.boss.e.hp / game.boss.e.d.hp), 6), Color("#f47a5c")); _mid(self, _bold, Vector2(size.x / 2, 50), "등성이의 주인 바람뿔", 24, CREAM)
+	_txt(self, _small, Vector2(18, size.y - 24), "F1 조작 안내", 20, CREAM)
 	_skills()
 
 func _skills() -> void:
@@ -71,12 +78,17 @@ func _draw_over() -> void:
 	if game.started: _map_marks(); _world_marks()
 	if _toast_t > 0.0 and game.started: _mid(_over, _bold, Vector2(size.x / 2, size.y * 0.25), _toast, 36, Color(1.0, 0.92, 0.7, minf(1.0, _toast_t * 2.0)))
 	if game.talk_lines:
-		var r := Rect2(size.x / 2 - 430, size.y - 370, 860, 180); _over.draw_style_box(_panel, r); _txt(_over, _bold, r.position + Vector2(38, 50), game.talk_name, 24, Color("#ffd98a")); _over.draw_multiline_string(_bold, r.position + Vector2(38, 92), game.talk_lines[0], HORIZONTAL_ALIGNMENT_LEFT, 784, 24, 2, CREAM); _txt(_over, _small, r.position + Vector2(700, 156), "E · 클릭", 20, Color("#c9b898"))
+		var r := Rect2(size.x / 2 - 430, size.y - 370, 860, 180); _over.draw_style_box(_panel, r); _txt(_over, _bold, r.position + Vector2(38, 50), game.talk_name, 24, Color("#ffd98a")); _over.draw_multiline_string(_bold, r.position + Vector2(38, 92), game.talk_lines[0], HORIZONTAL_ALIGNMENT_LEFT, 784, 24, 2, CREAM); _txt(_over, _small, r.position + Vector2(660, 156), "E 예 · X 아니요" if game.talk_ask and game.talk_lines.size() == 1 else "E · 클릭", 20, Color("#c9b898"))
 	if _title > 0.0: _draw_title(_title)
 	if game.help_open: _draw_help()
 
 func _map_marks() -> void:
 	var c := Vector2(size.x - 159, 169); var here := Vector2(game.pos.x, game.pos.z); var k := 254.0 / 62.0
+	for h: Array in Village.HOUSES:
+		var d: Vector2 = (h[0] - here) * k
+		if d.length() < 114.0: _over.draw_rect(Rect2(c + d - Vector2(h[2], h[3]) * k / 2, Vector2(h[2], h[3]) * k), Color(h[6]).lightened(0.1))
+	for t: Vector2 in game.side_targets():
+		var d := ((t - here) * k).limit_length(112.0); _over.draw_circle(c + d, 7, INK); _over.draw_circle(c + d, 5, Color("#7ff0d8"))
 	for e in game.mobs:
 		var d := (Vector2(e.p.x, e.p.z) - here) * k
 		if e.dead <= 0.0 and d.length() < 120.0: _over.draw_circle(c + d, 5, INK); _over.draw_circle(c + d, 3.5, Color("#f04a3c"))
@@ -95,10 +107,13 @@ func _map_marks() -> void:
 func _world_marks() -> void:
 	var cam := game.cam
 	for e in game.mobs:
-		if e.dead > 0.0 or e.hp >= e.d.hp: continue
+		if e.dead > 0.0 or e.hp >= e.d.hp or e.kind == "ram": continue
 		var at: Vector3 = e.a.position + Vector3.UP * (e.d.h + 0.25)
 		if cam.is_position_behind(at): continue
 		var p := cam.unproject_position(at).round(); _over.draw_rect(Rect2(p - Vector2(36, 5), Vector2(72, 10)), INK); _over.draw_rect(Rect2(p - Vector2(34, 3), Vector2(68.0 * maxf(0.0, e.hp / e.d.hp), 6)), Color("#f0483c"))
+	for id: String in game.folk.at: # 할 말이 있는 주민 머리 위 표시
+		var sign: String = game.sign_of(id); var q: Vector2 = game.folk.at[id]; var a3 := Vector3(q.x, game.world.floor_y(q.x, q.y) + 2.25, q.y)
+		if sign != "" and not cam.is_position_behind(a3) and q.distance_to(Vector2(game.pos.x, game.pos.z)) < 24.0: _mid(_over, _bold, cam.unproject_position(a3) + Vector2(0, sin(_t * 4.0) * 4.0), sign, 48, Color("#ffd94a"))
 	for q in _pops:
 		if cam.is_position_behind(q.at): continue
 		var p := cam.unproject_position(q.at + Vector3.UP * q.t * 1.3); _mid(_over, _bold, p.round(), q.s, 36 if q.t > 0.1 else 48, Color(q.c, minf(1.0, (0.95 - q.t) * 3.0)))
@@ -113,6 +128,6 @@ func _draw_title(a: float) -> void:
 
 func _draw_help() -> void:
 	_over.draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.5)); var r := Rect2(size / 2 - Vector2(340, 250), Vector2(680, 500)); _over.draw_style_box(_panel, r); _txt(_over, _bold, r.position + Vector2(48, 66), "조작 안내", 36, Color("#ffd98a")); var y := 120.0
-	for q: Array in [["W A S D", "이동"], ["Shift", "구르기 (공격을 피할 수 있음)"], ["왼쪽 클릭", "활쏘기 (누르고 있으면 연사)"], ["Space", "가까운 적 쏘기"], ["Q · R · T", "세 갈래 화살 · 불화살 · 화살비"], ["E", "말 걸기, 표식석 읽기"], ["오른쪽 드래그", "시점 회전"], ["휠 · F11", "확대 · 전체 화면"]]:
+	for q: Array in [["W A S D", "이동"], ["Shift", "구르기 (공격을 피할 수 있음)"], ["왼쪽 클릭", "활쏘기 (누르고 있으면 연사)"], ["Space", "가까운 적 쏘기"], ["Q · R · T", "세 갈래 화살 · 불화살 · 화살비"], ["E · 1", "말 걸기 · 물약 마시기"], ["오른쪽 드래그", "시점 회전"], ["휠 · F11", "확대 · 전체 화면"]]:
 		_txt(_over, _bold, r.position + Vector2(48, y), q[0], 24, BRASS); _txt(_over, _bold, r.position + Vector2(240, y), q[1], 24, CREAM); y += 43.0
 	_txt(_over, _small, r.position + Vector2(48, 468), "F1 또는 클릭으로 닫기", 20, Color("#c9b898"))

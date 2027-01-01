@@ -10,7 +10,16 @@
 
 ## 조작
 
-WASD 이동, Shift 구르기, 왼쪽 클릭 공격, Space 가까운 적 공격, Q·R·T 기술, E 상호작용, 오른쪽 드래그 시점 회전, F1 안내, F11 전체 화면
+WASD 이동, Shift 구르기, 왼쪽 클릭 공격, Space 가까운 적 공격, Q·R·T 기술, E 대화·채집·쓰다듬기, 1 물약, X 거절, 오른쪽 드래그 시점 회전, F1 안내, F11 전체 화면
+
+## 진행 순서
+
+1. 여관 주인 보리에게 수프를 받는다.
+2. (부탁) 꼬마 소리의 양 세 마리를 찾아 쓰다듬는다.
+3. (부탁) 상인 달래에게 줄 바람풀 다섯 포기를 못 둘레에서 캔다.
+4. 서쪽 광장의 마루에게 수프를 전하고 표식석 두 개를 읽는다.
+5. 남쪽 솔숲의 버섯돌이, 북쪽 등성이의 멧돼지를 물리친다.
+6. 보스 바람뿔을 쓰러뜨리고 마루에게 돌아간다.
 
 ## 구성
 
@@ -18,12 +27,16 @@ WASD 이동, Shift 구르기, 왼쪽 클릭 공격, Space 가까운 적 공격, 
 | --- | --- |
 | `scripts/game.gd` | 조작, 전투, 이야기, 시점, 낮과 밤, 저장 |
 | `scripts/world.gd` | 광장, 지붕, 연못, 나무, 풀과 꽃, 충돌 |
+| `scripts/village.gd` | 솔마루 마을의 집, 가게, 대장간, 양 우리 |
+| `scripts/folk.gd` | 주민과 동물, 주민의 부탁 두 가지 |
+| `scripts/boss.gd` | 보스 바람뿔 |
+| `scripts/music.gd` | 장소와 시간에 따른 배경음악 |
 | `scripts/hud.gd` | 체력, 목표, 지도, 기술, 대화 화면 |
 | `scripts/actor.gd` | 8방향 도트 캐릭터 |
 | `shaders/` | 풀, 잎, 돌, 땅, 물, 캐릭터, 색 보정 |
 | `tools/` | 그림과 지형을 만드는 Python 도구(numpy, pillow 필요) |
 
-`tools`의 순서는 `bake_sprites.py` → `bake_art.py`이고, 지형은 `bake_world.py`입니다.
+`tools`의 순서는 `bake_sprites.py` → `bake_art.py`이고, 지형은 `bake_world.py`, 음악은 `bake_music.py`(ffmpeg 필요)입니다.
 
 ## 검사
 

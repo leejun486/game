@@ -9,6 +9,7 @@ func setup(sheet: String, cell: Vector2i, px: float) -> Actor:
 	var tex: Texture2D = load("res://art/%s.png" % sheet); var q := QuadMesh.new(); q.size = Vector2(cell) * px; q.center_offset = Vector3(0, (cell.y * 0.5 - 5.0) * px + 0.05, 0); mesh = q
 	_cells = Vector2(tex.get_width() / cell.x, 8)
 	var m := ShaderMaterial.new(); m.shader = load("res://shaders/sprite.gdshader"); m.set_shader_parameter("atlas", tex); m.set_shader_parameter("cells", _cells); material_override = m
+	layers = 2 # 바닥 표시(Decal)에 물들지 않도록 층을 나눈다
 	return self
 
 func show_frame(col: int, cam_yaw: float) -> void:

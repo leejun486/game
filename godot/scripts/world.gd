@@ -21,16 +21,19 @@ var lamps: Array[OmniLight3D] = []
 var lamp_mat: StandardMaterial3D
 var glyphs: Array[StandardMaterial3D] = []
 var _cells := {}
+var village := Village.new()
 var _meadow: Array[Dictionary] = []
 var _rng := RandomNumberGenerator.new()
 var _solid: ShaderMaterial
 var _leafy: ShaderMaterial
 
 static func region(x: float, z: float) -> String:
+	if Vector2(x, z).distance_to(Village.CENTER) < 16.0: return "솔마루 마을"
 	if Vector2(x, z).length() < 12.0: return "바람맞이 광장"
 	if Vector2(x - POND.x, z - POND.z).length() < 14.0: return "물거울 못"
 	if z > 18.0: return "버섯 들판"
 	if x < -16.0: return "솔숲 옛길"
+	if z < -46.0 and absf(x) < 18.0: return "바람뿔 마당"
 	if z < -26.0: return "멧돼지 등성이"
 	return "솔바람 언덕"
 
@@ -59,6 +62,7 @@ func block(x: float, z: float, r: float) -> void:
 func _free(x: float, z: float, gap: float) -> bool:
 	if dirt(x, z) > 0.2 or Vector2(x, z).length() < 11.5 or Vector2(x - POND.x, z - POND.z).length() < POND_R + 2.6 or Vector2(x, z).distance_to(ELDER) < 4.0: return false
 	if absf(x) < 15.0 and z > 5.0 and z < 23.0: return false # 첫 장면의 시야를 비워 둔다
+	if Vector2(x, z).distance_to(Village.CENTER) < 18.5 or Vector2(x, z).distance_to(Boss.HOME) < 13.0: return false
 	return _clear(x, z, gap)
 
 func _clear(x: float, z: float, gap: float) -> bool:
@@ -91,7 +95,7 @@ func build() -> void:
 	purple = (load("res://art/purple.png") as Texture2D).get_image()
 	heights = FileAccess.get_file_as_bytes("res://art/height.bin").to_float32_array()
 	_solid = _shader("solid"); _leafy = _shader("leaves"); _leafy.set_shader_parameter("atlas", load("res://art/leaves.png"))
-	_ground(); _plaza(); _ruins(); _marks(); _pond(); _lanterns(); _trees(); _rocks(); _grass()
+	_ground(); _plaza(); _ruins(); _marks(); _pond(); _lanterns(); village.build(self); _trees(); _rocks(); _grass()
 
 func _shader(file: String) -> ShaderMaterial:
 	var m := ShaderMaterial.new(); m.shader = load("res://shaders/%s.gdshader" % file); return m
@@ -277,7 +281,7 @@ func _trees() -> void:
 	var put := func(k: int, x: float, z: float, s: float) -> void:
 		lists[k].append(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * s), Vector3(x, height(x, z), z))); block(x, z, 0.36 * s)
 	# 첫 장면의 구도를 잡는 나무들
-	for q: Array in [[0, -8.2, -9.8, 0.95], [1, 3.9, -10.4, 0.88], [2, -11.3, -8.6, 0.72], [2, 6.8, -13.2, 0.72], [4, 5.4, -20, 1.05], [3, 9.6, -24, 1.5], [3, -12.5, -17, 1.25], [0, -6.3, 8.2, 0.74], [1, -8.0, 7.3, 0.7], [2, -3.4, 9.1, 0.5], [0, -14, 3, 1], [5, 9.9, -15.2, 0.8], [4, 17.5, 1.6, 1.0], [3, 30.5, -3, 1.3], [6, -15, -13, 1.0], [5, 28.5, -20.5, 0.9]]: put.call(q[0], q[1], q[2], q[3])
+	for q: Array in [[0, -8.2, -9.8, 0.95], [1, 3.9, -10.4, 0.88], [2, -11.3, -8.6, 0.72], [2, 6.8, -13.2, 0.72], [4, 5.4, -20, 1.05], [3, 9.6, -24, 1.5], [3, -12.5, -17, 1.25], [0, -6.3, 8.2, 0.74], [1, -8.0, 7.3, 0.7], [2, -3.4, 9.1, 0.5], [0, -14, 3, 1], [5, 9.9, -15.2, 0.8], [4, 17.5, 1.6, 1.0], [3, 30.5, -3, 1.3], [5, 40.6, -6.5, 1.15], [3, 49.5, -7.5, 1.3], [3, 31.5, 3.6, 0.9], [5, 57.5, 3.6, 1.0], [0, 56.5, 16.5, 1.0], [2, 30.8, 12.6, 0.8], [6, -15, -13, 1.0], [5, 28.5, -20.5, 0.9]]: put.call(q[0], q[1], q[2], q[3])
 	var noise := FastNoiseLite.new(); noise.seed = 8; noise.frequency = 0.035; var made := 0
 	for i in 1500:
 		if made > 230: break

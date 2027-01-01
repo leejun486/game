@@ -21,6 +21,9 @@ MAT = {
     'straw': ramp('7a5424', 'ad7f36', 'd8ae56', 'f6d98c'), 'robe': ramp('2c2244', '473868', '69568e', '9080b0'), 'beard': ramp('8a8494', 'b8b4bc', 'dedbd8', 'fbf8f0'),
     'cap': ramp('6a1222', 'a62430', 'da4438', 'f87c50'), 'spot': ramp('b89c84', 'e0cba8', 'fbeecb', 'ffffff'), 'stem': ramp('977258', 'c8a480', 'eed3a8', 'fff0cc'),
     'fur': ramp('2c1e20', '4a332e', '6c4c3c', '957052'), 'snout': ramp('7a4440', 'a8685a', 'cf9078', 'eab498'), 'rock': ramp('3c4450', '5d6874', '87929a', 'b6c0c0'), 'moss': ramp('2c4a24', '4a7430', '78a040', 'a8cc58'),
+    'hairR': ramp('3c1810', '6e301c', 'a0502c', 'cc7c48'), 'hairB': ramp('181018', '2e2028', '4c3840', '705660'), 'teal': ramp('123c48', '1e6068', '3a8c88', '74bcac'), 'sun': ramp('8c5a1c', 'c88a2c', 'eeb848', 'ffe08a'),
+    'linen': ramp('8c8478', 'c0b8a4', 'e8e0cc', 'fffaea'), 'wool': ramp('8c8890', 'bcb8bc', 'e4e0dc', 'ffffff'), 'face': ramp('2c2428', '443840', '605058', '807078'), 'shiba': ramp('8a4a20', 'c0702c', 'e69c4c', 'f8c880'),
+    'mane': ramp('1c2a3c', '33475c', '566e84', '8ca4b4'), 'horn': ramp('6c5434', 'a08250', 'd0b47c', 'f4e4b4'), 'wind': ramp('38b8b0', '70e4d4', 'b0fff0', 'ffffff'),
     'glow': ramp('e08a20', 'ffc040', 'ffe070', 'fff4b0'), 'tusk': ramp('a89878', 'd8caa4', 'f6ecd0', 'ffffff'),
 }
 
@@ -119,7 +122,12 @@ def human(pose, look):
     T += [ell(c, (0.29, 0.27, 0.27), 'skin')]
     for s in (-1, 1):
         T += [ell((s * 0.115, 1.30, hz + 0.255), (0.036, 0.066, 0.03), 'eye'), ell((s * 0.115 - 0.012, 1.335, hz + 0.283), (0.016, 0.018, 0.012), 'glint'), ell((s * 0.19, 1.225, hz + 0.20), (0.035, 0.02, 0.03), 'blush')]
-    hr = look['hair']
+    hr = look['hair']; tuft = look.get('streak', hr)
+    if look.get('bun'): T += [ell((0, 1.66, hz - 0.14), (0.15, 0.14, 0.15), hr), ell((0, 1.56, hz - 0.12), (0.12, 0.04, 0.12), 'red')]
+    if look.get('tails'):
+        for s in (-1, 1): T += [ell((s * 0.31, 1.42, hz - 0.08), (0.05, 0.05, 0.05), 'red'), cap((s * 0.34, 1.38, hz - 0.1), (s * 0.43, 1.08, hz - 0.1), 0.09, 0.03, hr)]
+    if look.get('apron'): T += [cap((0, 0.82, 0.13), (0, 0.56, 0.16), 0.11, 0.15, 'linen')]
+    if look.get('beard'): T += [ell((0, 1.16, hz + 0.18), (0.2, 0.12, 0.12), look['beard']), cap((0, 1.1, hz + 0.2), (0, 0.96, hz + 0.2), 0.11, 0.04, look['beard'])]
     if look.get('hat'):
         T += [cap((0, 1.43, hz), (0, 1.68, hz), 0.50, 0.03, 'straw'), ell((0, 1.42, hz), (0.53, 0.035, 0.53), 'straw'), ell((0, 1.5, hz), (0.2, 0.04, 0.2), 'red')] if False else []
         for i in range(6): r = 0.54 - i * 0.088; T.append(ell((0, 1.45 + i * 0.048, hz), (r, 0.04, r), 'straw'))
@@ -127,8 +135,8 @@ def human(pose, look):
     else:
         T += [ell((0, 1.44, hz - 0.07), (0.325, 0.27, 0.29), hr), ell((0, 1.28, hz - 0.15), (0.3, 0.22, 0.19), hr)]
         # 삐친 머리카락
-        for x, y, zz, dx, dy, dz, m in [(-0.2, 1.53, 0.2, -0.06, -0.15, 0.08, hr), (-0.07, 1.57, 0.22, -0.03, -0.14, 0.1, hr), (0.06, 1.58, 0.22, 0.05, -0.17, 0.1, 'streak'), (0.19, 1.53, 0.18, 0.06, -0.15, 0.08, hr), (-0.28, 1.42, 0.08, -0.05, -0.2, 0.05, hr), (0.28, 1.42, 0.08, 0.05, -0.2, 0.05, hr),
-                                       (-0.15, 1.64, 0, -0.16, 0.1, 0, hr), (0.14, 1.66, -0.02, 0.15, 0.1, -0.03, hr), (0, 1.67, -0.08, -0.03, 0.14, -0.1, hr), (-0.26, 1.5, -0.15, -0.14, 0.04, -0.08, hr), (0.26, 1.5, -0.15, 0.14, 0.03, -0.08, hr), (-0.15, 1.2, -0.28, -0.07, -0.13, -0.08, hr), (0.15, 1.2, -0.28, 0.07, -0.13, -0.08, hr), (0, 1.22, -0.31, 0, -0.15, -0.07, hr), (0.05, 1.66, 0.08, 0.03, 0.08, 0.05, 'streak')]:
+        for x, y, zz, dx, dy, dz, m in [(-0.2, 1.53, 0.2, -0.06, -0.15, 0.08, hr), (-0.07, 1.57, 0.22, -0.03, -0.14, 0.1, hr), (0.06, 1.58, 0.22, 0.05, -0.17, 0.1, tuft), (0.19, 1.53, 0.18, 0.06, -0.15, 0.08, hr), (-0.28, 1.42, 0.08, -0.05, -0.2, 0.05, hr), (0.28, 1.42, 0.08, 0.05, -0.2, 0.05, hr),
+                                       (-0.15, 1.64, 0, -0.16, 0.1, 0, hr), (0.14, 1.66, -0.02, 0.15, 0.1, -0.03, hr), (0, 1.67, -0.08, -0.03, 0.14, -0.1, hr), (-0.26, 1.5, -0.15, -0.14, 0.04, -0.08, hr), (0.26, 1.5, -0.15, 0.14, 0.03, -0.08, hr), (-0.15, 1.2, -0.28, -0.07, -0.13, -0.08, hr), (0.15, 1.2, -0.28, 0.07, -0.13, -0.08, hr), (0, 1.22, -0.31, 0, -0.15, -0.07, hr), (0.05, 1.66, 0.08, 0.03, 0.08, 0.05, tuft)]:
             T.append(cap((x, y, hz + zz), (x + dx, y + dy, hz + zz + dz), 0.085, 0.02, m))
     # 팔과 활
     sl = look.get('sleeve', body)
@@ -182,13 +190,65 @@ def boar(pose):
     P += [cap((0, 0.78 + b, -0.7), (0.06, 0.66 + b, -0.86), 0.035, 0.05, 'fur')]
     return P
 
-HERO = dict(body='leather', hem='red', cloak=True, scarf='red', hair='hair', sleeve='leafB', bow=True)
+def dog(pose):
+    b, l = pose.get('bob', 0), pose.get('leg', 0); P = []; w = pose.get('wag', 0)
+    for x in (-1, 1):
+        for z, ph in ((0.2, 1), (-0.22, -1)): s = l * x * ph; P += [cap((x * 0.1, 0.28 + b, z), (x * 0.1, 0.07 + max(0, s) * 0.06, z + s * 0.1), 0.065, 0.05, 'shiba'), ell((x * 0.1, 0.05 + max(0, s) * 0.06, z + s * 0.1 + 0.02), (0.055, 0.045, 0.07), 'linen')]
+    P += [ell((0, 0.38 + b, 0), (0.18, 0.17, 0.33), 'shiba'), ell((0, 0.33 + b, 0.12), (0.14, 0.13, 0.2), 'linen'), ell((0, 0.62 + b, 0.3), (0.21, 0.19, 0.19), 'shiba'), ell((0, 0.56 + b, 0.44), (0.1, 0.08, 0.11), 'linen'), ell((0, 0.6 + b, 0.55), (0.035, 0.028, 0.025), 'eye'), cap((-0.13, 0.49 + b, 0.27), (0.13, 0.49 + b, 0.27), 0.06, 0.06, 'red')]
+    for s in (-1, 1): P += [cap((s * 0.13, 0.74 + b, 0.26), (s * 0.17, 0.9 + b, 0.24), 0.07, 0.02, 'shiba'), ell((s * 0.09, 0.66 + b, 0.46), (0.028, 0.035, 0.02), 'eye')]
+    P += [cap((0, 0.48 + b, -0.3), (w * 0.12, 0.68 + b, -0.34), 0.07, 0.07, 'shiba'), ell((w * 0.14, 0.72 + b, -0.26), (0.07, 0.07, 0.07), 'linen')]
+    return P
+def sheep(pose):
+    b, l, g = pose.get('bob', 0), pose.get('leg', 0), pose.get('graze', 0); P = []
+    for x in (-1, 1):
+        for z, ph in ((0.22, 1), (-0.25, -1)): s = l * x * ph; P.append(cap((x * 0.14, 0.35 + b, z), (x * 0.14, 0.06 + max(0, s) * 0.06, z + s * 0.1), 0.055, 0.05, 'face'))
+    for i in range(26):
+        y = 1 - 2 * (i + .5) / 26; a = i * 2.4; h = math.sqrt(1 - y * y); P.append(ell((math.cos(a) * h * 0.25, 0.56 + b + y * 0.19, math.sin(a) * h * 0.38 - 0.02), (0.13, 0.13, 0.13), 'wool'))
+    hy, hz = 0.72 - g * 0.42, 0.5 + g * 0.06
+    P += [ell((0, 0.56 + b, 0), (0.24, 0.2, 0.36), 'wool'), ell((0, hy + b, hz), (0.13, 0.16, 0.15), 'face'), ell((0, hy + 0.14 + b, hz - 0.05), (0.14, 0.09, 0.13), 'wool')]
+    for s in (-1, 1): P += [cap((s * 0.1, hy + 0.05 + b, hz - 0.03), (s * 0.24, hy + b, hz - 0.05), 0.045, 0.03, 'face'), ell((s * 0.075, hy + 0.03 + b, hz + 0.115), (0.025, 0.03, 0.02), 'glint')]
+    return P
+def ram(pose):
+    """등성이의 주인 바람뿔: 바위 등과 큰 소용돌이 뿔을 가진 산양"""
+    b, l, f = pose.get('bob', 0), pose.get('leg', 0), pose.get('lean', 0); rear = pose.get('rear', 0); P = []
+    for x in (-1, 1):
+        for z, ph in ((0.55, 1), (-0.6, -1)):
+            s = l * x * ph; up = rear if z > 0 else 0; P += [cap((x * 0.3, 0.85 + b + up * 0.5, z), (x * 0.3, 0.2 + max(0, s) * 0.14 + up * 0.8, z + s * 0.28 + up * 0.25), 0.17, 0.11, 'mane'), ell((x * 0.3, 0.11 + max(0, s) * 0.14 + up * 0.8, z + s * 0.28 + 0.03 + up * 0.3), (0.13, 0.11, 0.15), 'hairB')]
+    R = np.random.default_rng(3)
+    for i in range(46):
+        y = 1 - 2 * (i + .5) / 46; a = i * 2.4; h = math.sqrt(1 - y * y); zz = math.sin(a) * h * 0.86 - 0.05; P.append(ell((math.cos(a) * h * 0.46, 1.12 + b + y * 0.4 + rear * max(0, zz) * 0.6, zz), np.array((0.2, 0.22, 0.2)) * R.uniform(0.8, 1.2), 'mane'))
+    P.append(ell((0, 1.1 + b + rear * 0.15, 0), (0.45, 0.42, 0.85), 'mane'))
+    for x, y, z, r in [(0, 1.55, 0.25, 0.3), (-0.2, 1.52, -0.15, 0.28), (0.2, 1.5, -0.3, 0.3), (0, 1.45, -0.65, 0.24)]: P += [rbox((x, y + b + rear * max(0, z) * 0.6, z), (r, r * 0.6, r), 0.06, 'rock', roty(x * 4 + z * 3)), ell((x, y + b + r * 0.58 + rear * max(0, z) * 0.6, z), (r * 0.7, 0.06, r * 0.65), 'moss')]
+    hy, hz = 1.42 + b + f * -0.28 + rear * 0.65, 1.02 + abs(f) * 0.12 - rear * 0.1
+    P += [cap((0, 1.2 + b + rear * 0.3, 0.6), (0, hy, hz - 0.1), 0.34, 0.26, 'mane'), ell((0, hy, hz), (0.25, 0.27, 0.27), 'face'), cap((0, hy - 0.06, hz + 0.1), (0, hy - 0.2, hz + 0.36), 0.18, 0.12, 'face'), cap((0, hy - 0.28, hz + 0.25), (0, hy - 0.58, hz + 0.2), 0.11, 0.02, 'wool')]
+    for s in (-1, 1):
+        P += [ell((s * 0.17, hy + 0.04, hz + 0.19), (0.055, 0.045, 0.05), 'wind')]
+        prev = None
+        for i in range(15): # 소용돌이 뿔
+            a = 1.9 + i * 0.4; r = 0.40 - i * 0.014; q = (s * (0.24 + i * 0.024), hy + 0.08 + math.sin(a) * r, hz - 0.18 + math.cos(a) * r * -1)
+            if prev: P.append(cap(prev, q, 0.15 - i * 0.008, 0.143 - i * 0.008, 'horn' if i % 3 else 'snout' if False else 'horn'))
+            prev = q
+        P.append(ell(prev, (0.07, 0.07, 0.07), 'wind'))
+    return P
+
+BORI = dict(body='teal', hem='teal', hair='hairR', bun=True, apron=True, sleeve='linen')
+SMITH = dict(body='leather', hem='leather', hair='hairB', beard='hairB', scarf='red', sleeve='skin', apron=False)
+SORI = dict(body='sun', hem='red', hair='hairB', tails=True, sleeve='sun')
+DALRAE = dict(body='red', hem='gold', hair='hairR', scarf='sun', sleeve='linen', bun=True)
+HERO = dict(streak='streak', body='leather', hem='red', cloak=True, scarf='red', hair='hair', sleeve='leafB', bow=True)
 ELDER = dict(body='robe', hem='gold', hair='beard', hat=True, staff=True, sleeve='robe')
 W6 = [dict(leg=math.sin(i / 6 * math.tau), arm=math.sin(i / 6 * math.tau), bob=abs(math.cos(i / 6 * math.tau)) * 0.045, lean=0.7) for i in range(6)]
 JOBS = {
     # 이름: (모형, 동작 목록, 너비, 높이, 도트 하나의 크기)
     'hero': (lambda p: human(p, HERO), [dict(), dict(bob=-0.03)] + W6 + [dict(shoot=1), dict(shoot=2.4)] + [dict(roll=a) for a in (0.6, 2.2, 3.8, 5.4)], 64, 64, 0.035),
     'elder': (lambda p: human(p, ELDER), [dict(), dict(bob=-0.03)], 64, 64, 0.035),
+    'bori': (lambda p: human(p, BORI), [dict(), dict(bob=-0.03)], 64, 64, 0.035),
+    'smith': (lambda p: human(p, SMITH), [dict(), dict(bob=-0.03)], 64, 64, 0.035),
+    'dalrae': (lambda p: human(p, DALRAE), [dict(), dict(bob=-0.03)], 64, 64, 0.035),
+    'sori': (lambda p: human(p, SORI), [dict(), dict(bob=-0.03)] + W6, 64, 64, 0.035),
+    'dog': (dog, [dict(wag=-1), dict(wag=1, bob=-0.01)] + [dict(leg=math.sin(i / 4 * math.tau + .4), bob=abs(math.cos(i / 4 * math.tau)) * 0.05, wag=(-1) ** i) for i in range(4)], 48, 48, 0.028),
+    'sheep': (sheep, [dict(), dict(graze=1)] + [dict(leg=math.sin(i / 4 * math.tau + .4), bob=abs(math.cos(i / 4 * math.tau)) * 0.03) for i in range(4)], 48, 48, 0.03),
+    'ram': (ram, [dict(), dict(bob=-0.03)] + [dict(leg=math.sin(i / 4 * math.tau + .4), bob=abs(math.cos(i / 4 * math.tau)) * 0.07) for i in range(4)] + [dict(lean=1.3, bob=-0.1), dict(lean=1.6, leg=1), dict(rear=1), dict(lean=.8, bob=-0.16)], 112, 96, 0.033),
     'mushroom': (mushroom, [dict(), dict(sq=0.94)] + [dict(leg=math.sin(i / 4 * math.tau), bob=abs(math.sin(i / 4 * math.tau)) * 0.1) for i in range(4)] + [dict(sq=0.72), dict(sq=1.12, lean=1.5, bob=0.06)], 48, 48, 0.033),
     'boar': (boar, [dict(), dict(bob=-0.025)] + [dict(leg=math.sin(i / 4 * math.tau + 0.4), bob=abs(math.cos(i / 4 * math.tau)) * 0.05) for i in range(4)] + [dict(lean=-1.6, bob=-0.06), dict(lean=2, bob=0.04)], 72, 64, 0.033),
 }
