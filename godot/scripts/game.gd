@@ -1,0 +1,393 @@
+class_name Game
+extends Node3D
+## 솔바람 언덕: 조작, 전투, 이야기, 시점, 낮과 밤
+
+const SAVE := "user://save.json"
+const SKILLS := {
+	"q": {"key": "Q", "mp": 12, "cd": 3.0, "name": "세 갈래 화살"},
+	"r": {"key": "R", "mp": 18, "cd": 6.0, "name": "불화살"},
+	"t": {"key": "T", "mp": 30, "cd": 11.0, "name": "화살비"},
+}
+const KINDS := {
+	"mushroom": {"hp": 46, "dmg": 8, "speed": 2.3, "xp": 18, "gold": [4, 11], "r": 0.42, "h": 1.15, "cell": Vector2i(48, 48), "px": 0.033},
+	"boar": {"hp": 105, "dmg": 15, "speed": 3.3, "xp": 38, "gold": [10, 22], "r": 0.6, "h": 1.5, "cell": Vector2i(72, 64), "px": 0.036},
+}
+const SPAWNS := {
+	"mushroom": [Vector2(-3, 27), Vector2(5, 31), Vector2(-8, 36), Vector2(1, 40), Vector2(10, 38), Vector2(-14, 29), Vector2(-3, 47), Vector2(-24, 2), Vector2(24, 14)],
+	"boar": [Vector2(3, -35), Vector2(12, -41), Vector2(-4, -45), Vector2(6, -52), Vector2(-12, -38)],
+}
+const QUEST := [
+	{"t": "언덕지기 마루와 이야기하자", "d": "광장 동쪽 길목에 삿갓을 쓴 노인이 서 있다."},
+	{"t": "옛길의 표식석 문양 두 개를 읽자", "d": "서쪽 솔숲 옛길을 따라가면 이끼 낀 표식석이 있다.", "n": 2},
+	{"t": "버섯돌이를 물리치자", "d": "남쪽 버섯 들판에서 버섯돌이들이 길을 막고 있다.", "n": 5, "kill": "mushroom"},
+	{"t": "마루에게 돌아가 알리자", "d": "문양의 뜻을 마루에게 물어보자."},
+	{"t": "돌등 멧돼지를 물리치자", "d": "북쪽 등성이의 멧돼지들이 바람길을 막고 있다.", "n": 3, "kill": "boar"},
+	{"t": "언덕을 자유롭게 둘러보자", "d": "첫 장의 이야기를 마쳤다. 바람이 다시 분다."},
+]
+const STONE_NAMES := ["바람 문양 표식석", "뿌리 문양 표식석"]
+const START := Vector3(1.5, 0, -1.1)
+# 시각, 안개, 햇빛 색, 햇빛 세기, 주변광 색, 주변광 세기
+const SKY := [
+	[0.0, "#16264a", "#8ea6e0", 0.6, "#7088bc", 0.72], [5.0, "#26365c", "#8d9fe0", 0.5, "#6a80c0", 0.5], [6.6, "#d8ab8c", "#ffb070", 1.3, "#c5b8e0", 0.6],
+	[9.0, "#9fc8ac", "#ffeac8", 1.75, "#bcdcff", 0.62], [15.0, "#a4caa4", "#ffe6bc", 1.75, "#bcdcff", 0.62], [18.0, "#dc9f74", "#ff9a55", 1.6, "#c9aee0", 0.62],
+	[19.6, "#2b3560", "#98a6e0", 0.65, "#7488bc", 0.72], [24.0, "#16264a", "#8ea6e0", 0.6, "#7088bc", 0.72]]
+
+var lv := 1; var xp := 0; var gold := 0; var hp := 120.0; var mp := 60.0
+var step := 0; var count := 0; var read: Array = []; var hour := 10.5; var day := 1
+var pos := START; var face := 2.75; var started := false; var dead := 0.0; var night := 0.0
+var cds := {"a": 0.0, "q": 0.0, "r": 0.0, "t": 0.0, "dash": 0.0}
+var cam_yaw := 0.0; var cam_pitch := 0.245; var cam_dist := 21.5
+var talk_name := ""; var talk_lines: Array = []; var help_open := false
+var mobs: Array[Dictionary] = []
+var autotest := false
+
+var world: World; var hud: Hud; var fx: Fx; var sfx: Sfx; var hero: Actor; var elder: Actor; var cam: Camera3D; var sun: DirectionalLight3D; var env: Environment; var attr: CameraAttributesPractical; var grade: ShaderMaterial
+var _look := Vector3.INF; var _speed := 0.0; var _shoot := 0.0; var _dash := 0.0; var _dir := Vector3.ZERO; var _hurt := 0.0; var _shake := 0.0; var _time := 0.0; var _walk := 0.0; var _save_t := 0.0; var _mote := 0.0; var _fire := 0.0; var _drag := false; var _mouse_used := false; var _talk_done := Callable()
+var _shots: Array[Dictionary] = []; var _rains: Array[Dictionary] = []; var _falling: Array[MeshInstance3D] = []; var _arrow: ArrayMesh; var _arrow_mat: StandardMaterial3D; var _fire_mat: StandardMaterial3D
+
+func max_hp() -> float: return 105.0 + lv * 15
+func max_mp() -> float: return 54.0 + lv * 6
+func need_xp() -> int: return 40 + lv * 35
+func power() -> float: return 11.0 + lv * 3
+func hero_y() -> float: return hero.position.y
+
+func _ready() -> void:
+	autotest = "--autotest" in OS.get_cmdline_user_args()
+	if not autotest: _load()
+	_stage(); world = World.new(); add_child(world); world.build()
+	fx = Fx.new(); add_child(fx); sfx = Sfx.new(); add_child(sfx)
+	hero = Actor.new().setup("hero", Vector2i(64, 64), 0.036); add_child(hero)
+	elder = Actor.new().setup("elder", Vector2i(64, 64), 0.036); add_child(elder); elder.position = Vector3(World.ELDER.x, world.height(World.ELDER.x, World.ELDER.y), World.ELDER.y); elder.facing = -1.0; world.block(World.ELDER.x, World.ELDER.y, 0.35)
+	for kind: String in SPAWNS:
+		for p: Vector2 in SPAWNS[kind]: _spawn(kind, p)
+	_arrow = _make_arrow()
+	_arrow_mat = StandardMaterial3D.new(); _arrow_mat.vertex_color_use_as_albedo = true; _fire_mat = StandardMaterial3D.new(); _fire_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; _fire_mat.albedo_color = Color(4.0, 1.3, 0.25)
+	var layer := CanvasLayer.new(); add_child(layer); var r := ColorRect.new(); r.mouse_filter = Control.MOUSE_FILTER_IGNORE; grade = ShaderMaterial.new(); grade.shader = load("res://shaders/grade.gdshader"); r.material = grade; layer.add_child(r); r.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	hud = Hud.new(); hud.game = self; var l2 := CanvasLayer.new(); l2.layer = 2; add_child(l2); l2.add_child(hud)
+	hero.position = Vector3(pos.x, world.floor_y(pos.x, pos.z), pos.z)
+	if autotest: add_child(load("res://tests/autotest.gd").new())
+
+func _stage() -> void:
+	env = Environment.new(); env.background_mode = Environment.BG_COLOR; env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC; env.tonemap_white = 5.0; env.tonemap_exposure = 1.0
+	env.ssao_enabled = true; env.ssao_radius = 0.7; env.ssao_intensity = 2.2; env.ssao_light_affect = 0.15
+	env.glow_enabled = true; env.glow_intensity = 0.45; env.glow_bloom = 0.03; env.glow_hdr_threshold = 1.1; env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
+	env.fog_enabled = true; env.fog_mode = Environment.FOG_MODE_DEPTH; env.fog_depth_begin = 24.0; env.fog_depth_end = 105.0; env.fog_depth_curve = 1.0; env.fog_density = 0.85; env.fog_sky_affect = 0.0
+	env.adjustment_enabled = true; env.adjustment_contrast = 1.14; env.adjustment_saturation = 1.0; env.adjustment_brightness = 1.0
+	var w := WorldEnvironment.new(); w.environment = env; add_child(w)
+	sun = DirectionalLight3D.new(); sun.shadow_enabled = true; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS; sun.directional_shadow_max_distance = 75.0; sun.shadow_bias = 0.04; sun.shadow_normal_bias = 1.2; sun.shadow_blur = 0.8; add_child(sun)
+	cam = Camera3D.new(); cam.fov = 30.0; cam.near = 0.5; cam.far = 170.0; attr = CameraAttributesPractical.new(); attr.dof_blur_far_enabled = true; attr.dof_blur_near_enabled = true; attr.dof_blur_amount = 0.11; cam.attributes = attr; add_child(cam); cam.current = true
+
+func _make_arrow() -> ArrayMesh:
+	var k := MeshKit.new(); k.at(Vector3.ZERO, Vector3(0.05, 0.05, 0.85), "#b0744a"); k.at(Vector3(0, 0, 0.45), Vector3(0.1, 0.1, 0.16), "#eef2f6"); k.at(Vector3(0, 0, -0.36), Vector3(0.17, 0.03, 0.2), "#e8434a"); k.at(Vector3(0, 0, -0.36), Vector3(0.03, 0.17, 0.2), "#e8434a")
+	return k.commit()
+
+# ── 저장 ─────────────────────────────────────
+func save() -> void:
+	if autotest: return
+	var f := FileAccess.open(SAVE, FileAccess.WRITE)
+	if f: f.store_string(JSON.stringify({"lv": lv, "xp": xp, "gold": gold, "hp": hp, "mp": mp, "step": step, "count": count, "read": read, "hour": hour, "day": day, "x": pos.x, "z": pos.z}))
+
+func _load() -> void:
+	if not FileAccess.file_exists(SAVE): return
+	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
+	if not d is Dictionary: return
+	lv = int(d.get("lv", 1)); xp = int(d.get("xp", 0)); gold = int(d.get("gold", 0)); hp = maxf(1.0, d.get("hp", 120.0)); mp = d.get("mp", 60.0); step = clampi(int(d.get("step", 0)), 0, QUEST.size() - 1); count = int(d.get("count", 0)); hour = d.get("hour", 10.5); day = int(d.get("day", 1)); pos = Vector3(d.get("x", START.x), 0, d.get("z", START.z))
+	for i: Variant in d.get("read", []): read.append(int(i))
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and started and dead <= 0.0: save()
+
+# ── 입력 ─────────────────────────────────────
+func _unhandled_input(e: InputEvent) -> void:
+	if e is InputEventKey and e.pressed and not e.echo:
+		var k: Key = e.physical_keycode
+		if k == KEY_F1: help_open = not help_open; return
+		if k == KEY_ESCAPE and help_open: help_open = false; return
+		if k == KEY_F11: DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN); return
+		if not started:
+			if k in [KEY_ENTER, KEY_SPACE, KEY_KP_ENTER]: start()
+			return
+		match k:
+			KEY_E: interact()
+			KEY_Q: skill("q")
+			KEY_R: skill("r")
+			KEY_T: skill("t")
+			KEY_SHIFT: dash()
+			KEY_SPACE: if talk_lines: next_talk()
+	elif e is InputEventMouseButton:
+		_mouse_used = true
+		if e.button_index == MOUSE_BUTTON_LEFT and e.pressed:
+			if help_open: help_open = false
+			elif not started: start()
+			elif talk_lines: next_talk()
+		elif e.button_index == MOUSE_BUTTON_RIGHT: _drag = e.pressed
+		elif e.button_index == MOUSE_BUTTON_WHEEL_UP: cam_dist = maxf(12.0, cam_dist - 1.0)
+		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN: cam_dist = minf(30.0, cam_dist + 1.0)
+	elif e is InputEventMouseMotion:
+		if _drag and started: cam_yaw -= e.relative.x * 0.004; cam_pitch = clampf(cam_pitch + e.relative.y * 0.0025, 0.18, 0.95)
+
+func start() -> void:
+	if started: return
+	started = true; cam_yaw = 0.0; sfx.play("quest"); hud.toast(World.region(pos.x, pos.z))
+
+func _axis(neg: Key, neg2: Key, plus: Key, plus2: Key) -> float:
+	return float(Input.is_physical_key_pressed(plus) or Input.is_physical_key_pressed(plus2)) - float(Input.is_physical_key_pressed(neg) or Input.is_physical_key_pressed(neg2))
+
+func move_input() -> Vector3:
+	var v := Vector2(_axis(KEY_A, KEY_LEFT, KEY_D, KEY_RIGHT), _axis(KEY_W, KEY_UP, KEY_S, KEY_DOWN)).limit_length(1.0)
+	return Vector3(v.x, 0, v.y).rotated(Vector3.UP, cam_yaw)
+
+func busy() -> bool: return not started or dead > 0.0 or not talk_lines.is_empty() or help_open
+
+# ── 공격과 기술 ───────────────────────────────
+func nearest(reach: float) -> Dictionary:
+	var best := {}
+	for e in mobs:
+		if e.dead > 0.0: continue
+		var d := Vector2(e.p.x - pos.x, e.p.z - pos.z).length()
+		if d < reach: reach = d; best = e
+	return best
+
+func aim(auto := false) -> Dictionary:
+	if not auto and _mouse_used:
+		var m := get_viewport().get_mouse_position(); var hit: Variant = Plane(Vector3.UP, hero_y() + 0.8).intersects_ray(cam.project_ray_origin(m), cam.project_ray_normal(m))
+		if hit != null:
+			var v := Vector3(hit.x - pos.x, 0, hit.z - pos.z)
+			if v.length() > 0.1: return {"dir": v.normalized(), "at": pos + v.normalized() * clampf(v.length(), 1.0, 17.0)}
+	var t := nearest(17.0)
+	if t: return {"dir": Vector3(t.p.x - pos.x, 0, t.p.z - pos.z).normalized(), "at": t.p}
+	var f := Vector3(sin(face), 0, cos(face)); return {"dir": f, "at": pos + f * 8.0}
+
+func _pose(dir: Vector3) -> void: face = atan2(dir.x, dir.z); _shoot = 1.0; sfx.play("shoot")
+
+func attack(auto := false) -> void:
+	if busy() or cds.a > 0.0: return
+	cds.a = 0.42; var a := aim(auto); _pose(a.dir); _fire_arrow(a.dir, 1.0)
+
+func skill(k: String) -> void:
+	if busy() or cds[k] > 0.0: return
+	if mp < SKILLS[k].mp: hud.toast("기력이 부족합니다"); return
+	mp -= SKILLS[k].mp; cds[k] = SKILLS[k].cd; var a := aim(); _pose(a.dir)
+	match k:
+		"q": for o: float in [-0.2, 0.0, 0.2]: _fire_arrow((a.dir as Vector3).rotated(Vector3.UP, o), 1.15)
+		"r": _fire_arrow(a.dir, 2.1, true)
+		"t": _rains.append({"at": a.at, "t": 0.0, "tick": 0.0})
+
+func dash() -> void:
+	if busy() or cds.dash > 0.0: return
+	cds.dash = 1.0; _dash = 0.3; var v := move_input(); _dir = v.normalized() if v.length() > 0.1 else Vector3(sin(face), 0, cos(face)); face = atan2(_dir.x, _dir.z)
+	fx.burst(hero.position + Vector3.UP * 0.1, 12, "#d9c39a", {"up": 1.0}); sfx.play("roll")
+
+func _fire_arrow(dir: Vector3, mul: float, fire := false) -> void:
+	var m := MeshInstance3D.new(); m.mesh = _arrow; m.material_override = _fire_mat if fire else _arrow_mat; add_child(m); m.position = hero.position + Vector3.UP * 0.95 + dir * 0.6; m.rotation.y = atan2(dir.x, dir.z); m.scale = Vector3.ONE * (1.4 if fire else 1.0)
+	_shots.append({"m": m, "dir": dir, "life": 0.85, "mul": mul, "fire": fire})
+
+func _spawn(kind: String, at: Vector2) -> void:
+	var d: Dictionary = KINDS[kind]; var a := Actor.new().setup(kind, d.cell, d.px); add_child(a)
+	mobs.append({"kind": kind, "d": d, "a": a, "home": at, "p": world.collide(Vector3(at.x, 0, at.y), d.r), "hp": float(d.hp), "face": randf() * TAU, "t": randf() * 9.0, "state": "idle", "wait": randf() * 3.0, "goal": null, "atk": 0.0, "hit": 0.0, "dead": 0.0, "k": Vector3.ZERO, "mv": 0.0})
+
+func damage(e: Dictionary, mul: float) -> void:
+	if e.dead > 0.0: return
+	var crit := randf() < 0.15; var n := roundi(power() * mul * randf_range(0.88, 1.12) * (1.8 if crit else 1.0)); var top: Vector3 = e.a.position + Vector3.UP * e.d.h
+	e.hp -= n; e.hit = 1.0
+	if e.state == "idle": e.state = "chase"
+	hud.pop(top, str(n) + ("!" if crit else ""), Color("#ffc93c") if crit else Color.WHITE); fx.burst(e.a.position + Vector3.UP * 0.7, 7, "#a0764f" if e.kind == "boar" else "#ff8b6b"); sfx.play("hit")
+	if e.hp > 0.0: return
+	e.dead = 0.01; var g := randi_range(e.d.gold[0], e.d.gold[1]); gold += g; hud.pop(top + Vector3.UP * 0.5, "+%d" % g, Color("#ffe08a")); fx.burst(e.a.position + Vector3.UP * 0.5, 18, "#ffd35c", {"glow": 1.8, "up": 4.0}); gain_xp(e.d.xp)
+	if QUEST[step].get("kill", "") == e.kind: count += 1; _check()
+
+func gain_xp(n: int) -> void:
+	xp += n
+	while xp >= need_xp():
+		xp -= need_xp(); lv += 1; hp = max_hp(); mp = max_mp(); hud.toast("레벨 %d 달성" % lv); sfx.play("level"); fx.burst(hero.position + Vector3.UP * 0.3, 50, "#ffe58a", {"glow": 2.2, "up": 6.0, "spd": 2.5, "life": 1.1, "g": 4.0})
+
+func hurt(n: int) -> void:
+	if dead > 0.0 or _dash > 0.0: return
+	hp = maxf(0.0, hp - n); _hurt = 1.0; _shake = 0.22; hud.pop(hero.position + Vector3.UP * 1.9, "-%d" % n, Color("#ff7b6b")); sfx.play("hurt")
+	if hp <= 0.0: dead = 2.6; hud.toast("쓰러졌습니다. 광장에서 다시 일어납니다")
+
+func _boom(at: Vector3, mul: float) -> void:
+	var p := Vector3(at.x, world.height(at.x, at.z) + 0.4, at.z); fx.burst(p, 70, "#ff7a22", {"spd": 6.0, "up": 5.0, "size": 0.18, "glow": 2.6, "life": 0.7}); fx.burst(p, 25, "#4a3a34", {"spd": 3.0, "up": 3.0, "size": 0.24, "g": -1.0, "life": 1.0}); _shake = 0.28; sfx.play("boom")
+	for e in mobs:
+		if Vector2(e.p.x - at.x, e.p.z - at.z).length() < 2.8 + e.d.r: damage(e, mul)
+
+# ── 이야기 ───────────────────────────────────
+func targets() -> Array:
+	match step:
+		0, 3: return [World.ELDER]
+		1: return range(2).filter(func(i: int) -> bool: return not i in read).map(func(i: int) -> Vector2: return World.STONES[i])
+		2: return [Vector2(0, 34)]
+		4: return [Vector2(3, -41)]
+	return []
+
+func near_target() -> Dictionary:
+	var p := Vector2(pos.x, pos.z)
+	if p.distance_to(World.ELDER) < 2.6: return {"label": "마루와 이야기하기", "npc": true}
+	for i in 2:
+		if p.distance_to(World.STONES[i]) < 2.8: return {"label": STONE_NAMES[i] + " 읽기", "stone": i}
+	return {}
+
+func say(who: String, lines: Array, done := Callable()) -> void: talk_name = who; talk_lines = lines.duplicate(); _talk_done = done; sfx.play("talk")
+func next_talk() -> void:
+	talk_lines.pop_front(); sfx.play("talk")
+	if talk_lines.is_empty() and _talk_done.is_valid(): var f := _talk_done; _talk_done = Callable(); f.call()
+func _advance() -> void: step += 1; count = 0; sfx.play("quest"); hud.toast("새 목표"); save()
+func _check() -> void:
+	if QUEST[step].has("n") and count >= QUEST[step].n: _advance()
+
+func interact() -> void:
+	if not started or dead > 0.0 or help_open: return
+	if talk_lines: next_talk(); return
+	var t := near_target()
+	if t.has("npc"):
+		elder.facing = atan2(pos.x - elder.position.x, pos.z - elder.position.z); face = elder.facing + PI
+		match step:
+			0: say("언덕지기 마루", ["오, 활을 멘 젊은이로군. 이 언덕에 바람이 멎은 지 벌써 열흘째라네.", "서쪽 옛길에 표식석 두 개가 있네. 거기 새겨진 문양을 읽어 주겠나?", "내 눈은 이제 흐려서, 돌의 말을 알아볼 수가 없어."], _advance)
+			3: say("언덕지기 마루", ["바람과 뿌리라. 그렇다면 막힌 곳은 북쪽 등성이겠구먼.", "돌을 짊어진 멧돼지들이 바람길에 눌러앉은 게야. 이걸 받고 힘을 좀 더 써 주게."], func() -> void: gold += 60; _advance())
+			5: say("언덕지기 마루", ["들리는가? 솔숲이 다시 노래하는구먼. 고맙네, 젊은이."])
+			_: say("언덕지기 마루", ["서두르지 말게. 언덕은 어디 가지 않으니."])
+	elif t.has("stone"):
+		var i: int = t.stone; var lines := ["세 갈래로 흐르는 바람 문양이다. 푸른 빛이 새어 나온다.", "\"바람은 북쪽 등성이에서 태어나 광장에서 쉰다.\""] if i == 0 else ["땅속으로 뻗은 뿌리 문양이다. 손을 대자 희미하게 따뜻하다.", "\"뿌리가 깊으면 바람을 두려워하지 않는다.\""]
+		say(STONE_NAMES[i], lines, func() -> void:
+			if step != 1 or i in read: return
+			read.append(i); count = read.size(); var s: Vector2 = World.STONES[i]; fx.burst(Vector3(s.x, world.height(s.x, s.y) + 1.3, s.y + 0.6), 40, "#7df0ff", {"glow": 2.0, "g": -1.0, "life": 1.4}); sfx.play("read"); _check())
+
+# ── 매 프레임 ────────────────────────────────
+func _process(dt: float) -> void:
+	if not autotest: tick(minf(dt, 0.05))
+
+func tick(dt: float) -> void:
+	_time += dt
+	if not help_open: _play(dt)
+	_sky(); _camera(dt)
+	fx.step(dt); hud.step(dt)
+	grade.set_shader_parameter("night", night); grade.set_shader_parameter("hurt", _hurt)
+
+func _play(dt: float) -> void:
+	hour += dt * 24.0 / 1080.0
+	if hour >= 24.0: hour -= 24.0; day += 1
+	for k: String in cds: cds[k] = maxf(0.0, cds[k] - dt)
+	_shoot = maxf(0.0, _shoot - dt * 3.0); _hurt = maxf(0.0, _hurt - dt * 2.0); _shake = maxf(0.0, _shake - dt); _dash = maxf(0.0, _dash - dt)
+	if dead > 0.0:
+		dead -= dt
+		if dead <= 0.0: dead = 0.0; hp = max_hp(); mp = max_mp(); pos = START; save()
+	elif started:
+		hp = minf(max_hp(), hp + dt * (0.6 if nearest(9.0) else 3.0)); mp = minf(max_mp(), mp + dt * 3.2)
+		_save_t += dt
+		if _save_t > 8.0: _save_t = 0.0; save()
+	var v := Vector3.ZERO if busy() else move_input()
+	if _dash > 0.0: pos += _dir * dt * 14.5
+	else: pos += v * dt * 5.2 * (0.5 if _shoot > 0.3 else 1.0)
+	pos = world.collide(pos, 0.33); _speed = v.length()
+	if _speed > 0.1 and _shoot < 0.3 and _dash <= 0.0: face = atan2(v.x, v.z)
+	for e in mobs:
+		if e.dead > 0.0 or dead > 0.0: continue
+		var d := Vector2(pos.x - e.p.x, pos.z - e.p.z); var r: float = e.d.r + 0.25
+		if d.length() < r and d.length() > 0.01: d = d.normalized() * (r - d.length()); pos.x += d.x; pos.z += d.y
+	hero.position = Vector3(pos.x, lerpf(hero.position.y, world.floor_y(pos.x, pos.z), minf(1.0, dt * 14.0)), pos.z); RenderingServer.global_shader_parameter_set("player_pos", hero.position)
+	_walk += dt * 10.5 * _speed; hero.facing = face; var col := int(_time * 1.6) % 2
+	if dead > 0.0: col = 11
+	elif _dash > 0.0: col = 10 + int((0.3 - _dash) / 0.3 * 3.99)
+	elif _shoot > 0.0: col = 9 if _shoot > 0.55 else 8
+	elif _speed > 0.1: col = 2 + int(_walk) % 6
+	hero.show_frame(col, cam_yaw); elder.show_frame(int(_time * 1.1) % 2, cam_yaw)
+	if started and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT): attack()
+	if Input.is_physical_key_pressed(KEY_SPACE): attack(true)
+	for e in mobs: _mob(e, dt)
+	_arrows(dt); _ambient(dt); world.thin(pos)
+
+func _mob(e: Dictionary, dt: float) -> void:
+	var a: Actor = e.a; e.t += dt
+	if e.dead > 0.0:
+		e.dead += dt; a.scale = Vector3(1.0 + e.dead * 0.8, maxf(0.02, 1.0 - e.dead * 2.4), 1); a.flash(0.6); a.visible = e.dead < 0.42
+		if e.dead > 14.0: e.dead = 0.0; e.hp = float(e.d.hp); e.state = "idle"; e.p = world.collide(Vector3(e.home.x, 0, e.home.y), e.d.r); a.visible = true; a.scale = Vector3.ONE
+		return
+	var to := Vector2(pos.x - e.p.x, pos.z - e.p.z); var d := to.length(); var mv := 0.0
+	match e.state:
+		"idle":
+			if d < 7.5 and dead <= 0.0 and started: e.state = "chase"
+			elif e.goal != null:
+				var g: Vector2 = e.goal - Vector2(e.p.x, e.p.z); e.wait -= dt
+				if g.length() < 0.4 or e.wait < 0.0: e.goal = null; e.wait = randf_range(1, 4)
+				else: e.face = lerp_angle(e.face, atan2(g.x, g.y), dt * 5.0); mv = 0.4
+			else:
+				e.wait -= dt
+				if e.wait < 0.0: e.goal = e.home + Vector2(randf_range(-3.5, 3.5), randf_range(-3.5, 3.5)); e.wait = 5.0
+		"chase":
+			if dead > 0.0 or Vector2(e.p.x, e.p.z).distance_to(e.home) > 24.0: e.state = "idle"; e.goal = e.home; e.wait = 15.0; e.hp = float(e.d.hp)
+			else:
+				e.face = lerp_angle(e.face, atan2(to.x, to.y), minf(1.0, dt * 8.0))
+				if d < e.d.r + 0.95: e.state = "wind"; e.atk = 0.0
+				else: mv = 1.0
+		"wind": # 웅크렸다가 들이받는다. 준비 동작 동안 구르면 피할 수 있다
+			var was: float = e.atk; e.atk += dt
+			if was < 0.5 and e.atk >= 0.5 and d < e.d.r + 1.35: hurt(roundi(e.d.dmg * randf_range(0.85, 1.15)))
+			if e.atk > 1.1: e.state = "chase"
+	e.p += Vector3(sin(e.face), 0, cos(e.face)) * mv * e.d.speed * dt + e.k * dt; e.k *= 1.0 - minf(1.0, dt * 9.0)
+	for o in mobs:
+		if is_same(o, e) or o.dead > 0.0: continue
+		var q := Vector2(e.p.x - o.p.x, e.p.z - o.p.z); var r: float = e.d.r + o.d.r
+		if q.length() < r and q.length() > 0.01: q = q.normalized() * (r - q.length()) * 0.5; e.p.x += q.x; e.p.z += q.y
+	e.p = world.collide(e.p, e.d.r); var lunge: float = maxf(0.0, 0.45 - absf(e.atk - 0.55) * 2.5) if e.state == "wind" else 0.0
+	a.position = Vector3(e.p.x, world.height(e.p.x, e.p.z), e.p.z) + Vector3(sin(e.face), 0, cos(e.face)) * lunge; a.facing = e.face; e.hit = maxf(0.0, e.hit - dt * 6.0); a.flash(e.hit * 0.8)
+	var col := int(e.t * 2.0) % 2
+	if e.state == "wind": col = 6 if e.atk < 0.42 else 7 if e.atk < 0.72 else 0
+	elif mv > 0.0: col = 2 + int(e.t * (9.0 if mv > 0.5 else 5.0)) % 4
+	a.show_frame(col, cam_yaw)
+
+func _arrows(dt: float) -> void:
+	for s: Dictionary in _shots.duplicate():
+		var m: MeshInstance3D = s.m; s.life -= dt; m.position += s.dir * 24.0 * dt; m.position.y = lerpf(m.position.y, world.height(m.position.x, m.position.z) + 0.95, minf(1.0, dt * 10.0)); var end: bool = s.life <= 0.0
+		if s.fire: fx.burst(m.position, 2, "#ff9a35", {"spd": 0.6, "up": 0.6, "g": -1.0, "size": 0.13, "glow": 2.2, "life": 0.4})
+		for e in mobs:
+			if e.dead <= 0.0 and Vector2(e.p.x - m.position.x, e.p.z - m.position.z).length() < e.d.r + 0.4:
+				end = true
+				if not s.fire: damage(e, s.mul); e.k = s.dir * 5.0
+				break
+		if end:
+			if s.fire: _boom(m.position, s.mul)
+			m.queue_free(); _shots.erase(s)
+	for r: Dictionary in _rains.duplicate():
+		r.t += dt; r.tick += dt
+		if randf() < dt * 45.0:
+			var q := Vector2.from_angle(randf() * TAU) * sqrt(randf()) * 3.4; var m := MeshInstance3D.new(); m.mesh = _arrow; m.material_override = _arrow_mat; add_child(m); m.rotation.x = PI / 2; m.position = Vector3(r.at.x + q.x, world.height(r.at.x + q.x, r.at.z + q.y) + 9.0, r.at.z + q.y); _falling.append(m)
+		if r.tick > 0.3 and r.t > 0.35:
+			r.tick = 0.0
+			for e in mobs:
+				if Vector2(e.p.x - r.at.x, e.p.z - r.at.z).length() < 3.5 + e.d.r: damage(e, 0.6)
+		if r.t > 2.1: _rains.erase(r)
+	for m: MeshInstance3D in _falling.duplicate():
+		m.position.y -= dt * 30.0; var y := world.height(m.position.x, m.position.z)
+		if m.position.y < y + 0.2: fx.burst(Vector3(m.position.x, y + 0.1, m.position.z), 4, "#cfe88a", {"up": 1.5, "size": 0.06}); _falling.erase(m); m.queue_free()
+
+func _ambient(dt: float) -> void:
+	_fire += dt; _mote += dt
+	if _fire > 0.045:
+		_fire = 0.0
+		for f in world.fires: fx.burst(f + Vector3(randf_range(-0.22, 0.22), 0, randf_range(-0.22, 0.22)), 1, ["#ff7a22", "#ffb53a", "#ffdc70"][randi() % 3], {"spd": 0.25, "up": 1.5, "g": -0.6, "size": 0.15, "glow": 2.2, "life": 0.65})
+	if _mote > 0.09:
+		_mote = 0.0; var x := pos.x + randf_range(-13, 13); var z := pos.z + randf_range(-14, 6)
+		fx.burst(Vector3(x, world.height(x, z) + randf_range(0.5, 2.5), z), 1, "#c8ff7a" if night > 0.5 else "#fff6d0", {"spd": 0.6, "up": 0.4, "g": -0.05, "size": 0.05, "life": 4.0, "glow": 3.0 if night > 0.5 else 1.3})
+	for i in 2: var on := 2.6 if i in read else 1.0 + sin(_time * 2.4) * 0.35; world.glyphs[i].albedo_color = Color(0.25 * on, 0.8 * on, on)
+
+func _sky() -> void:
+	var i := 0
+	while SKY[i + 1][0] <= hour: i += 1
+	var a: Array = SKY[i]; var b: Array = SKY[i + 1]; var k: float = (hour - a[0]) / (b[0] - a[0]); var fog := Color(a[1]).lerp(Color(b[1]), k)
+	env.fog_light_color = fog; env.background_color = fog; sun.light_color = Color(a[2]).lerp(Color(b[2]), k); sun.light_energy = lerpf(a[3], b[3], k); env.ambient_light_color = Color(a[4]).lerp(Color(b[4]), k); env.ambient_light_energy = lerpf(a[5], b[5], k)
+	night = 1.0 - smoothstep(5.2, 7.0, hour) * (1.0 - smoothstep(17.8, 19.3, hour))
+	var from := Vector3(-25, 42, 14) if night > 0.9 else Vector3(-sin((clampf((hour - 6.0) / 12.5, 0, 1) - 0.5) * 1.7) * 38.0 - 24.0, 42, 9)
+	sun.look_at_from_position(from, Vector3.ZERO)
+	var f := 0.9 + sin(_time * 11.0) * 0.06 + sin(_time * 17.3) * 0.05
+	for l in world.lamps: l.light_energy = (0.35 + night * 5.5) * f; l.visible = l.position.distance_to(hero.position) < 45.0
+	world.lamp_mat.emission_energy_multiplier = 0.25 + night * 3.0
+
+func _camera(dt: float) -> void:
+	if not started: cam_yaw = sin(_time * 0.12) * 0.3
+	var want := Vector3(pos.x, hero.position.y + 0.35, pos.z); _look = want if _look == Vector3.INF else _look.lerp(want, minf(1.0, dt * 7.0))
+	var c := _look + Vector3(sin(cam_yaw) * cos(cam_pitch), sin(cam_pitch), cos(cam_yaw) * cos(cam_pitch)) * cam_dist
+	c.y = maxf(c.y, world.height(c.x, c.z) + 1.4)
+	if _shake > 0.0: c += Vector3(randf_range(-0.5, 0.5), randf_range(-0.5, 0.5), 0) * _shake
+	cam.look_at_from_position(c, _look)
+	var d := c.distance_to(_look); attr.dof_blur_far_distance = d + 6.0; attr.dof_blur_far_transition = 20.0; attr.dof_blur_near_distance = d - 5.0; attr.dof_blur_near_transition = 6.5

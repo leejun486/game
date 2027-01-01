@@ -1,0 +1,204 @@
+"""입체 인형을 낮은 해상도로 찍어 8방향 도트 캐릭터 그림을 만든다.
+사용: python3 bake_sprites.py  → ../art/*.png
+칸 배치: 가로 = 동작, 세로 = 방향(0 정면, 45도씩 회전)"""
+import math, pathlib
+from multiprocessing import Pool
+import numpy as np
+from PIL import Image
+
+ART = pathlib.Path(__file__).resolve().parent.parent / 'art'
+V = lambda *a: np.array(a, float)
+
+def ramp(*hexes):
+    return [tuple(int(h[i:i + 2], 16) for i in (0, 2, 4)) for h in hexes]
+# 재질마다 어두운 색 → 밝은 색 네 단계
+MAT = {
+    'skin': ramp('a8603f', 'd98f63', 'f2b98a', 'ffdcb0'), 'hair': ramp('14142a', '23244a', '39406f', '5d6a9c'), 'streak': ramp('8d97b5', 'c3cbe0', 'e9eef8', 'ffffff'),
+    'eye': ramp('1a1020', '1a1020', '2a1c38', '2a1c38'), 'glint': ramp('ffffff', 'ffffff', 'ffffff', 'ffffff'), 'blush': ramp('d9826a', 'e08e74', 'ee9c80', 'f0a488'),
+    'leafA': ramp('0e3a2c', '1a5c3a', '2f8a48', '5cb85a'), 'leafB': ramp('0b2f2c', '144c38', '23703f', '3f9a50'), 'leafC': ramp('27501f', '43802e', '74b03e', 'b0d85a'),
+    'red': ramp('5c1020', '96202c', 'd03a38', 'f2695000'[:6]), 'gold': ramp('7a4618', 'b97a26', 'e6b042', 'ffe48a'), 'leather': ramp('3b2018', '623626', '8f5536', 'b87a4c'),
+    'pants': ramp('2c2230', '463644', '665060', '86707c'), 'wood': ramp('3e2016', '6e3c22', 'a0602f', 'cf9148'), 'steel': ramp('44506a', '7a8aa2', 'b4c2d0', 'f0f6fa'),
+    'straw': ramp('7a5424', 'ad7f36', 'd8ae56', 'f6d98c'), 'robe': ramp('2c2244', '473868', '69568e', '9080b0'), 'beard': ramp('8a8494', 'b8b4bc', 'dedbd8', 'fbf8f0'),
+    'cap': ramp('6a1222', 'a62430', 'da4438', 'f87c50'), 'spot': ramp('b89c84', 'e0cba8', 'fbeecb', 'ffffff'), 'stem': ramp('977258', 'c8a480', 'eed3a8', 'fff0cc'),
+    'fur': ramp('2c1e20', '4a332e', '6c4c3c', '957052'), 'snout': ramp('7a4440', 'a8685a', 'cf9078', 'eab498'), 'rock': ramp('3c4450', '5d6874', '87929a', 'b6c0c0'), 'moss': ramp('2c4a24', '4a7430', '78a040', 'a8cc58'),
+    'glow': ramp('e08a20', 'ffc040', 'ffe070', 'fff4b0'), 'tusk': ramp('a89878', 'd8caa4', 'f6ecd0', 'ffffff'),
+}
+
+def ell(c, r, m): return ('e', V(*c), V(*r), None, m)
+def cap(a, b, ra, rb, m): return ('c', V(*a), V(*b), (ra, rb), m)
+def rbox(c, h, r, m, rot=None): return ('b', V(*c), V(*h), (r, rot), m)
+def roty(a): c, s = math.cos(a), math.sin(a); return np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]])
+def rotx(a): c, s = math.cos(a), math.sin(a); return np.array([[1, 0, 0], [0, c, -s], [0, s, c]])
+def rotz(a): c, s = math.cos(a), math.sin(a); return np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]])
+
+def dist(p, pr):
+    k, a, b, o, _ = pr
+    if k == 'e':
+        q = (p - a) / b; l = np.linalg.norm(q, axis=1); g = np.linalg.norm(q / b, axis=1) + 1e-9
+        return l * (l - 1) / g
+    if k == 'c':
+        ab = b - a; t = np.clip((p - a) @ ab / (ab @ ab + 1e-9), 0, 1)
+        return np.linalg.norm(p - a - t[:, None] * ab, axis=1) - (o[0] + (o[1] - o[0]) * t)
+    q = p - a
+    if o[1] is not None: q = q @ o[1]
+    q = np.abs(q) - b + o[0]
+    return np.linalg.norm(np.maximum(q, 0), axis=1) + np.minimum(q.max(axis=1), 0) - o[0]
+
+def field(p, prims):
+    best = np.full(len(p), 1e9); idx = np.zeros(len(p), int)
+    for i, pr in enumerate(prims):
+        d = dist(p, pr); m = d < best; best[m] = d[m]; idx[m] = i
+    return best, idx
+
+def render(prims, yaw, W, H, px, foot=5):
+    """직교 시점으로 한 장을 찍고 색을 단계로 끊은 뒤 외곽선을 두른다"""
+    R = roty(-yaw); tilt = rotx(0.2)
+    xs = (np.arange(W) + 0.5 - W / 2) * px; ys = (H - foot - np.arange(H) - 0.5) * px
+    X, Y = np.meshgrid(xs, ys); n = W * H
+    o = np.stack([X.ravel(), Y.ravel(), np.full(n, 3.0)], 1); d = V(0, 0, -1)
+    o = o @ tilt.T; d = tilt @ d; o[:, 1] += 0.0
+    o = o @ R.T; d = R @ d
+    t = np.zeros(n); alive = np.ones(n, bool); hit = np.zeros(n, bool); idx = np.zeros(n, int)
+    for _ in range(56):
+        a = np.nonzero(alive)[0]
+        if not len(a): break
+        ds, ix = field(o[a] + d * t[a, None], prims)
+        h = ds < 0.006; hit[a[h]] = True; idx[a[h]] = ix[h]; alive[a[h]] = False
+        t[a] += np.where(h, 0, ds * 0.85); alive[a[t[a] > 6]] = False
+    img = np.zeros((n, 4), np.uint8); hs = np.nonzero(hit)[0]
+    if len(hs):
+        p = o[hs] + d * t[hs, None]; e = 0.012; N = np.zeros_like(p)
+        for k in range(3):
+            v = np.zeros(3); v[k] = e; N[:, k] = field(p + v, prims)[0] - field(p - v, prims)[0]
+        N /= np.linalg.norm(N, axis=1)[:, None] + 1e-9
+        L = R @ (tilt @ V(-0.5, 0.72, 0.5)); L /= np.linalg.norm(L)
+        # 아래쪽과 틈새를 어둡게
+        ao = np.clip(field(p + N * 0.09, prims)[0] / 0.09, 0, 1)
+        lit = (N @ L) * 0.5 + 0.5; lit = lit * (0.55 + 0.45 * ao)
+        for j, i in enumerate(hs):
+            m = prims[idx[i]][4]
+            if m == 'cloak':
+                q = np.floor(p[j] * 11 + 50).astype(int); m = ('leafA', 'leafB', 'leafA', 'leafC', 'leafB')[(q[0] * 7 + q[1] * 13 + q[2] * 5) % 5]
+            s = min(3, int(lit[j] * 4.35 - 0.35)); s = max(0, s)
+            img[i, :3] = MAT[m][s]; img[i, 3] = 255
+    img = img.reshape(H, W, 4); dep = np.where(hit, t, 9).reshape(H, W); mi = np.where(hit, idx, -1).reshape(H, W)
+    out = img.copy(); A = img[..., 3] > 0
+    for y in range(H):
+        for x in range(W):
+            nb = [(y + b, x + a) for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1)) if 0 <= y + b < H and 0 <= x + a < W]
+            if not A[y, x]:
+                src = [img[q] for q in nb if A[q]]
+                if src: c = np.mean(src, axis=0)[:3] * 0.22; out[y, x] = (int(c[0]), int(c[1]), int(c[2] + 10), 255)
+            elif any(A[q] and dep[y, x] - dep[q] > 0.13 for q in nb):
+                out[y, x, :3] = (img[y, x, :3] * 0.55).astype(np.uint8)
+    return out
+
+def human(pose, look):
+    """pose: leg, arm, bob, lean, shoot, roll"""
+    leg, arm, bob, lean, shoot = (pose.get(k, 0) for k in ('leg', 'arm', 'bob', 'lean', 'shoot')); P = []
+    b = bob
+    for s in (-1, 1):
+        sw = leg * s; foot = (s * 0.115, 0.07 + max(0, sw) * 0.10, 0.03 + sw * 0.24)
+        P += [cap((s * 0.10, 0.5 + b, 0), (foot[0], foot[1] + 0.1, foot[2] - 0.02), 0.10, 0.085, 'pants'), ell((foot[0], foot[1] + 0.03, foot[2] + 0.05), (0.095, 0.095, 0.15), 'leather'), cap((foot[0], foot[1] + 0.08, foot[2]), (foot[0], foot[1] + 0.16, foot[2] - 0.01), 0.1, 0.105, 'leather')]
+    z = lean * 0.12
+    T = []
+    body = look['body']
+    T += [cap((0, 0.98, z), (0, 0.52, 0), 0.13, 0.25, body), ell((0, 0.5, 0), (0.29, 0.07, 0.25), look.get('hem', body))]
+    if look.get('cloak'):
+        T += [cap((0, 0.99, z - 0.01), (0, 0.66, -0.03 - abs(lean) * 0.05), 0.17, 0.33, 'cloak')]
+        for i in range(9):
+            a = i / 9 * math.tau; T.append(ell((math.sin(a) * 0.3, 0.55 + (i % 3) * 0.02, math.cos(a) * 0.27 - 0.04 - abs(lean) * 0.06), (0.1, 0.1, 0.07), ('leafB', 'leafA', 'leafC')[i % 3]))
+        T += [ell((0.02, 1.0, 0.15 + z), (0.06, 0.06, 0.05), 'gold'), ell((-0.16, 0.8, -0.28), (0.06, 0.06, 0.05), 'red'), ell((0.2, 0.68, 0.24), (0.05, 0.05, 0.05), 'red')]
+    else:
+        T += [cap((-0.2, 0.68, 0.04), (0.2, 0.68, 0.04), 0.07, 0.07, 'gold')]
+    hy = 1.02
+    T += [ell((0, hy + 0.0, z), (0.19, 0.075, 0.18), look.get('scarf', body))]
+    if 'scarf' in look: T += [cap((-0.1, hy, z - 0.16), (-0.2, hy - 0.26, z - 0.26 - abs(lean) * 0.18), 0.06, 0.045, look['scarf'])]
+    # 머리
+    hz = z * 1.3; c = (0, 1.34, hz)
+    T += [ell(c, (0.29, 0.27, 0.27), 'skin')]
+    for s in (-1, 1):
+        T += [ell((s * 0.115, 1.30, hz + 0.255), (0.036, 0.066, 0.03), 'eye'), ell((s * 0.115 - 0.012, 1.335, hz + 0.283), (0.016, 0.018, 0.012), 'glint'), ell((s * 0.19, 1.225, hz + 0.20), (0.035, 0.02, 0.03), 'blush')]
+    hr = look['hair']
+    if look.get('hat'):
+        T += [cap((0, 1.43, hz), (0, 1.68, hz), 0.50, 0.03, 'straw'), ell((0, 1.42, hz), (0.53, 0.035, 0.53), 'straw'), ell((0, 1.5, hz), (0.2, 0.04, 0.2), 'red')] if False else []
+        for i in range(6): r = 0.54 - i * 0.088; T.append(ell((0, 1.45 + i * 0.048, hz), (r, 0.04, r), 'straw'))
+        T += [ell((0, 1.18, hz + 0.19), (0.17, 0.12, 0.1), 'beard'), cap((0, 1.14, hz + 0.22), (0, 0.9, hz + 0.24), 0.11, 0.03, 'beard'), ell((0, 1.38, hz - 0.1), (0.29, 0.2, 0.22), 'beard'), ell((-0.1, 1.385, hz + 0.25), (0.06, 0.022, 0.03), 'beard'), ell((0.1, 1.385, hz + 0.25), (0.06, 0.022, 0.03), 'beard')]
+    else:
+        T += [ell((0, 1.44, hz - 0.07), (0.325, 0.27, 0.29), hr), ell((0, 1.28, hz - 0.15), (0.3, 0.22, 0.19), hr)]
+        # 삐친 머리카락
+        for x, y, zz, dx, dy, dz, m in [(-0.2, 1.53, 0.2, -0.06, -0.15, 0.08, hr), (-0.07, 1.57, 0.22, -0.03, -0.14, 0.1, hr), (0.06, 1.58, 0.22, 0.05, -0.17, 0.1, 'streak'), (0.19, 1.53, 0.18, 0.06, -0.15, 0.08, hr), (-0.28, 1.42, 0.08, -0.05, -0.2, 0.05, hr), (0.28, 1.42, 0.08, 0.05, -0.2, 0.05, hr),
+                                       (-0.15, 1.64, 0, -0.16, 0.1, 0, hr), (0.14, 1.66, -0.02, 0.15, 0.1, -0.03, hr), (0, 1.67, -0.08, -0.03, 0.14, -0.1, hr), (-0.26, 1.5, -0.15, -0.14, 0.04, -0.08, hr), (0.26, 1.5, -0.15, 0.14, 0.03, -0.08, hr), (-0.15, 1.2, -0.28, -0.07, -0.13, -0.08, hr), (0.15, 1.2, -0.28, 0.07, -0.13, -0.08, hr), (0, 1.22, -0.31, 0, -0.15, -0.07, hr), (0.05, 1.66, 0.08, 0.03, 0.08, 0.05, 'streak')]:
+            T.append(cap((x, y, hz + zz), (x + dx, y + dy, hz + zz + dz), 0.085, 0.02, m))
+    # 팔과 활
+    sl = look.get('sleeve', body)
+    if shoot:
+        T += [cap((-0.2, 0.9, z), (-0.16, 0.93, 0.34), 0.075, 0.065, sl), ell((-0.16, 0.93, 0.42), (0.065, 0.065, 0.065), 'skin'), cap((0.2, 0.9, z), (0.27, 0.95, 0.12 - shoot * 0.1), 0.075, 0.06, sl), cap((0.27, 0.95, 0.12 - shoot * 0.1), (0.02, 0.95, 0.2 - shoot * 0.06), 0.06, 0.055, sl), ell((0, 0.95, 0.22 - shoot * 0.06), (0.06, 0.06, 0.06), 'skin')]
+        hand = (-0.16, 0.93, 0.44); pull = 0.24 - shoot * 0.06
+    else:
+        for s in (-1, 1):
+            sw = -arm * s; e = (s * 0.31, 0.74, z * 0.5 + sw * 0.1); h = (s * 0.3, 0.62, 0.05 + sw * 0.2)
+            T += [cap((s * 0.19, 0.93, z), e, 0.075, 0.07, sl), cap(e, h, 0.065, 0.06, sl), ell((h[0], h[1] - 0.05, h[2] + 0.02), (0.062, 0.062, 0.062), 'skin')]
+        hand = (-0.3, 0.58, 0.08 + arm * 0.2); pull = None
+    if look.get('bow'):
+        hx, hyy, hzz = hand; up = 0.42 if shoot else 0.36; fw = 0.0 if shoot else -0.16
+        pts = [(hx - 0.02, hyy + up * k, hzz + 0.05 - 0.17 * k * k + fw * k) for k in (-1, -0.66, -0.33, 0, 0.33, 0.66, 1)]
+        for a, c2 in zip(pts, pts[1:]): T.append(cap(a, c2, 0.027, 0.027, 'wood'))
+        T.append(cap(pts[2], pts[4], 0.036, 0.036, 'gold'))
+        if pull is not None: T.append(cap((0, 0.95, pull), (hx, hyy + 0.02, hzz + 0.2), 0.016, 0.016, 'steel')); T.append(ell((hx - 0.0, hyy + 0.02, hzz + 0.2), (0.035, 0.035, 0.05), 'steel'))
+        T += [cap((0.16, 0.62, -0.33), (-0.1, 1.04, -0.3), 0.085, 0.085, 'leather'), cap((-0.1, 1.05, -0.3), (-0.17, 1.17, -0.29), 0.05, 0.05, 'red'), cap((-0.05, 1.06, -0.33), (-0.1, 1.2, -0.33), 0.03, 0.03, 'streak')]
+    if look.get('staff'): T += [cap((0.36, 0.02, 0.16), (0.34, 1.25, 0.1), 0.03, 0.035, 'wood'), ell((0.34, 1.3, 0.1), (0.07, 0.07, 0.07), 'gold')]
+    for k, a, bb, o, m in T:
+        if k == 'c': P.append((k, a + V(0, b, 0), bb + V(0, b, 0), o, m))
+        else: P.append((k, a + V(0, b, 0), bb, o, m))
+    if 'roll' in pose: # 몸을 말아 구르기
+        R = rotx(pose['roll']); piv = V(0, 0.62, 0); Q = []
+        for k, a, bb, o, m in P:
+            if k == 'c': Q.append((k, (R @ (a - piv)) * 0.8 + V(0, 0.68, 0), (R @ (bb - piv)) * 0.8 + V(0, 0.68, 0), (o[0] * 0.9, o[1] * 0.9), m))
+            else: Q.append((k, (R @ (a - piv)) * 0.8 + V(0, 0.68, 0), np.full(3, bb.mean()) * 0.85 if bb.max() > 0.2 else bb, o, m))
+        P = Q
+    return P
+
+def mushroom(pose):
+    b, sq, l = pose.get('bob', 0), pose.get('sq', 1), pose.get('leg', 0); P = []; f = pose.get('lean', 0)
+    for s in (-1, 1): P.append(ell((s * 0.13, 0.08 + max(0, l * s) * 0.08, 0.04 + l * s * 0.12), (0.1, 0.08, 0.14), 'leather'))
+    y = lambda v: (v * sq) + b
+    P += [cap((0, y(0.2), 0), (0, y(0.5), f * 0.1), 0.23, 0.19, 'stem')]
+    for s in (-1, 1): P += [ell((s * 0.09, y(0.42), 0.2 + f * 0.1), (0.035, 0.062, 0.03), 'eye'), ell((s * 0.09 - 0.01, y(0.45), 0.226 + f * 0.1), (0.014, 0.016, 0.01), 'glint'), ell((s * 0.24, y(0.34), 0.06), (0.07, 0.06, 0.06), 'stem')]
+    c = V(0, y(0.66), f * 0.16); P += [ell(c, (0.5, 0.17, 0.5), 'cap'), ell(c + V(0, 0.1 * sq, 0), (0.42, 0.25 * sq, 0.42), 'cap')]
+    for a, h, r in [(0.3, 0.1, 0.09), (1.5, 0.16, 0.08), (2.6, 0.07, 0.1), (3.9, 0.15, 0.09), (5.2, 0.08, 0.08)]: P.append(ell(c + V(math.sin(a) * 0.38, h + 0.02, math.cos(a) * 0.38), (r, r * 0.8, r), 'spot'))
+    P.append(ell(c + V(0.05, 0.32 * sq, 0.06), (0.12, 0.05, 0.12), 'spot'))
+    return P
+
+def boar(pose):
+    b, l, f = pose.get('bob', 0), pose.get('leg', 0), pose.get('lean', 0); P = []
+    for x in (-1, 1):
+        for zz, ph in ((0.34, 1), (-0.38, -1)):
+            s = l * x * ph; P += [cap((x * 0.2, 0.42 + b, zz), (x * 0.2, 0.12 + max(0, s) * 0.08, zz + s * 0.16), 0.11, 0.08, 'fur'), ell((x * 0.2, 0.07 + max(0, s) * 0.08, zz + s * 0.16 + 0.02), (0.085, 0.07, 0.1), 'hair')]
+    z = f * 0.12; y = b - abs(f) * 0.05
+    P += [ell((0, 0.66 + b, -0.1), (0.38, 0.36, 0.62), 'fur'), ell((0, 0.68 + y, 0.5 + z), (0.29, 0.29, 0.32), 'fur'), cap((0, 0.6 + y, 0.68 + z), (0, 0.55 + y, 0.9 + z), 0.16, 0.12, 'snout')]
+    for s in (-1, 1): P += [ell((s * 0.05, 0.56 + y, 1.01 + z), (0.03, 0.035, 0.02), 'eye'), ell((s * 0.19, 0.78 + y, 0.71 + z), (0.045, 0.05, 0.045), 'glow'), cap((s * 0.14, 0.5 + y, 0.85 + z), (s * 0.23, 0.72 + y, 0.95 + z), 0.045, 0.015, 'tusk'), cap((s * 0.2, 0.9 + y, 0.45 + z), (s * 0.3, 1.06 + y, 0.4 + z), 0.08, 0.02, 'fur')]
+    for x, yy, zz, r, m in [(0, 1.0, 0.16, 0.26, 'rock'), (-0.14, 1.02, -0.14, 0.25, 'rock'), (0.15, 1.0, -0.22, 0.24, 'rock'), (0, 0.98, -0.48, 0.2, 'rock')]: P += [rbox((x, yy + b, zz), (r, r * 0.75, r), 0.05, m, roty(x * 5 + zz * 3) @ rotz(x * 2)), ell((x, yy + b + r * 0.68, zz), (r * 0.72, 0.05, r * 0.7), 'moss')]
+    P += [cap((0, 0.78 + b, -0.7), (0.06, 0.66 + b, -0.86), 0.035, 0.05, 'fur')]
+    return P
+
+HERO = dict(body='leather', hem='red', cloak=True, scarf='red', hair='hair', sleeve='leafB', bow=True)
+ELDER = dict(body='robe', hem='gold', hair='beard', hat=True, staff=True, sleeve='robe')
+W6 = [dict(leg=math.sin(i / 6 * math.tau), arm=math.sin(i / 6 * math.tau), bob=abs(math.cos(i / 6 * math.tau)) * 0.045, lean=0.7) for i in range(6)]
+JOBS = {
+    # 이름: (모형, 동작 목록, 너비, 높이, 도트 하나의 크기)
+    'hero': (lambda p: human(p, HERO), [dict(), dict(bob=-0.03)] + W6 + [dict(shoot=1), dict(shoot=2.4)] + [dict(roll=a) for a in (0.6, 2.2, 3.8, 5.4)], 64, 64, 0.035),
+    'elder': (lambda p: human(p, ELDER), [dict(), dict(bob=-0.03)], 64, 64, 0.035),
+    'mushroom': (mushroom, [dict(), dict(sq=0.94)] + [dict(leg=math.sin(i / 4 * math.tau), bob=abs(math.sin(i / 4 * math.tau)) * 0.1) for i in range(4)] + [dict(sq=0.72), dict(sq=1.12, lean=1.5, bob=0.06)], 48, 48, 0.033),
+    'boar': (boar, [dict(), dict(bob=-0.025)] + [dict(leg=math.sin(i / 4 * math.tau + 0.4), bob=abs(math.cos(i / 4 * math.tau)) * 0.05) for i in range(4)] + [dict(lean=-1.6, bob=-0.06), dict(lean=2, bob=0.04)], 72, 64, 0.033),
+}
+def one(a):
+    n, d, f = a; fn, poses, w, h, px = JOBS[n]; return n, d, f, render(fn(poses[f]), d * math.pi / 4, w, h, px)
+if __name__ == '__main__':
+    sheets = {n: np.zeros((8 * j[3], len(j[1]) * j[2], 4), np.uint8) for n, j in JOBS.items()}
+    with Pool() as pool:
+        for n, d, f, im in pool.imap_unordered(one, [(n, d, f) for n, j in JOBS.items() for d in range(8) for f in range(len(j[1]))], 4):
+            h, w = im.shape[:2]; sheets[n][d * h:(d + 1) * h, f * w:(f + 1) * w] = im
+    for n, s in sheets.items(): Image.fromarray(s).save(ART / f'{n}.png'); print(n, s.shape)
+    # 초상화는 주인공 얼굴을 크게 찍는다
+    im = render(human(dict(), HERO), 0.35, 96, 150, 0.0125, 0); Image.fromarray(im[8:96]).save(ART / 'portrait.png')

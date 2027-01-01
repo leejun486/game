@@ -1,0 +1,18 @@
+class_name Actor
+extends MeshInstance3D
+## 늘 카메라 쪽을 보고 서는 도트 캐릭터. 보는 방향에 맞는 그림을 8방향 중에서 고른다.
+
+var facing := 0.0
+var _cells: Vector2
+
+func setup(sheet: String, cell: Vector2i, px: float) -> Actor:
+	var tex: Texture2D = load("res://art/%s.png" % sheet); var q := QuadMesh.new(); q.size = Vector2(cell) * px; q.center_offset = Vector3(0, (cell.y * 0.5 - 5.0) * px + 0.05, 0); mesh = q
+	_cells = Vector2(tex.get_width() / cell.x, 8)
+	var m := ShaderMaterial.new(); m.shader = load("res://shaders/sprite.gdshader"); m.set_shader_parameter("atlas", tex); m.set_shader_parameter("cells", _cells); material_override = m
+	return self
+
+func show_frame(col: int, cam_yaw: float) -> void:
+	rotation.y = cam_yaw
+	set_instance_shader_parameter("frame", Vector2(col, posmod(roundi((facing - cam_yaw) / (PI / 4)), 8)))
+
+func flash(v: float) -> void: set_instance_shader_parameter("flash", v)
