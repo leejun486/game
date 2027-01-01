@@ -14,6 +14,7 @@
 | 마을 | [Medieval: The Old Tower Inn](https://opengameart.org/content/medieval-the-old-tower-inn) | RandomMind |
 | 밤 | [A Small Fire Will Do](https://opengameart.org/content/a-small-fire-will-do-calming-loop) | Trex0n |
 | 고대 수로 | [Crystal Cave](https://opengameart.org/content/crystal-cave-song18) | cynicmusic |
+| 천년 뿌리숲 | [Mysterious Ambience](https://opengameart.org/content/mysterious-ambience-song21) | cynicmusic |
 | 보스 | [QaziJamJam](https://opengameart.org/content/qazijamjam-orchestral-battle-theme) | Emma_MA |
 
 ## 효과음

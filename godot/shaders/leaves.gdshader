@@ -5,6 +5,7 @@ uniform sampler2D atlas : source_color, filter_nearest, repeat_disable;
 varying vec3 wn;
 varying vec3 wp;
 varying flat float tree;
+uniform bool open_up = false; // 뿌리숲: 주인공보다 카메라에 가까운 잎은 걷어 낸다
 uniform int kind = 0; // 0 늘푸른나무, 1 활엽수, 2 단풍나무, 3 벚나무
 vec3 dye(vec3 a, vec3 b, float l) { return mix(a, b, clamp(l * 2.4, 0.0, 1.0)) * (0.35 + l * 1.5); }
 void vertex() {
@@ -15,6 +16,7 @@ void vertex() {
 void fragment() {
 	vec4 c = texture(atlas, UV);
 	if (c.a < 0.5 || hides_player(VERTEX, VIEW_MATRIX, PROJECTION_MATRIX, FRAGCOORD.xy)) discard;
+	if (open_up && PROJECTION_MATRIX[3][3] < 0.5) { float near = -(VIEW_MATRIX * vec4(player_pos, 1.0)).z + VERTEX.z; vec2 o = mod(floor(FRAGCOORD.xy), 4.0); if (mod(o.x * 5.0 + o.y * 7.0 + o.x * o.y * 3.0, 16.0) / 16.0 < smoothstep(0.5, 2.5, near)) discard; }
 	float cl = h31(floor(wp * 3.1)); if (kind > 0 && cl < season.w * 0.86) discard; // 겨울에는 잎이 거의 다 진다
 	float k = sqrt(c.g); vec3 b = COLOR.rgb; float l = dot(b, vec3(0.3, 0.6, 0.1));
 	if (kind == 1) { vec3 warm = tree < 0.35 ? dye(vec3(0.5, 0.10, 0.03), vec3(0.95, 0.32, 0.06), l) : tree < 0.7 ? dye(vec3(0.5, 0.22, 0.03), vec3(1.0, 0.58, 0.08), l) : dye(vec3(0.42, 0.3, 0.05), vec3(0.95, 0.78, 0.16), l); b = mix(b, warm, season.z); if (tree > 0.62) b = mix(b, dye(vec3(0.42, 0.10, 0.22), vec3(0.98, 0.52, 0.68), l), season.x); // 봄에는 벚꽃이 핀다

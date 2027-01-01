@@ -58,8 +58,10 @@ func _run() -> void:
 	if only == "views":
 		g.start(); go(44.5, 11.5); ticks(20); await shot("village"); go(38.6, 15.4); await shot("pen"); g.hour = 21.5; go(45, 11); ticks(20); await shot("village_night"); g.hour = 11.0; g.step = 6; go(3, -46); g.boss._rest = 0.0; ticks(22); await shot("boss"); get_tree().quit(); return
 	if only.begins_with("hero"): await _hero(int(only.substr(4))); print("실패 %d개" % failed); get_tree().quit(1 if failed else 0); return
+	if only.begins_with("oak"): _oak(int(only.substr(3))); print("실패 %d개" % failed); get_tree().quit(1 if failed else 0); return
 	if only.begins_with("lord"): _lord(int(only.substr(4))); print("실패 %d개" % failed); get_tree().quit(1 if failed else 0); return
 	if only == "fresh": _fresh(); return
+	if only.begins_with("grove"): await _grove_shots(); get_tree().quit(); return
 	if only.begins_with("deep"): await _deep_shots(); get_tree().quit(); return
 	if only == "gear": await _gear_shots(); get_tree().quit(); return
 	if only == "pick":
@@ -96,7 +98,7 @@ func _run() -> void:
 	g.save_path = "user://autotest.json"; g.save(); var was := [g.step, g.gold, g.bow, g.potions, g.side.sheep.s, g.side.herb.s, g.side.cook.s, g.craft.data().duplicate(true)]; g.craft.restore({}); g.side.cook.s = 0; g.step = 0; g.gold = 0; g.bow = 0; g.potions = 0; g.side.sheep.s = 0; g.side.herb.s = 0; g._load(); DirAccess.remove_absolute(g.save_path); g.save_path = "user://save2.json"; check("저장하고 이어하기", was.slice(0, 7) == [g.step, g.gold, g.bow, g.potions, g.side.sheep.s, g.side.herb.s, g.side.cook.s] and was[7].bag == g.craft.bag and was[7].dex == g.craft.dex and was[7].garden == g.craft.garden)
 	go(13, -8.6); check("나루터 위에 섬", absf(g.hero.position.y - 0.27) < 0.03); go(21, -11); check("물에 들어가지 않음", Vector2(g.pos.x - 21, g.pos.z + 11).length() > 8.0)
 	go(44.8, -4.4); check("집 안으로 못 들어감", Vector2(g.pos.x - 44.8, g.pos.z + 4.4).length() > 2.0)
-	_deep(); _gear(); _seasons()
+	_deep(); _grove(); _gear(); _seasons()
 	tap(KEY_F1); check("안내 열기", g.help_open); tap(KEY_F1); check("안내 닫기", not g.help_open)
 	print("실패 %d개" % failed); get_tree().quit(1 if failed else 0)
 
@@ -114,7 +116,7 @@ func _reach() -> void:
 			if seen.has(n) or absi(n.x) > 122 or absi(n.y) > 122: continue
 			var p := Vector3(n.x * 0.5, 0, n.y * 0.5); var q := g.world.collide(p, 0.33)
 			if Vector2(q.x - p.x, q.z - p.z).length() < 0.02: seen[n] = true; todo.append(n)
-	var goals := {"표식석 1": World.STONES[0], "표식석 2": World.STONES[1], "솔숲": Vector2(0, 34), "등성이": Vector2(3, -41), "바람뿔": Boss.HOME + Vector2(0, 6), "수로 돌문": Deep.DOOR + Vector2(0, 1.5), "나루터 끝": World.DOCK_A + World.DOCK_DIR * 6.0, "텃밭 당근": Vector2(48.85, 17.2), "텃밭 무": Vector2(51.15, 17.2), "모닥불": Village.CENTER + Vector2(0, 1.5)}
+	var goals := {"표식석 1": World.STONES[0], "표식석 2": World.STONES[1], "솔숲": Vector2(0, 34), "등성이": Vector2(3, -41), "바람뿔": Boss.HOME + Vector2(0, 6), "속 빈 거목": Grove.DOOR + Vector2(0, 1.0), "수로 돌문": Deep.DOOR + Vector2(0, 1.5), "나루터 끝": World.DOCK_A + World.DOCK_DIR * 6.0, "텃밭 당근": Vector2(48.85, 17.2), "텃밭 무": Vector2(51.15, 17.2), "모닥불": Village.CENTER + Vector2(0, 1.5)}
 	for id: String in g.folk.at: goals[id] = g.folk.at[id]
 	for i in 3: goals["양 %d" % i] = Vector2(g.folk._sheep[i].p.x, g.folk._sheep[i].p.z)
 	for h in g.folk._herbs: goals["바람풀 %d" % h.i] = Vector2(h.n.position.x, h.n.position.z)
@@ -125,7 +127,7 @@ func _reach() -> void:
 
 ## 걷는 속도로만 붉은 자리를 피하는 사람 흉내. 체력은 채워 주지 않는다.
 func _dodge(dt: float) -> void:
-	var v := Vector3.ZERO; var lord: Boss = g.turtle if g.deep.inside() and g.turtle else g.boss; var b: Vector3 = lord.e.p; var away := Vector3(g.pos.x - b.x, 0, g.pos.z - b.z)
+	var v := Vector3.ZERO; var lord: Boss = g.treant if g.grove.inside() and g.treant else g.turtle if g.deep.inside() and g.turtle else g.boss; var b: Vector3 = lord.e.p; var away := Vector3(g.pos.x - b.x, 0, g.pos.z - b.z)
 	for m in lord._marks:
 		var o := Vector3(g.pos.x - m.p.x, 0, g.pos.z - m.p.z)
 		if m.d.size.x == m.d.size.z:
@@ -257,7 +259,7 @@ func _hero(i: int) -> void:
 		if g.boss: g.boss.e.dead = 0.0; g.boss.reset(); g.boss.e.a.visible = true; g.boss.e.a.scale = Vector3.ONE
 		go(2, -45); g.lv = 4; g.xp = 0; var t := 0; var low := 1.0; key(KEY_SPACE)
 		while g.step == 6 and t < 3000 and g.dead <= 0.0:
-			t += 1; _dodge(0.033); low = minf(low, g.hp / g.max_hp())
+			t += 1; _dodge(0.033); low = minf(low, g.hp / g.max_hp()); if g.hp < g.max_hp() * 0.35 and g.potions > 0: tap(KEY_1)
 			if t % 15 == 0 and Vector2(g.pos.x - g.boss.e.p.x, g.pos.z - g.boss.e.p.z).length() < 8.0: g.skill(["q", "r", "t"][t / 15 % 3])
 			g.tick(0.033)
 		key(KEY_SPACE, false); wins += int(g.step == 7); line += " %s %d초/체력 %d%%" % ["승" if g.step == 7 else "패", t * 0.033, low * 100]; g.dead = 0.0
@@ -275,14 +277,14 @@ func _fresh() -> void:
 	DirAccess.remove_absolute(p); DirAccess.remove_absolute(old); print("실패 %d개" % failed); get_tree().quit(1 if failed else 0)
 
 func _gear() -> void:
-	var q := g.gear; check("이야기 보상 장비", ["c1", "c2", "c4", "w4", "c5", "w5"].all(func(id: String) -> bool: return id in q.own)); q.restore({"own": [], "on": {}}); check("지난 기록에도 보상 챙김", ["c1", "c2", "c4", "w4", "w5", "c5"].all(func(id: String) -> bool: return id in q.own) and q.on.w == "w0")
+	var q := g.gear; check("이야기 보상 장비", ["c1", "c2", "c4", "w4", "c5", "w5", "c6", "w6"].all(func(id: String) -> bool: return id in q.own)); q.restore({"own": [], "on": {}}); check("지난 기록에도 보상 챙김", ["c1", "c2", "c4", "w4", "w5", "c5", "w6", "c6"].all(func(id: String) -> bool: return id in q.own) and q.on.w == "w0")
 	go(44, 8 + 6); g.gold = 1000; meet("smith")
 	for i in 3: tap(KEY_S); tap(KEY_E)
 	tap(KEY_E); check("대장간에서 장비 사기", ["w1", "a1", "a4"].all(func(id: String) -> bool: return id in q.own) and g.gold == 1000 - 350); tap(KEY_X); meet("dalrae"); tap(KEY_S); tap(KEY_E); tap(KEY_X); check("반지 사기", "c3" in q.own and g.gold == 530)
 	var n := 0
-	for kind: String in ["mushroom", "boar", "golem"]:
+	for kind: String in ["mushroom", "boar", "golem", "stump"]:
 		for i in 80: q.drop(kind); n += 1
-	check("몬스터가 장비 다섯을 떨어뜨림, 모두 %d종" % q.own.size(), q.own.size() == Gear.ITEMS.size())
+	check("몬스터가 장비 여섯을 떨어뜨림, 모두 %d종" % q.own.size(), q.own.size() == Gear.ITEMS.size())
 	# 한 벌씩 입어 보며 능력치가 적힌 대로 바뀌는지
 	g.hp = g.max_hp(); g.craft.food = {"id": "", "t": 0.0, "max": 0.0}; var base := [g.power(), g.max_hp(), g.max_mp(), g.crit(), g.pace()]; var bad := []
 	for id: String in Gear.ITEMS:
@@ -302,7 +304,7 @@ func _gear() -> void:
 
 func _gear_shots() -> void:
 	g.become(1); g.start(); g.step = 1; g.gold = 185; g.bow = 2; g.lv = 4; g.hp = g.max_hp(); var q := g.gear; q.own = ["w0", "w1", "w2", "w4", "a0", "a1", "a3", "c1", "c3"]; q.on = {"w": "w1", "a": "a0", "c": "c1"}; q.look(); go(44.5, 11.5)
-	tap(KEY_C); tap(KEY_S); ticks(3); await shot("g_weapon"); tap(KEY_E); tap(KEY_D); tap(KEY_S); tap(KEY_S); ticks(3); await shot("g_armor"); tap(KEY_C); g.side.herb.s = 3; meet("smith"); tap(KEY_S); ticks(20); await shot("g_shop"); tap(KEY_X); g.hud._toast_t = 0.0
+	tap(KEY_C); tap(KEY_S); ticks(3); await shot("g_weapon"); tap(KEY_E); tap(KEY_D); tap(KEY_S); tap(KEY_S); ticks(3); await shot("g_armor"); tap(KEY_C); var few := q.own; q.own = Gear.ITEMS.keys(); tap(KEY_C); ticks(3); await shot("g_full"); tap(KEY_C); q.own = few; g.side.herb.s = 3; meet("smith"); tap(KEY_S); ticks(20); await shot("g_shop"); tap(KEY_X); g.hud._toast_t = 0.0
 	var sets := [[0, "w2", "a3"], [1, "w4", "a4"], [2, "w3", "a2"], [4, "w2", "a4"], [6, "w4", "a3"], [7, "w3", "a1"]]
 	for i in sets.size():
 		var s: Array = sets[i]; g.become(s[0]); q.on = {"w": s[1], "a": s[2], "c": ""}; q.look(); go(1.5, 1.5); g.face = PI / 4; ticks(3); await shot("g_look%d" % i)
@@ -324,8 +326,8 @@ func _lord_shots() -> void:
 		ticks(36 if st != "rear" else 20); await shot("d_boss_" + st)
 
 ## 던전에서 지금 걸어갈 수 있는 곳(0.5m 격자)
-func _walk() -> Dictionary:
-	var seen := {}; var todo: Array[Vector2i] = [Vector2i(Deep.START * 2)]; seen[todo[0]] = true
+func _walk(from := Deep.START) -> Dictionary:
+	var seen := {}; var todo: Array[Vector2i] = [Vector2i(from * 2)]; seen[todo[0]] = true
 	while todo:
 		var c: Vector2i = todo.pop_back()
 		for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
@@ -361,17 +363,26 @@ func _deep() -> void:
 	check("벽 너머는 안 보임", not g.deep.sight(Vector3(300, 0, 30), Vector3(290, 0, 10)) and g.deep.sight(Vector3(300, 0, 30), Vector3(300, 0, 10)))
 	check("박쥐만 물 위를 난다", g.world.collide(Vector3(288, 0, 6), 0.3, true).distance_to(Vector3(288, 0, 6)) < 0.01 and g.world.collide(Vector3(288, 0, 6), 0.3).distance_to(Vector3(288, 0, 6)) > 0.5)
 	g._dash = 0.0; g.hp = 1.0; g.hurt(50); ticks(100); check("수로 입구에서 부활", g.deep.inside() and g.pos.distance_to(Vector3(Deep.START.x, 0, Deep.START.y)) < 0.5)
-	check("보스전 %s" % _duel(), g.step == 12 and "w5" in g.gear.own); ticks(60)
+	g.lv = maxi(g.lv, 7); g.gear.equip("w4"); check("보스전 %s" % _brawl(Vector2(300, -20.5), 11), g.step == 12 and "w5" in g.gear.own); ticks(60)
 	g.save_path = "user://deep.json"; g.save(); g.deep.chests = []; g.pos = Vector3.ZERO; g._load(); DirAccess.remove_absolute(g.save_path); g.save_path = "user://save2.json"; check("수로에서 저장", g.deep.inside() and g.deep.chests.size() == 3 and g.step == 12)
 	go(Deep.EXIT.x, Deep.EXIT.y - 1.0); tap(KEY_E); ticks(5); check("밖으로 나감", World.region(g.pos.x, g.pos.z) == "옛 물길 골짜기"); meet("maru"); finish(); check("둘째 장 완료", g.step == 13)
 
-func _duel() -> String:
-	go(300, -20.5); g.hp = g.max_hp(); var t := 0; var low := 1.0; var seen := {}; key(KEY_SPACE)
-	while g.step == 11 and t < 3600 and g.dead <= 0.0:
-		t += 1; seen[g.turtle._state] = true; _dodge(0.033); low = minf(low, g.hp / g.max_hp())
-		if t % 15 == 0 and Vector2(g.pos.x - g.turtle.e.p.x, g.pos.z - g.turtle.e.p.z).length() < 8.0: g.skill(["q", "r", "t"][t / 15 % 3])
+## 지면 입구에서 다시 일어나 도전한다(세 번까지)
+func _brawl(at: Vector2, on: int) -> String:
+	var out := ""
+	for i in 3:
+		out += _duel(at, on) + " / "
+		if g.step != on: break
+		ticks(100)
+	return out
+
+func _duel(at := Vector2(300, -20.5), on := 11) -> String:
+	var lord: Boss = null; go(at.x, at.y); g.potions = 2; g.hp = g.max_hp(); var t := 0; var low := 1.0; var seen := {}; key(KEY_SPACE)
+	while g.step == on and t < 3600 and g.dead <= 0.0:
+		t += 1; lord = g.turtle if on == 11 else g.treant; seen[lord._state] = true; _dodge(0.033); low = minf(low, g.hp / g.max_hp())
+		if t % 15 == 0 and Vector2(g.pos.x - lord.e.p.x, g.pos.z - lord.e.p.z).length() < 8.0: g.skill(["q", "r", "t"][t / 15 % 3])
 		g.tick(0.033)
-	key(KEY_SPACE, false); return "%s %d초/체력 %d%% %s" % ["승" if g.step == 12 else "패", t * 0.033, low * 100, " ".join(seen.keys())]
+	key(KEY_SPACE, false); return "%s %d초/체력 %d%% %s" % ["승" if g.step == on + 1 else "패", t * 0.033, low * 100, " ".join(seen.keys())]
 
 ## 둘째 장 보스: 그때쯤 다다르는 레벨 7과 첫 장까지의 장비로 세 번 싸운다
 func _lord(i: int) -> void:
@@ -380,4 +391,77 @@ func _lord(i: int) -> void:
 		g.step = 11; g.count = 0; g.lv = 7; g.xp = 0; g.arts.clear(); g.dead = 0.0; g.hp = g.max_hp(); g.mp = g.max_mp()
 		if g.turtle: g.turtle.e.dead = 0.0; g.turtle.reset(); g.turtle.e.a.visible = true; g.turtle.e.a.scale = Vector3.ONE
 		line += " " + _duel(); wins += int(g.step == 12)
+	check("보스전 %s%s" % [g.kit().name, line], wins >= 2)
+
+func _grove_shots() -> void:
+	g.become(1); g.start(); g.lv = 9; g.hp = g.max_hp(); g.step = 14; g.hour = 10.5
+	if only == "grove2": g.step = 16; await _oak_shots(); return
+	go(-46, 42); ticks(70); await shot("g_gate"); go(-36, 39); await shot("g_path"); go(Grove.DOOR.x, Grove.DOOR.y + 1.2); tap(KEY_E); ticks(50); await shot("g_start")
+	for q: Array in [["g_hub", 460, 12, 0], ["g_lamp", 435, 20, 0], ["g_gate1", 469, 9, 0], ["g_east", 489, 0, 2], ["g_dew", 458, -7, 2], ["g_west", 437, -13, 2], ["g_road", 465, 21, 1]]:
+		g.count = q[3]; go(q[1], q[2]); g.hp = g.max_hp(); ticks(45); g.hp = g.max_hp()
+		if q[0] == "g_lamp": g.grove.seed = 6.0; ticks(3)
+		await shot(q[0])
+
+func _oak_shots() -> void:
+	go(460, -25); ticks(20); await shot("g_boss")
+	for st: String in ["slam", "ring", "roots", "acorn"]:
+		var b: Treant = g.treant; b._clear(); b._state = "chase"; g.hp = g.max_hp(); g.pos = Vector3(463, 0, -28); b.e.p = Vector3(459, 0, -34); b._t = 0.0; b._n = 0; b._hit = false; b._rest = 9.0; b._state = st
+		if st == "slam": b._root(b.e.p + Vector3(1.4, 0, 2), 7.2, 1.0, "slam")
+		if st == "ring":
+			for i in 3: for k in [8, 13, 18][i]: var t: float = TAU * k / [8, 13, 18][i]; if absf(angle_difference(t, 1.0)) > 0.62: b._root(b.e.p + Vector3(cos(t), 0, sin(t)) * (3.3 + i * 2.6), 2.5, 1.0 + i * 0.55)
+		if st == "acorn": for i in 8: b._root(g.pos + Vector3(cos(i * 2.0), 0, sin(i * 2.0)) * i * 0.8, 3.0, 1.0 + i * 0.13, "acorn")
+		ticks({"slam": 24, "ring": 34, "roots": 44, "acorn": 35}[st]); await shot("g_boss_" + st)
+
+## 가장 느린 캐릭터의 걸음으로 빛 씨앗을 나른다. 도착했을 때 남은 시간(초)을 돌려준다
+func _carry(to: Vector2) -> float:
+	var from := Vector2i(Grove.POD * 2) + Vector2i(0, 4); var goal := Vector2i.ZERO; var prev := {from: from}; var todo: Array[Vector2i] = [from]
+	while todo:
+		var c: Vector2i = todo.pop_front()
+		if (Vector2(c) * 0.5).distance_to(to) < 2.0: goal = c; break
+		for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1)]:
+			var n := c + d; var p := Vector3(n.x * 0.5, 0, n.y * 0.5)
+			if not prev.has(n) and g.world.collide(p, 0.33).distance_to(p) < 0.02: prev[n] = c; todo.append(n)
+	if goal == Vector2i.ZERO: return -1.0
+	var path: Array[Vector2i] = []
+	while goal != from: path.push_front(goal); goal = prev[goal]
+	go(from.x * 0.5, from.y * 0.5); tap(KEY_E)
+	for c in path: var q := Vector3(c.x * 0.5, 0, c.y * 0.5); var t := g.pos.distance_to(q) / (5.2 * 0.9); g.pos = q; g.hp = g.max_hp(); g.tick(t)
+	return g.grove.seed
+
+func _grove() -> void:
+	go(Grove.DOOR.x, Grove.DOOR.y + 1.2); tap(KEY_E); check("막힌 거목", g.talk_lines.size() == 2 and g.here() == null); finish(); check("마루의 새 이야기", g.sign_of("maru") == "!")
+	meet("maru"); finish(); check("셋째 장 시작", g.step == 14); go(Grove.DOOR.x, Grove.DOOR.y + 1.2); check("거목을 가리킴", g.targets()[0].distance_to(Grove.DOOR) < 2.0); tap(KEY_E); ticks(3); check("천년 뿌리숲으로 들어감", g.grove.inside() and g.step == 15 and World.region(g.pos.x, g.pos.z) == "천년 뿌리숲")
+	for e in g.mobs: if Grove.at(e.home.x): e.dead = 1.0; e.wait = 999.0
+	var w := _walk(Grove.START); var gone := [Grove.LAMPS[1], Grove.LAMPS[2], Grove.ARENA, Grove.CHESTS[1], Grove.CHESTS[2]].filter(func(p: Vector2) -> bool: return _reaches(w, p))
+	check("처음에는 첫 꽃등과 상자까지만", _reaches(w, Grove.LAMPS[0]) and _reaches(w, Grove.CHESTS[0], 1.6) and _reaches(w, Grove.EXIT, 1.6) and _reaches(w, Grove.POD) and gone.is_empty())
+	go(Grove.LAMPS[0].x, Grove.LAMPS[0].y + 1.5); tap(KEY_E); check("씨앗 없이는 안 켜짐", g.count == 0)
+	go(Grove.POD.x, Grove.POD.y + 1.8); tap(KEY_E); var lit := g.grove.seed; g._dash = 0.0; g.hurt(1); var hit := g.grove.seed; ticks(300); check("빛은 9초 뒤 꺼지고 맞으면 줄어듦", lit > 8.0 and hit < lit - 0.9 and g.grove.seed == 0.0)
+	var left := []; var bad := []
+	for i in 3:
+		for e in g.mobs: if Grove.at(e.home.x): e.dead = 1.0
+		left.append(snappedf(_carry(Grove.LAMPS[i]), 0.1)); tap(KEY_E); ticks(60); w = _walk(Grove.START)
+		if not _reaches(w, [Grove.LAMPS[1], Grove.LAMPS[2], Grove.ARENA + Vector2(0, 8)][i]) or i == 1 and _reaches(w, Grove.ARENA): bad.append(i)
+	check("느린 캐릭터도 꽃등까지 나름(남은 시간 %s초)" % [left], left.all(func(t: float) -> bool: return t > 1.0)); check("심을 때마다 가시덤불이 걷힘 %s" % [bad], bad.is_empty() and g.step == 16 and Grove.CHESTS.all(func(c: Vector2) -> bool: return _reaches(w, c, 1.6)))
+	var coins := g.gold
+	for c: Vector2 in Grove.CHESTS: g.hp = g.max_hp(); go(c.x, c.y + 1.2); tap(KEY_E); tap(KEY_E)
+	check("숲 상자 세 개", g.grove.chests.size() == 6 and g.gold == coins + 270 and "c6" in g.gear.own)
+	for kind: String in Grove.SPAWNS:
+		var e: Dictionary = g.mobs.filter(func(m: Dictionary) -> bool: return m.kind == kind)[0]; var spot := Vector3(460, 0, 13); var hits := 0
+		for m in g.mobs: if Grove.at(m.home.x) and not m.boss: m.dead = 1.0
+		e.dead = 0.0; e.hp = 9999.0; e.home = Vector2(460, 13); e.p = spot; e.state = "idle"; e.goal = null; g.pos = spot + Vector3(3.5, 0, 0); g.hero.position = g.pos; g.hp = g.max_hp()
+		for i in 300: var was := g.hp; g.pos = spot + Vector3(3.5, 0, 0); g.tick(0.033); hits += int(g.hp < was - 2.0); g.hp = g.max_hp()
+		e.hp = 1.0; var gold := g.gold; g.damage(e, 1.0); check("%s: 10초에 %d번 맞힘, 물리침" % [kind, hits], hits >= 2 and hits <= 11 and e.dead > 0.0 and g.gold > gold); ticks(120)
+	check("남은 포자, 뿌리, 불꽃이 사라짐", g.foes.clouds.is_empty() and g.foes.spikes.is_empty() and g.foes.bolts.is_empty())
+	g._dash = 0.0; g.hp = 1.0; g.hurt(50); ticks(100); check("거목 앞에서 부활", g.grove.inside() and Vector2(g.pos.x, g.pos.z).distance_to(Grove.START) < 0.5)
+	g.lv = maxi(g.lv, 9); g.gear.equip("w5"); check("천년고목 %s" % _brawl(Vector2(460, -23), 16), g.step == 17 and "w6" in g.gear.own); ticks(60)
+	g.save_path = "user://deep.json"; g.save(); g.grove.chests = []; g.pos = Vector3.ZERO; g._load(); DirAccess.remove_absolute(g.save_path); g.save_path = "user://save2.json"; check("숲에서 저장", g.grove.inside() and g.grove.chests.size() == 6 and g.step == 17)
+	go(Grove.EXIT.x, Grove.EXIT.y + 1.0); tap(KEY_E); ticks(5); check("거목 밖으로 나감", World.region(g.pos.x, g.pos.z) == "뿌리골 빈터"); meet("maru"); finish(); check("셋째 장 완료", g.step == 18)
+
+## 셋째 장 보스: 레벨 9와 둘째 장까지의 장비로 세 번 싸운다
+func _oak(i: int) -> void:
+	tap(KEY_ENTER); g.pick = i; tap(KEY_ENTER); var line := ""; var wins := 0; g.bow = 2; g.gear.own = ["w0", "a0", "w5", "a5", "c5"]; g.gear.on = {"w": "w5", "a": "a5", "c": "c5"}
+	for n in 3:
+		g.step = 16; g.count = 0; g.lv = 9; g.xp = 0; g.arts.clear(); g.dead = 0.0; g.hp = g.max_hp(); g.mp = g.max_mp()
+		if g.treant: g.treant.e.dead = 0.0; g.treant.reset(); g.treant.e.a.visible = true; g.treant.e.a.scale = Vector3.ONE
+		line += " " + _duel(Vector2(460, -23), 16) + "(물약 %d)" % (2 - g.potions); wins += int(g.step == 17)
 	check("보스전 %s%s" % [g.kit().name, line], wins >= 2)

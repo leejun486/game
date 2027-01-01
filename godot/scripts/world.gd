@@ -23,14 +23,17 @@ var glyphs: Array[StandardMaterial3D] = []
 var _cells := {}
 var village := Village.new()
 var deep := Deep.new()
+var grove := Grove.new()
 var _meadow: Array[Dictionary] = []
 var _rng := RandomNumberGenerator.new()
 var _solid: ShaderMaterial
 var _leafy: ShaderMaterial
 
 static func region(x: float, z: float) -> String:
+	if Grove.at(x): return "천년고목의 뜰" if Vector2(x, z).distance_to(Grove.ARENA) < 14.5 else "천년 뿌리숲"
 	if Deep.under(x): return "깊은 저수조" if Vector2(x, z).distance_to(Deep.ARENA) < 15.0 else "고대 수로"
 	if Vector2(x, z).distance_to(Deep.GATE) < 15.0: return "옛 물길 골짜기"
+	if Vector2(x, z).distance_to(Grove.GATE) < 12.0: return "뿌리골 빈터"
 	if Vector2(x, z).distance_to(Village.CENTER) < 16.0: return "솔마루 마을"
 	if Vector2(x, z).length() < 12.0: return "바람맞이 광장"
 	if Vector2(x - POND.x, z - POND.z).length() < 14.0: return "물거울 못"
@@ -40,7 +43,11 @@ static func region(x: float, z: float) -> String:
 	if z < -26.0: return "멧돼지 등성이"
 	return "솔바람 언덕"
 
+## 바깥 지도에서 떨어진 지역. 바깥이면 null
+func place(x: float) -> Place: return grove if Grove.at(x) else deep if Deep.under(x) else null
+
 func height(x: float, z: float) -> float:
+	if Grove.at(x): return grove.ground(x, z)
 	if Deep.under(x): return 0.0
 	var fx := clampf((x + HALF) * 2.0, 0.0, 319.99); var fz := clampf((z + HALF) * 2.0, 0.0, 319.99)
 	var i := int(fx); var j := int(fz); var u := fx - i; var w := fz - j; var k := j * 321 + i
@@ -65,6 +72,7 @@ func block(x: float, z: float, r: float) -> void:
 
 func _free(x: float, z: float, gap: float) -> bool:
 	if Vector2(x, z).distance_to(Deep.GATE) < 12.5 or absf(z + 45.5) < 3.0 and x > 18.0 and x < 61.0: return false # 골짜기와 수도교
+	if Vector2(x, z).distance_to(Grove.GATE) < 9.5 or Vector2(x, z).distance_to(Grove.TREE) < 9.0 or absf(x - Grove.GATE.x) < 9.0 and z > 36.0 and z < 68.0: return false # 거목 빈터
 	if dirt(x, z) > 0.2 or Vector2(x, z).length() < 11.5 or Vector2(x - POND.x, z - POND.z).length() < POND_R + 2.6 or Vector2(x, z).distance_to(ELDER) < 4.0: return false
 	if absf(x) < 15.0 and z > 5.0 and z < 23.0: return false # 첫 장면의 시야를 비워 둔다
 	if x > 11.0 and x < 23.5 and z > -2.0 and z < 13.0 or x > 42.0 and x < 58.0 and z > 16.0 and z < 38.0: return false # 낚시터와 텃밭을 가리지 않게
@@ -89,6 +97,7 @@ func collide(p: Vector3, rad: float, fly := false) -> Vector3:
 				var d := Vector2(p.x - q.x, p.z - q.y); var m := q.z + rad
 				if d.length() < m:
 					d = d.normalized() * m if d.length() > 0.001 else Vector2(m, 0); p.x = q.x + d.x; p.z = q.y + d.y
+	if Grove.at(p.x): return grove.collide(p, rad)
 	if Deep.under(p.x): return deep.collide(p, rad, fly)
 	if not dock:
 		var w := Vector2(p.x - POND.x, p.z - POND.z); var m2 := POND_R - 0.9
@@ -272,8 +281,8 @@ func _tree(kind: int) -> Array:
 		1: # 전나무
 			path.call([Vector3(0, -0.3, 0), Vector3(0, 1.4, 0)], 0.2, 0.15, "#5d3b2a")
 			for i in 6: var t := i / 5.0; _clump(l, Vector3(0, 0.85 + i * 0.62, 0), Vector3(lerpf(1.35, 0.22, t), 0.5, lerpf(1.35, 0.22, t)), int(lerpf(56, 12, t)), MeshKit.col("#0b3238"), MeshKit.col("#2a7a6c"), lerpf(0.46, 0.34, t))
-		2, 3, 5: # 둥근 나무, 단풍, 벚나무
-			var tone: Array = {2: ["#173f22", "#6fae3e", "#6a4431"], 3: ["#5c0f1c", "#e8432f", "#4c3430"], 5: ["#8a3060", "#f6a8c8", "#4c3434"]}[kind]
+		2, 3, 5, 6, 7: # 둥근 나무, 단풍, 벚나무, 뿌리숲의 보라 나무와 청록 나무
+			var tone: Array = {2: ["#173f22", "#6fae3e", "#6a4431"], 3: ["#5c0f1c", "#e8432f", "#4c3430"], 5: ["#8a3060", "#f6a8c8", "#4c3434"], 6: ["#2c1450", "#a060d8", "#443048"], 7: ["#0c3444", "#3cb0a0", "#4a3840"]}[kind]
 			path.call([Vector3(0, -0.3, 0), Vector3(0.1, 1.2, 0), Vector3(0, 2.6, 0.1)], 0.3, 0.15, tone[2]); path.call([Vector3(0.05, 1.7, 0), Vector3(-1, 2.8, 0.3)], 0.13, 0.07, tone[2]); path.call([Vector3(0.05, 1.8, 0), Vector3(1.0, 2.8, 0.1)], 0.13, 0.07, tone[2])
 			for q: Array in [[Vector3(0, 3.6, 0), 1.45, 76], [Vector3(-1.05, 2.9, 0.3), 1.05, 46], [Vector3(1.05, 3.0, 0.1), 1.1, 46], [Vector3(0.1, 2.9, 1.0), 0.95, 38], [Vector3(0, 3.1, -1), 1.0, 38]]: _clump(l, q[0], Vector3(q[1], q[1] * 0.85, q[1]), q[2], MeshKit.col(tone[0]), MeshKit.col(tone[1], 0.8), 0.5)
 		4: # 자작나무
@@ -314,12 +323,14 @@ func _rocks() -> void:
 		_scatter(k.commit(), _solid, l)
 
 # ── 풀과 꽃 ───────────────────────────────────
-func _grass() -> void:
+func _tuft() -> ArrayMesh:
 	var k := MeshKit.new()
 	for i in 2:
 		var d := Vector3(cos(i * PI / 2), 0, sin(i * PI / 2)) * 0.4; var h := Vector3(0, 0.8, 0); var q := [-d + h, d + h, d, -d]; var t := [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]
 		for j: int in [0, 1, 2, 0, 2, 3]: k.v.append(q[j]); k.n.append(Vector3.UP); k.c.append(Color.WHITE); k.uv.append(t[j])
-	var mesh := k.commit(); var mat := _shader("grass"); mat.set_shader_parameter("atlas", load("res://art/foliage.png"))
+	return k.commit()
+
+func _grass() -> void:
 	var sb := surface.get_data(); var pb := purple.get_data(); var bpp := sb.size() / (1024 * 1024); var ppp := pb.size() / (1024 * 1024)
 	var cells := {}; var step := 0.33; var n := int(132.0 / step); var g0 := MeshKit.col("#4a7434"); var g1 := MeshKit.col("#94aa40"); var g2 := MeshKit.col("#35683c")
 	for j in n:
@@ -342,6 +353,11 @@ func _grass() -> void:
 			if not cells.has(key): cells[key] = []
 			var a := _rng.randf() * TAU; var cs := cos(a) * size; var sn := sin(a) * size
 			(cells[key] as Array).append(PackedFloat32Array([cs, 0.0, sn, x, 0.0, size, 0.0, height(x, z) - 0.03, -sn, 0.0, cs, z, col.r, col.g, col.b, _rng.randf(), cell, 0.0, 0.0, 0.0]))
+	sow(cells)
+
+## 16m 칸마다 모아 둔 풀을 심는다
+func sow(cells: Dictionary) -> void:
+	var mesh := _tuft(); var mat := _shader("grass"); mat.set_shader_parameter("atlas", load("res://art/foliage.png"))
 	for key: Vector2i in cells:
 		var b: Array = cells[key]; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true; mm.mesh = mesh
 		# 섞어 두면 먼 곳에서 앞부분만 그려도 고르게 성기다

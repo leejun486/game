@@ -1,5 +1,5 @@
 class_name Deep
-extends Node3D
+extends Place
 ## 옛 물길 골짜기의 돌문과 그 아래의 고대 수로. 수문 바퀴 셋을 차례로 돌리면 물에 잠긴 돌다리가 떠오른다.
 ## 던전은 바깥 지도에서 멀리 떨어진 x 260~340에 짓는다. 한 칸은 1m
 
@@ -20,16 +20,13 @@ const FLOOR := [[294, 22, 12, 12], [298, 16, 4, 6], [284, -2, 32, 18], [280, 10,
 const WATER := [[284, 4, 32, 4], [280, -2, 4, 3], [296, -10, 8, 6], [325, 0, 5, 5], [284, -2, 2, 6], [314, 5, 2, 3], [266, 11, 3, 5], [271, -4, 4, 4]]
 const BRIDGE := [[298, 4, 4, 4], [280, -1, 6, 2], [298, -10, 4, 6]]
 
-var g: Game
 var w: World
 var cells := PackedByteArray() # 0 막힘, 1 바닥, 2 물, 3~5 떠오르는 다리
-var chests: Array = []
 var _up := [0.0, 0.0, 0.0]; var _decks: Array[Node3D] = []; var _wheels: Array[Node3D] = []; var _runes: Array[StandardMaterial3D] = []; var _lids: Array[Node3D] = []; var _shafts: Array[Node3D] = []
 var _water: MeshInstance3D; var _lights: Array[Dictionary] = []; var _falls: Array[Vector3] = []; var _t := 0.0
 var _cave: ShaderMaterial; var _k := MeshKit.new(); var _glow := MeshKit.new()
 
 static func under(x: float) -> bool: return x > 200.0
-func inside() -> bool: return under(g.pos.x)
 func opened() -> int: return 3 if g.step > 10 else g.count if g.step == 10 else 0
 
 func at(x: int, z: int) -> int:
@@ -40,7 +37,6 @@ func solid(x: float, z: float, fly := false) -> bool:
 	return c == 0 or not fly and (c == 2 or c > 2 and _up[c - 3] < 0.8)
 ## 두 자리 사이를 벽이 가리는지
 func sight(a: Vector3, b: Vector3) -> bool:
-	if not under(a.x): return true
 	var n := int(a.distance_to(b) / 0.5) + 1
 	for i in n: var p := a.lerp(b, float(i) / n); if at(floori(p.x), floori(p.z)) == 0: return false
 	return true
@@ -71,6 +67,7 @@ func _nearest(p: Vector3, fly: bool) -> Vector3:
 
 # ── 짓기 ─────────────────────────────────────
 func plan() -> void:
+	start = START; out = EXIT; door = DOOR + Vector2(0, 1.5); label = "땅속"; song = "deep"
 	cells.resize(W * D); cells.fill(0)
 	for r: Array in FLOOR: _fill(r, 1)
 	for z in D:
@@ -87,7 +84,7 @@ func build(game: Game) -> void:
 	g = game; w = g.world; _cave = w._shader("cave"); _gate(); _shell(); _deco(); _works()
 	w._add(_k.commit(), _cave); var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.vertex_color_use_as_albedo = true; m.albedo_color = Color(1.5, 1.5, 1.5); w._add(_glow.commit(), m, false)
 	for i in opened(): _up[i] = 1.0
-	_place()
+	plan_rect = Rect2(OX, OZ, W, D); plan_tex = chart(); _place()
 
 func _r(a: float, b: float) -> float: return w._rng.randf_range(a, b)
 func _stone() -> String: return World.STONE[w._rng.randi() % 5]
@@ -249,16 +246,16 @@ func _k2_pool(y: float) -> void:
 # ── 쓰기 ─────────────────────────────────────
 func near() -> Dictionary:
 	var p := Vector2(g.pos.x, g.pos.z)
-	if not inside(): return {"label": "고대 수로로 내려가기" if g.step >= 9 else "굳게 닫힌 돌문", "deep": "in"} if p.distance_to(DOOR + Vector2(0, 1.2)) < 2.0 else {}
-	if p.distance_to(EXIT) < 2.4: return {"label": "밖으로 나가기", "deep": "out"}
+	if not inside(): return {"label": "고대 수로로 내려가기" if g.step >= 9 else "굳게 닫힌 돌문", "place": self, "do": "in"} if p.distance_to(DOOR + Vector2(0, 1.2)) < 2.0 else {}
+	if p.distance_to(EXIT) < 2.4: return {"label": "밖으로 나가기", "place": self, "do": "out"}
 	for i in 3:
-		if p.distance_to(VALVES[i]) < 2.3 and i >= opened(): return {"label": "수문 바퀴 돌리기", "deep": "valve", "i": i}
+		if p.distance_to(VALVES[i]) < 2.3 and i >= opened(): return {"label": "수문 바퀴 돌리기", "place": self, "do": "valve", "i": i}
 	for i in 3:
-		if p.distance_to(CHESTS[i]) < 1.7 and not i in chests: return {"label": "상자 열기", "deep": "chest", "i": i}
+		if p.distance_to(CHESTS[i]) < 1.7 and not i in chests: return {"label": "상자 열기", "place": self, "do": "chest", "i": i}
 	return {}
 
 func use(t: Dictionary) -> void:
-	match t.deep:
+	match t.do:
 		"in":
 			if g.step < 9: g.say("굳게 닫힌 돌문", ["물방울 문양이 새겨진 돌문이다. 안쪽에서 물 흐르는 소리가 들린다.", "지금은 꿈쩍도 하지 않는다. 언덕지기 마루라면 뭔가 알지도 모른다."]); return
 			g.warp(START, PI); g.sfx.play("boom", 0.5)
@@ -294,6 +291,7 @@ func chart() -> ImageTexture:
 		for x in W: im.set_pixel(x, z, [Color(0.05, 0.08, 0.1), Color(0.5, 0.56, 0.54), Color(0.12, 0.42, 0.56), Color(0.72, 0.68, 0.5), Color(0.72, 0.68, 0.5), Color(0.72, 0.68, 0.5)][cells[z * W + x]])
 	return ImageTexture.create_from_image(im)
 
+func sounds(fire: float) -> Dictionary: return {"water": 0.6, "wind": 0.06, "fire": fire}
 ## 땅속의 빛과 안개
 func sky(env: Environment, sun: DirectionalLight3D) -> void:
 	var fog := Color("#07141c"); env.fog_light_color = fog; env.background_color = Color("#04090e"); env.fog_depth_begin = 24.0; env.fog_depth_end = 62.0; env.fog_density = 0.9; env.ambient_light_color = Color("#5c93b4"); env.ambient_light_energy = 0.62; env.adjustment_saturation = 1.05

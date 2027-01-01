@@ -6,7 +6,7 @@ var _players := {}
 var _now := ""
 
 func _ready() -> void:
-	for id: String in ["spring", "summer", "autumn", "winter", "village", "night", "boss", "deep"]:
+	for id: String in ["spring", "summer", "autumn", "winter", "village", "night", "boss", "deep", "grove"]:
 		var p := AudioStreamPlayer.new(); var s: AudioStreamOggVorbis = load("res://music/%s.ogg" % id); s.loop = true; p.stream = s; p.volume_db = -60.0; add_child(p); _players[id] = p
 
 func want(id: String) -> void:

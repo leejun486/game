@@ -14,13 +14,13 @@ func _ready() -> void:
 		_tex["ui_portrait_%d" % i] = load("res://art/ui_portrait_%d.png" % i)
 		for k: String in ["q", "r", "t"]: _tex["ic_%s_%d" % [k, i]] = load("res://art/ic_%s_%d.png" % [k, i])
 	_panel = StyleBoxTexture.new(); _panel.texture = _tex.ui_panel; _panel.set_texture_margin_all(22)
-	_map = ColorRect.new(); _map.size = Vector2(254, 254); _map.mouse_filter = MOUSE_FILTER_IGNORE; var m := ShaderMaterial.new(); m.shader = load("res://shaders/minimap.gdshader"); m.set_shader_parameter("surface", load("res://art/surface.png")); _map.material = m; m.set_shader_parameter("plan", game.deep.chart()); add_child(_map)
+	_map = ColorRect.new(); _map.size = Vector2(254, 254); _map.mouse_filter = MOUSE_FILTER_IGNORE; var m := ShaderMaterial.new(); m.shader = load("res://shaders/minimap.gdshader"); m.set_shader_parameter("surface", load("res://art/surface.png")); _map.material = m; add_child(_map)
 	_over = Control.new(); _over.mouse_filter = MOUSE_FILTER_IGNORE; _over.draw.connect(_draw_over); add_child(_over); _over.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 
 func toast(s: String) -> void: _toast = s; _toast_t = 2.2
 func pop(at: Vector3, s: String, c: Color) -> void: _pops.append({"at": at + Vector3(randf_range(-0.25, 0.25), 0, 0), "s": s, "c": c, "t": 0.0})
 
-var fade := 0.0
+var fade := 0.0; var _here: Place
 func step(dt: float) -> void:
 	fade = maxf(0.0, fade - dt * 1.4)
 	_t += dt; _toast_t = maxf(0.0, _toast_t - dt)
@@ -32,7 +32,9 @@ func step(dt: float) -> void:
 		if _region != "" and game.started: toast(r)
 		_region = r
 	_map.position = Vector2(size.x - 286, 42); _map.visible = game.started; (_map.material as ShaderMaterial).set_shader_parameter("centre", Vector2(game.pos.x, game.pos.z))
-	queue_redraw(); _over.queue_redraw()
+	var here := game.here()
+	if here and here != _here: var m := _map.material as ShaderMaterial; var a := here.plan_rect; m.set_shader_parameter("plan", here.plan_tex); m.set_shader_parameter("area", Vector4(a.position.x, a.position.y, a.size.x, a.size.y))
+	_here = here; queue_redraw(); _over.queue_redraw()
 
 static func _txt(on: Control, font: Font, p: Vector2, s: String, px: int, c: Color, align := HORIZONTAL_ALIGNMENT_LEFT, width := -1.0) -> void:
 	on.draw_string_outline(font, p, s, align, width, px, maxi(6, px / 4), Color(INK, c.a)); on.draw_string(font, p, s, align, width, px, c)
@@ -120,7 +122,7 @@ func _map_marks() -> void:
 	var w := Vector2(size.x - 306, 288); var day_c := Color("#6fb0e0").lerp(Color("#1c2a58"), game.night); _over.draw_circle(w, 62, day_c); _over.draw_circle(w + Vector2(0, 62 * 0.1), 52, Color(day_c.lightened(0.2), 0.5)); _over.draw_texture(_tex.ui_clock, w - Vector2(78, 78)); var sun_c := Color("#ffd35c") if game.night < 0.5 else Color("#eef3ff"); _over.draw_circle(w + Vector2(0, -32), 12, INK); _over.draw_circle(w + Vector2(0, -32), 10, sun_c)
 	if game.night >= 0.5: _over.draw_circle(w + Vector2(5, -35), 8, day_c)
 	_mid(_over, _bold, w + Vector2(0, 12), "%02d:%02d" % [int(game.hour), int(fmod(game.hour, 1.0) * 6) * 10], 24, CREAM); _mid(_over, _small, w + Vector2(0, 38), game.weather.date(), 20, CREAM)
-	_over.draw_texture(_tex.ui_plate, Vector2(size.x - 284, 330)); _mid(_over, _small, Vector2(size.x - 150, 361), "%s · %s" % [_region, "땅속" if game.deep.inside() else game.weather.title()], 20, CREAM)
+	_over.draw_texture(_tex.ui_plate, Vector2(size.x - 284, 330)); _mid(_over, _small, Vector2(size.x - 150, 361), "%s · %s" % [_region, _here.label if _here else game.weather.title()], 20, CREAM)
 
 func _world_marks() -> void:
 	var cam := game.cam
@@ -129,6 +131,8 @@ func _world_marks() -> void:
 		var at: Vector3 = e.a.position + Vector3.UP * (e.d.h + 0.25)
 		if cam.is_position_behind(at): continue
 		var p := cam.unproject_position(at).round(); _over.draw_rect(Rect2(p - Vector2(36, 5), Vector2(72, 10)), INK); _over.draw_rect(Rect2(p - Vector2(34, 3), Vector2(68.0 * maxf(0.0, e.hp / e.d.hp), 6)), Color("#f0483c"))
+	if game.grove.seed > 0.0: # 빛 씨앗이 꺼질 때까지 남은 시간
+		var p := cam.unproject_position(game.hero.position + Vector3.UP * 2.75).round(); var f := game.grove.seed / Grove.SEED; _over.draw_rect(Rect2(p - Vector2(54, 8), Vector2(108, 16)), INK); _over.draw_rect(Rect2(p - Vector2(50, 4), Vector2(100.0 * f, 8)), Color("#ffd94a") if f > 0.3 else Color("#ff7a50"))
 	for id: String in game.folk.at: # 할 말이 있는 주민 머리 위 표시
 		var sign: String = game.sign_of(id); var q: Vector2 = game.folk.at[id]; var a3 := Vector3(q.x, game.world.floor_y(q.x, q.y) + 2.25, q.y)
 		if sign != "" and not cam.is_position_behind(a3) and q.distance_to(Vector2(game.pos.x, game.pos.z)) < 24.0: _mid(_over, _bold, cam.unproject_position(a3) + Vector2(0, sin(_t * 4.0) * 4.0), sign, 48, Color("#ffd94a"))

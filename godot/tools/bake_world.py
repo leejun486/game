@@ -7,6 +7,7 @@ from PIL import Image
 ART = pathlib.Path(__file__).resolve().parent.parent / 'art'
 HALF = 80; POND = (21.0, -11.0, 9.5)
 PATHS = [[(-6, -1), (-20, -6), (-30, -5), (-38, -8)], [(-20, -6), (-26, 8), (-27, 26)], [(6, 2), (20, 8), (34, 6), (52, 14), (74, 12)], [(-1.5, -6), (-3, -22), (8, -36), (2, -52), (6, -72)], [(-1, 13), (4, 24), (-2, 40)], [(44, 8), (37, 2)], [(44, 8), (45, 0)], [(31, 6.5), (32, -5), (35.5, -14), (39.5, -24), (40, -37)], [(44, 8), (52, 3)], [(44, 8), (41, 17)], [(34, 6), (44, 8)], [(5.5, -2.5), (9.5, -6), (11.6, -8.4)]]
+PATHS.append([(-27, 26), (-31, 36), (-39, 40), (-46, 36)]) # 속 빈 거목으로
 lerp = lambda a, b, t: a + (b - a) * t
 def smooth(a, b, v): t = np.clip((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 def noise(x, y, seed=0):
@@ -27,6 +28,7 @@ def height(x, z):
     are = np.hypot(x - 2, z + 53); h = lerp(h, 8.2, smooth(15, 9, are)) # 보스가 사는 등성이 마당
     val = np.hypot(x - 40, z + 37); h = lerp(h, 3.6, smooth(17, 10, val)) # 옛 물길 골짜기
     h = lerp(h, 2.2, smooth(3.3, 2.4, np.hypot(x - 48.5, z + 37.5)))
+    oak = np.hypot(x + 46, z - 36); h = lerp(h, 1.6, smooth(13, 7, oak)) # 속 빈 거목 빈터
     sh = d + noise(x * .35, z * .35, 3) * 1.1
     return lerp(h, -1.9, smooth(POND[2] + .8, POND[2] - 3.5, sh))
 x, z = grid(321); height(x, z).astype('<f4').tofile(ART / 'height.bin')

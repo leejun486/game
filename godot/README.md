@@ -34,9 +34,12 @@ WASD 이동, Shift 구르기, 왼쪽 클릭 공격, Space 가까운 적 공격, 
 | `scripts/boss.gd` | 보스 바람뿔 |
 | `scripts/heroes.gd` | 고를 수 있는 캐릭터 8명의 능력치, 공격, 기술 |
 | `scripts/deep.gd` | 옛 물길 골짜기의 돌문과 수도교, 고대 수로 던전(평면도, 수문, 상자, 빛) |
-| `scripts/foes.gd` | 수로 몬스터 4종의 행동과 물총 |
+| `scripts/foes.gd` | 수로와 뿌리숲 몬스터 8종의 행동, 날아오는 것, 포자, 솟는 뿌리 |
 | `scripts/turtle.gd` | 둘째 장 보스 돌거북 (`boss.gd`를 이어받음) |
-| `scripts/gear.gd` | 장비 17종, 대장간과 가게, 장비 화면 |
+| `scripts/place.gd` | 바깥 지도에서 떨어진 지역(수로, 뿌리숲)의 공통 모양 |
+| `scripts/grove.gd` | 속 빈 거목과 천년 뿌리숲(빛 씨앗, 꽃등, 가시덤불, 상자). 지형은 `tools/bake_grove.py`가 굽는다 |
+| `scripts/treant.gd` | 셋째 장 보스 천년고목 (`boss.gd`를 이어받음) |
+| `scripts/gear.gd` | 장비 20종, 대장간과 가게, 장비 화면 |
 | `scripts/weather.gd` | 사계절, 날씨 8가지, 비·눈·꽃잎·낙엽 |
 | `scripts/sfx.gd` | 효과음과 자연의 소리 |
 | `scripts/music.gd` | 장소와 시간에 따른 배경음악 |

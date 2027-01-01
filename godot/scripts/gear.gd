@@ -13,23 +13,26 @@ const ITEMS := {
 	"w3": ["서리 %s", {"atk": 0.14, "slow": 1.0}, "공격력 14%, 맞은 적이 느려짐 (보스 제외)", 0, "버섯돌이"],
 	"w4": ["바람뿔 %s", {"atk": 0.3, "crit": 0.1}, "공격력 30%, 치명타 10%", 0, "바람뿔"],
 	"w5": ["수정 %s", {"atk": 0.4, "crit": 0.05, "mpr": 1.0}, "공격력 40%, 치명타 5%, 기력이 조금 빨리 회복", 0, "고대 수로의 돌거북"],
+	"w6": ["새싹 %s", {"atk": 0.5, "crit": 0.08, "regen": 1.5}, "공격력 50%, 치명타 8%, 체력이 조금씩 회복", 0, "천년 뿌리숲의 천년고목"],
 	"a0": ["여행자 옷", {}, "길을 떠날 때부터 입던 것", 0, ""],
 	"a1": ["가죽 옷", {"hp": 25.0}, "최대 체력 25", 50, "대장간"],
 	"a2": ["이끼 외투", {"hp": 30.0, "regen": 1.5}, "최대 체력 30, 체력이 조금씩 회복", 0, "버섯돌이"],
 	"a3": ["돌비늘 갑옷", {"hp": 50.0, "def": 0.15, "spd": -0.05}, "최대 체력 50, 받는 피해 15% 감소, 조금 느려짐", 0, "돌등 멧돼지"],
 	"a4": ["바람결 옷", {"hp": 35.0, "spd": 0.1}, "최대 체력 35, 이동 속도 10%", 240, "대장간"],
 	"a5": ["수로지기 갑옷", {"hp": 70.0, "def": 0.2}, "최대 체력 70, 받는 피해 20% 감소", 0, "고대 수로의 이끼 석상"],
+	"a6": ["단풍잎 외투", {"hp": 65.0, "def": 0.12, "spd": 0.08}, "최대 체력 65, 받는 피해 12% 감소, 이동 속도 8%", 0, "천년 뿌리숲의 그루터기 정령"],
 	"c1": ["바람풀 목걸이", {"mp": 20.0, "mpr": 2.0}, "최대 기력 20, 기력이 빨리 회복", 0, "달래의 부탁"],
 	"c2": ["양털 부적", {"hp": 20.0, "gold": 0.25}, "최대 체력 20, 금화를 25% 더 얻음", 0, "소리의 부탁"],
 	"c3": ["푸른 눈 반지", {"crit": 0.08}, "치명타 8%", 120, "달래의 가게"],
 	"c4": ["산양뿔 조각", {"cd": 0.15}, "기술 대기 시간 15% 감소", 0, "언덕지기 마루"],
 	"c5": ["물의 심장", {"hp": 30.0, "mp": 30.0, "regen": 1.0, "mpr": 2.0}, "최대 체력 30, 기력 30, 둘 다 조금씩 회복", 0, "고대 수로의 상자"],
+	"c6": ["황금 도토리", {"atk": 0.1, "cd": 0.1, "hp": 20.0}, "공격력 10%, 기술 대기 시간 10% 감소, 최대 체력 20", 0, "천년 뿌리숲의 상자"],
 }
-const DROPS := {"mushroom": ["w3", "a2"], "boar": ["w2", "a3"], "golem": ["a5"]}
+const DROPS := {"mushroom": ["w3", "a2"], "boar": ["w2", "a3"], "golem": ["a5"], "stump": ["a6"]}
 # 어두운 색부터 네 단계. tools/bake_characters.py의 WEAPON, ARMOR와 같다
 const RAMPS := {
-	"w1": ["#3c4250", "#6a7484", "#a0acb8", "#dfe8ee"], "w2": ["#7a1c10", "#c8401c", "#f88a30", "#ffe080"], "w3": ["#1c4478", "#3c84c4", "#84ccf4", "#e4faff"], "w4": ["#14645c", "#2cae9c", "#7cecd4", "#f0fff8"], "w5": ["#3a1c70", "#7c48cc", "#bc98f8", "#f8ecff"],
-	"a1": ["#46281a", "#7a4828", "#ac7440", "#d8a868"], "a2": ["#1c3c24", "#34683a", "#5c9a48", "#9cd068"], "a3": ["#3a3e4c", "#626a7a", "#949eaa", "#d0d8dc"], "a4": ["#1c5470", "#3494ac", "#78d0d8", "#dcfcf8"], "a5": ["#1c2450", "#384c98", "#6c8cdc", "#d0e0ff"],
+	"w1": ["#3c4250", "#6a7484", "#a0acb8", "#dfe8ee"], "w2": ["#7a1c10", "#c8401c", "#f88a30", "#ffe080"], "w3": ["#1c4478", "#3c84c4", "#84ccf4", "#e4faff"], "w4": ["#14645c", "#2cae9c", "#7cecd4", "#f0fff8"], "w5": ["#3a1c70", "#7c48cc", "#bc98f8", "#f8ecff"], "w6": ["#445010", "#8cac20", "#d0ec50", "#fcffc8"],
+	"a1": ["#46281a", "#7a4828", "#ac7440", "#d8a868"], "a2": ["#1c3c24", "#34683a", "#5c9a48", "#9cd068"], "a3": ["#3a3e4c", "#626a7a", "#949eaa", "#d0d8dc"], "a4": ["#1c5470", "#3494ac", "#78d0d8", "#dcfcf8"], "a5": ["#1c2450", "#384c98", "#6c8cdc", "#d0e0ff"], "a6": ["#4c1034", "#962c54", "#dc6484", "#ffc4d0"],
 }
 var g: Game
 var own: Array = ["w0", "a0"]; var on := {"w": "w0", "a": "a0", "c": ""}; var miss := {}; var unseen := false
@@ -61,7 +64,8 @@ func gain(id: String, tell := true) -> void:
 
 ## 아직 없는 장비만 떨어진다. 안 나올수록 확률이 오른다
 func drop(kind: String) -> void:
-	if kind in ["ram", "turtle"]: gain("w4" if kind == "ram" else "w5"); g.save(); return
+	var sure: String = {"ram": "w4", "turtle": "w5", "treant": "w6"}.get(kind, "")
+	if sure != "": gain(sure); g.save(); return
 	var left: Array = DROPS.get(kind, []).filter(func(id: String) -> bool: return not id in own)
 	if left.is_empty(): return
 	if randf() < 0.06 + 0.04 * float(miss.get(kind, 0)): miss[kind] = 0; gain(left[randi() % left.size()]); g.save()
@@ -69,7 +73,7 @@ func drop(kind: String) -> void:
 
 ## 이미 마친 일의 보상을 빠짐없이 챙긴다 (장비가 생기기 전의 기록도)
 func catch_up(tell := false) -> void:
-	for q: Array in [["c1", g.side.herb.s == 3], ["c2", g.side.sheep.s == 3], ["w4", g.step >= 7], ["c4", g.step >= 8], ["w5", g.step >= 12], ["c5", 1 in g.deep.chests]]:
+	for q: Array in [["c1", g.side.herb.s == 3], ["c2", g.side.sheep.s == 3], ["w4", g.step >= 7], ["c4", g.step >= 8], ["w5", g.step >= 12], ["c5", 1 in g.deep.chests], ["w6", g.step >= 17], ["c6", 4 in g.deep.chests]]:
 		if q[1]: gain(q[0], tell)
 
 func data() -> Dictionary: return {"own": own, "on": on, "miss": miss, "unseen": unseen}
@@ -90,7 +94,7 @@ func _dye(m: ShaderMaterial) -> void:
 		if r: m.set_shader_parameter(s + "_ramp", PackedColorArray(r.map(func(h: String) -> Color: return Color(h))))
 
 func look() -> void:
-	var m := g.hero.material_override as ShaderMaterial; _dye(m); m.set_shader_parameter("w_glow", {"w2": 0.9, "w3": 0.5, "w4": 0.6, "w5": 0.8}.get(on.w, 0.0))
+	var m := g.hero.material_override as ShaderMaterial; _dye(m); m.set_shader_parameter("w_glow", {"w2": 0.9, "w3": 0.5, "w4": 0.6, "w5": 0.8, "w6": 0.7}.get(on.w, 0.0))
 	if _doll: var d := _doll.material as ShaderMaterial; _dye(d); d.set_shader_parameter("atlas", m.get_shader_parameter("atlas"))
 
 ## 맞은 적에게 붙는 효과
@@ -161,7 +165,7 @@ func _sheet() -> Array: # 이름, 값, 적는 법
 
 func draw(h: Hud) -> void:
 	if g.craft.mode == "shop": _shop(h); return
-	var o := h._over; var r := Rect2(h.size / 2 - Vector2(600, 370), Vector2(1200, 700)); o.draw_style_box(h._panel, r); h._txt(o, h._bold, r.position + Vector2(44, 62), "장비", 36, Craft.GOLD)
+	var o := h._over; var r := Rect2(h.size / 2 - Vector2(600, 390), Vector2(1200, 744)); o.draw_style_box(h._panel, r); h._txt(o, h._bold, r.position + Vector2(44, 62), "장비", 36, Craft.GOLD)
 	# 왼쪽: 캐릭터와 낀 장비
 	var box := Rect2(r.position + Vector2(40, 90), Vector2(260, 330)); o.draw_rect(box, Color("#b98850")); o.draw_rect(box.grow(-4), Color("#5f8052"))
 	if _doll == null: _doll = ColorRect.new(); _doll.mouse_filter = Control.MOUSE_FILTER_IGNORE; var m := ShaderMaterial.new(); m.shader = load("res://shaders/doll.gdshader"); _doll.material = m; o.add_child(_doll); look()
@@ -185,8 +189,11 @@ func draw(h: Hud) -> void:
 	var hint := ITEMS.keys().filter(func(id: String) -> bool: return id[0] == SLOTS[slot] and not id in own).map(func(id: String) -> String: return ITEMS[id][4]); var places := []
 	for p: String in hint:
 		if not p in places: places.append(p)
-	if places: h._txt(o, h._small, Vector2(x, r.position.y + 620), "더 얻을 수 있는 곳: " + ", ".join(places), 20, Color("#a8dcf0"))
-	h._txt(o, h._small, r.position + Vector2(44, 672), "A · D 종류     W · S 고르기     E 입기     C 닫기", 20, Color("#c9b898"))
+	if places:
+		var tip := "더 얻을 수 있는 곳: " + ", ".join(places)
+		while places.size() > 1 and h._small.get_string_size(tip, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x > 700.0: places.pop_back(); tip = "더 얻을 수 있는 곳: %s 등" % ", ".join(places)
+		h._txt(o, h._small, Vector2(x, r.position.y + 620), tip, 20, Color("#a8dcf0"))
+	h._txt(o, h._small, r.position + Vector2(44, 718), "A · D 종류     W · S 고르기     E 입기     C 닫기", 20, Color("#c9b898"))
 
 func _row(h: Hud, q: Rect2, id: String, i: int, tag: String) -> void:
 	var o := h._over; _rows.append(q); o.draw_rect(q, Color(1, 0.85, 0.5, 0.2) if i == pick else Color(0, 0, 0, 0.2)); var real := ITEMS.has(id)

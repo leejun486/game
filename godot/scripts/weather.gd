@@ -65,27 +65,29 @@ func tick(dt: float) -> void:
 		_thunder -= dt
 		if _thunder <= 0.0: g.sfx.play("thunder")
 	# 땅과 못에 튀는 빗방울
-	for i in int(rain * 90.0 * dt + randf()) if not g.deep.inside() else 0:
+	for i in int(rain * 90.0 * dt + randf()) if not g.here() else 0:
 		var x := g.pos.x + randf_range(-11, 11); var z := g.pos.z + randf_range(-13, 7); var y := maxf(g.world.floor_y(x, z), World.POND.y + 0.02); g.fx.burst(Vector3(x, y + 0.03, z), 2, "#d8ecff", {"up": 1.3, "spd": 0.6, "size": 0.035, "life": 0.3})
 	var day := 1.0 - g.night; var near_fire := 0.0
 	for f in g.world.fires: near_fire = maxf(near_fire, 1.0 - clampf((f.distance_to(g.hero.position) - 2.0) / 9.0, 0.0, 1.0))
 	var near_water := 1.0 - clampf((Vector2(g.pos.x - World.POND.x, g.pos.z - World.POND.z).length() - 9.0) / 8.0, 0.0, 1.0); var calm := 1.0 - maxf(rain, snow)
 	g.sfx.want = {"rain": rain, "wind": clampf(wind * 0.9 + 0.08, 0.0, 1.0), "birds": day * calm * (1.0 - mix.w) * (1.0 - fog * 0.7), "crickets": g.night * calm * (mix.y + mix.z + mix.x * 0.4), "fire": near_fire, "water": near_water * 0.5, "boil": 1.0 if g.craft.mode in ["menu", "cook", "done"] else 0.0}
-	if g.deep.inside(): g.sfx.want = {"water": 0.6, "wind": 0.06, "fire": near_fire}
+	if g.here(): g.sfx.want = g.here().sounds(near_fire)
 
 func _apply(dt: float) -> void:
 	var w: Array = KINDS[kind]; var s := dt * 0.3; cloud = move_toward(cloud, w[1], s); rain = move_toward(rain, w[2], s); snow = move_toward(snow, w[3], s); fog = move_toward(fog, w[4], s); wind = move_toward(wind, w[5], s)
 	wet = move_toward(wet, 1.0 if rain > 0.3 else 0.0, dt * (0.12 if rain > 0.3 else 0.02)); cover = move_toward(cover, 1.0 if snow > 0.2 else 0.65 if season() == 3 else 0.0, dt * (0.05 if season() == 3 else 0.12))
 	var to := Vector4.ZERO; to[season()] = 1.0
 	for i in 4: mix[i] = move_toward(mix[i], to[i], s)
-	RenderingServer.global_shader_parameter_set("season", mix if not g.deep.inside() else Vector4(1, 0, 0, 0)); RenderingServer.global_shader_parameter_set("sky", Vector4(wet, cover, wind, g.night) if not g.deep.inside() else Vector4.ZERO)
+	RenderingServer.global_shader_parameter_set("season", mix if not g.here() else Vector4(1, 0, 0, 0)); RenderingServer.global_shader_parameter_set("sky", Vector4(wet, cover, wind, g.night) if not g.here() else Vector4(0, 0, 0.15, 0))
+	var wood := g.grove.inside()
 	var c := Vector3(g.pos.x - sin(g.cam_yaw) * 2.0, g.world.height(g.pos.x, g.pos.z) + 5.0, g.pos.z - cos(g.cam_yaw) * 2.0); var t := minf(dt, 0.1); var light := lerpf(0.9, 0.32, g.night)
 	var fall := [Vector3(-wind * 5.0, -19.0, wind * 1.5), Vector3(-0.5 - wind * 6.0, -1.5 - wind * 1.6, 0.4 + wind * 2.0), Vector3(-0.6 - wind * 4.5, -0.9, 0.3 + wind)]
 	for i in 3: _off[i] += fall[i] * t
 	var drift := clampf(mix.x * 0.6 + mix.z * 0.6, 0.0, 1.0) * (0.35 + wind * 0.9) * (1.0 - rain); var amounts := [rain, snow, drift]; var k := 0
 	for m: ShaderMaterial in [_drops, _flakes, _petals]:
-		m.set_shader_parameter("center", c); m.set_shader_parameter("off", _off[k]); m.set_shader_parameter("amount", amounts[k]); m.set_shader_parameter("bright", light); _nodes[k].visible = amounts[k] > 0.005 and not g.deep.inside(); k += 1
-	_drops.set_shader_parameter("streak", fall[0]); _petals.set_shader_parameter("tone_a", Color("#ffc4dc").lerp(Color("#e8742c"), mix.z)); _petals.set_shader_parameter("tone_b", Color("#fff0f6").lerp(Color("#f0b83a"), mix.z))
+		m.set_shader_parameter("center", c); m.set_shader_parameter("off", _off[k]); m.set_shader_parameter("amount", amounts[k]); m.set_shader_parameter("bright", light); _nodes[k].visible = amounts[k] > 0.005 and not g.here(); k += 1
+	if wood: _petals.set_shader_parameter("amount", 0.55); _petals.set_shader_parameter("bright", 0.8); _nodes[2].visible = true
+	_drops.set_shader_parameter("streak", fall[0]); _petals.set_shader_parameter("tone_a", Color("#ffc4dc").lerp(Color("#e8742c"), 1.0 if wood else mix.z)); _petals.set_shader_parameter("tone_b", Color("#fff0f6").lerp(Color("#f0b83a") if not wood else Color("#e04858"), 1.0 if wood else mix.z))
 
 ## 하늘빛에 구름, 안개, 눈, 번개를 덧입힌다
 func tint(env: Environment, sun: DirectionalLight3D) -> void:

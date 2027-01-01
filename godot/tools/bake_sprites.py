@@ -26,6 +26,8 @@ MAT = {
     'mane': ramp('1c2a3c', '33475c', '566e84', '8ca4b4'), 'horn': ramp('6c5434', 'a08250', 'd0b47c', 'f4e4b4'), 'wind': ramp('38b8b0', '70e4d4', 'b0fff0', 'ffffff'),
     'drop': ramp('1c4c94', '3488cc', '6cc8f0', 'dcfaff'), 'frog': ramp('1a4a3c', '2f8048', '68b850', 'bcec78'), 'bat': ramp('241838', '443062', '6e4e92', 'a684c0'), 'web': ramp('3a1a3c', '6a2c50', '98486c', 'c87890'),
     'shell': ramp('24383c', '3e5c58', '668878', 'a0b89c'), 'skinT': ramp('2c4440', '4c6c5c', '7c9a78', 'b4c89c'), 'slab': ramp('44505c', '6a7a84', '98a8a8', 'ccd4c8'),
+    'burr': ramp('3c1c20', '74382c', 'b06238', 'e6a058'), 'capP': ramp('2c1450', '5a2c94', '9a58d0', 'dca8fa'), 'stemP': ramp('5c4a78', '9080ac', 'c8b8dc', 'f4ecff'), 'wisp': ramp('b8301c', 'f4702c', 'ffb040', 'fff0a0'),
+    'bark': ramp('2a1a24', '4c3030', '785040', 'a87c58'), 'barkL': ramp('5a3c30', '8c6444', 'c0945c', 'ecc88c'), 'maple': ramp('5c1438', 'a42c4c', 'e0584c', 'ffa060'), 'mapleB': ramp('7c2030', 'c84838', 'f49044', 'ffd070'),
     'glow': ramp('e08a20', 'ffc040', 'ffe070', 'fff4b0'), 'tusk': ramp('a89878', 'd8caa4', 'f6ecd0', 'ffffff'),
 }
 
@@ -267,6 +269,68 @@ def turtle(pose):
                 k = l * s * ph; u = re * 0.75 if zz > 0 else 0; P += [cap(q(s * 0.72, 0.6 + b, zz), (s * 0.92, 0.2 + max(0, k) * 0.15 + u, zz + k * 0.2 + 0.04), 0.27, 0.23, 'skinT'), ell((s * 0.94, 0.12 + max(0, k) * 0.15 + u, zz + k * 0.2 + 0.1), (0.25, 0.12, 0.28), 'slab')]
         P.append(cap(q(0, 0.5 + b, -1.1), (0, 0.3 + b, -1.45), 0.14, 0.03, 'skinT'))
     return P
+def burr(pose):
+    """밤송이: 가시를 세운 고슴도치. curl이면 공처럼 말린다"""
+    b, l, c, sp = pose.get('bob', 0), pose.get('leg', 0), pose.get('curl', 0), pose.get('spin', 0); y0 = 0.38 + b; P = [ell((0, y0, -0.04), (0.33, 0.31, 0.36), 'burr')]; R = rotx(sp)
+    for i in range(64):
+        y = 1 - 2 * (i + .5) / 64; a = i * 2.39996; h = math.sqrt(1 - y * y); n = R @ V(math.cos(a) * h, y, math.sin(a) * h)
+        if not c and (n[2] > 0.45 or n[1] < -0.45): continue
+        q = V(0, y0, -0.04) + n * V(0.3, 0.28, 0.33); P.append(cap(q, q + n * 0.2 + (V(0, 0.02, -0.05) if not c else 0), 0.05, 0.008, 'bark' if i % 3 else 'barkL'))
+    if not c:
+        P += [ell((0, y0 - 0.05, 0.24), (0.22, 0.2, 0.17), 'linen'), cap((0, y0 - 0.08, 0.36), (0, y0 - 0.05, 0.5), 0.08, 0.035, 'linen'), ell((0, y0 - 0.04, 0.53), (0.04, 0.035, 0.035), 'eye')]
+        for s in (-1, 1): P += [ell((s * 0.1, y0 + 0.02, 0.385), (0.035, 0.05, 0.03), 'eye'), ell((s * 0.1 - 0.01, y0 + 0.04, 0.41), (0.012, 0.014, 0.01), 'glint'), ell((s * 0.17, y0 + 0.14, 0.22), (0.07, 0.08, 0.04), 'burr'), ell((s * 0.16, 0.06, 0.2 + l * s * 0.1), (0.075, 0.06, 0.1), 'burr'), ell((s * 0.17, 0.06, -0.16 - l * s * 0.1), (0.075, 0.06, 0.1), 'burr')]
+    return P
+
+def spore(pose):
+    """포자갓: 갓을 부풀렸다가 포자를 뿜는 보랏빛 버섯"""
+    b, q, f = pose.get('bob', 0), pose.get('sq', 1), pose.get('puff', 0); l = pose.get('leg', 0); w = 1 + f * 0.16; P = []
+    for s in (-1, 1): P.append(ell((s * 0.14, 0.07 + max(0, l * s) * 0.07, 0.03 + l * s * 0.1), (0.12, 0.08, 0.14), 'stemP'))
+    P += [cap((0, 0.2 + b, 0), (0, 0.55 * q + b, 0), 0.24, 0.17, 'stemP')]; c = V(0, 0.74 * q + b, 0)
+    P += [ell(c, (0.52 * w, 0.14, 0.52 * w), 'capP'), ell(c + V(0, 0.13 * q, 0), (0.43 * w, 0.27 * q * (1 + f * 0.25), 0.43 * w), 'capP'), cap(c + V(0, 0.3 * q, 0), c + V(0.07, 0.52 * q, -0.03), 0.16, 0.05, 'capP')]
+    for s in (-1, 1): P += [ell((s * 0.085, 0.4 * q + b, 0.2), (0.04, 0.03 if not f else 0.012, 0.03), 'glow'), cap((s * 0.13, 0.48 * q + b, 0.19), (s * 0.04, 0.445 * q + b, 0.215), 0.018, 0.018, 'eye')]
+    for i in range(7): a = i * 0.9 + 0.3; P.append(ell(c + V(math.sin(a) * 0.4 * w, 0.1 + 0.05 * (i % 2), math.cos(a) * 0.4 * w), (0.075, 0.07, 0.075), 'wind'))
+    for i in range(9): a = i * math.tau / 9; P.append(cap(c + V(math.sin(a) * 0.46 * w, -0.06, math.cos(a) * 0.46 * w), c + V(math.sin(a) * 0.47 * w, -0.17 - 0.05 * (i % 2), math.cos(a) * 0.47 * w), 0.04, 0.02, 'capP'))
+    return P
+
+def wisp(pose):
+    """등불 도깨비: 잎으로 엮은 등 안에 든 불꽃"""
+    b, t, f = pose.get('bob', 0), pose.get('sway', 0), pose.get('flare', 0); y = 0.55 + b; k = 1 + f * 0.25; P = [ell((0, y, 0), (0.25 * k, 0.26 * k, 0.24 * k), 'wisp'), cap((0, y + 0.12, 0), (t * 0.14, y + 0.52 * k, -0.05), 0.19 * k, 0.03, 'wisp'), cap((0.12, y + 0.1, 0), (0.2 + t * 0.1, y + 0.36 * k, 0), 0.1, 0.02, 'wisp'), cap((-0.12, y + 0.1, 0), (-0.22 + t * 0.1, y + 0.32 * k, 0), 0.1, 0.02, 'wisp')]
+    for s in (-1, 1): P += [ell((s * 0.09, y + 0.03, 0.225 * k), (0.036, 0.06, 0.03), 'eye'), ell((s * 0.15, y - 0.05, 0.2 * k), (0.035, 0.02, 0.02), 'maple')]
+    P += [ell((0, y - 0.07, 0.235 * k), (0.04 + 0.03 * f, 0.018 + 0.04 * f, 0.02), 'eye')]
+    for i in range(6): a = i * math.tau / 6 + 0.5; P.append(cap((math.sin(a) * 0.07, y - 0.36, math.cos(a) * 0.07), (math.sin(a) * 0.3, y - 0.1 - 0.03 * (i % 2), math.cos(a) * 0.3), 0.09, 0.03, 'leafC' if i % 2 else 'leafB'))
+    P += [cap((0, y - 0.38, 0), (t * -0.1, y - 0.56, -0.04), 0.035, 0.015, 'leafB')]
+    return P
+
+def stump(pose):
+    """그루터기 정령: 두 팔을 땅에 꽂아 뿌리를 솟게 한다"""
+    b, l, up, dn = (pose.get(k, 0) for k in ('bob', 'leg', 'up', 'down')); y = b - dn * 0.14; P = []
+    for s in (-1, 1): P += [cap((s * 0.17, 0.4 + y, 0), (s * 0.22, 0.1 + max(0, l * s) * 0.1, l * s * 0.14), 0.13, 0.12, 'bark'), ell((s * 0.24, 0.07 + max(0, l * s) * 0.1, l * s * 0.14 + 0.06), (0.16, 0.07, 0.19), 'bark')]
+    P += [cap((0, 0.42 + y, 0), (0, 1.0 + y, 0), 0.38, 0.35, 'bark'), ell((0, 1.3 + y, 0), (0.33, 0.035, 0.33), 'barkL'), ell((0, 1.325 + y, 0), (0.19, 0.03, 0.19), 'straw'), ell((0, 1.34 + y, 0), (0.08, 0.03, 0.08), 'barkL')]
+    for i in range(8): a = i * math.tau / 8 + 0.2; P.append(cap((math.sin(a) * 0.37, 0.36 + y, math.cos(a) * 0.37), (math.sin(a) * 0.35, 1.18 + 0.12 * (i % 3 == 0) + y, math.cos(a) * 0.35), 0.06, 0.05, 'bark'))
+    for s in (-1, 1): P += [ell((s * 0.15, 0.93 + y, 0.37), (0.085, 0.1, 0.05), 'eye'), ell((s * 0.15, 0.92 + y, 0.405), (0.045, 0.05, 0.03), 'glow')]
+    P += [ell((0, 0.68 + y, 0.39), (0.14, 0.05 + 0.04 * up, 0.04), 'eye'), ell((-0.2, 1.3 + y, -0.08), (0.2, 0.07, 0.17), 'moss'), cap((0.18, 1.3 + y, 0.05), (0.26, 1.62 + y, 0.05), 0.035, 0.025, 'leafB'), ell((0.38, 1.66 + y, 0.05), (0.13, 0.05, 0.08), 'leafC'), ell((0.17, 1.7 + y, 0.05), (0.11, 0.05, 0.07), 'leafC'), ell((-0.36, 0.72 + y, 0.16), (0.1, 0.05, 0.1), 'cap'), ell((-0.37, 0.56 + y, 0.13), (0.08, 0.04, 0.08), 'cap')]
+    for s in (-1, 1):
+        a = V(s * 0.36, 0.86 + y, 0.05); e = a + V(s * 0.24, -0.1 + up * 0.42 - dn * 0.12, 0.08 + dn * 0.12); h = e + V(s * 0.03, -0.26 + up * 0.62 - dn * 0.16, 0.1 + dn * 0.05)
+        P += [cap(a, e, 0.09, 0.08, 'bark'), cap(e, h, 0.08, 0.07, 'bark')] + [cap(h, h + V(s * 0.06 + k * 0.08, -0.16 + up * 0.3, 0.06), 0.04, 0.015, 'barkL') for k in (-1, 0, 1)]
+    return P
+
+def treant(pose):
+    """뿌리의 주인 천년고목: sink만큼 땅으로 파고들고 up만큼 가지 팔을 든다"""
+    b, t, up, dn, sk = (pose.get(k, 0) for k in ('bob', 'sway', 'up', 'down', 'sink')); P = []; y = b - sk * 2.5; x = t * 0.07
+    for i in range(9):
+        a = i * math.tau / 9 + 0.35; r = 1.12 + 0.18 * (i % 2); w = math.sin(t * 2 + i) * 0.07
+        P += [cap((math.sin(a) * 0.45, 0.62 + y, math.cos(a) * 0.4), (math.sin(a + w) * 0.9, 0.17 + y * 0.6, math.cos(a + w) * 0.85), 0.24, 0.16, 'bark'), cap((math.sin(a + w) * 0.9, 0.17 + y * 0.6, math.cos(a + w) * 0.85), (math.sin(a + w * 2) * r * 1.15, 0.03 + y * 0.6, math.cos(a + w * 2) * r), 0.16, 0.05, 'bark')]
+    P += [cap((0, 0.45 + y, 0), (x, 1.5 + y, 0), 0.62, 0.5, 'bark'), cap((x, 1.5 + y, 0), (x * 1.6, 2.2 + y, -0.05), 0.52, 0.42, 'bark')]
+    for i in range(10): a = i * math.tau / 10; P.append(cap((math.sin(a) * 0.62, 0.5 + y, math.cos(a) * 0.6), (math.sin(a + 0.2) * 0.47 + x, 1.9 + 0.2 * (i % 2) + y, math.cos(a + 0.2) * 0.45), 0.09, 0.07, 'bark' if i % 3 else 'barkL'))
+    for s in (-1, 1): P += [ell((s * 0.24 + x, 1.66 + y, 0.47), (0.15, 0.12, 0.08), 'eye'), ell((s * 0.23 + x, 1.65 + y, 0.535), (0.08, 0.065, 0.04), 'glow'), cap((s * 0.42 + x, 1.9 + y, 0.45), (s * 0.1 + x, 1.78 + y, 0.56), 0.085, 0.06, 'barkL')]
+    P += [cap((x, 1.6 + y, 0.5), (x, 1.36 + y, 0.68), 0.09, 0.11, 'barkL'), ell((x, 1.12 + y, 0.56), (0.24, 0.07 + 0.08 * up, 0.08), 'eye')]
+    for k in range(7): P.append(cap(((k - 3) * 0.11 + x, 1.06 + y - abs(k - 3) * -0.03, 0.56), ((k - 3) * 0.12 + x, 0.62 + y + abs(k - 3) * 0.1, 0.63), 0.08, 0.02, 'moss'))
+    for s in (-1, 1):
+        a = V(s * 0.45 + x, 1.75 + y, 0); e = a + V(s * 0.62, 0.02 + up * 0.55 - dn * 0.3, 0.18 + dn * 0.2); h = e + V(s * (0.28 - dn * 0.2), -0.45 + up * 1.15 - dn * 0.35, 0.2 + dn * 0.25)
+        P += [cap(a, e, 0.2, 0.16, 'bark'), cap(e, h, 0.16, 0.14, 'bark'), ell(e + V(0, 0.14, 0), (0.26, 0.14, 0.24), 'mapleB'), ell(a + V(s * 0.1, 0.2, 0), (0.25, 0.12, 0.25), 'moss')] + [cap(h, h + V(s * 0.05 + k * 0.15, -0.26 + up * 0.5, 0.1 + abs(k) * -0.04), 0.075, 0.02, 'barkL') for k in (-1, 0, 1)]
+    for cx, cy, cz, r, m in [(0, 2.85, -0.1, 0.72, 'maple'), (-0.68, 2.6, 0, 0.52, 'maple'), (0.7, 2.62, -0.05, 0.54, 'mapleB'), (0.25, 3.2, -0.05, 0.5, 'mapleB'), (-0.35, 3.1, 0.05, 0.48, 'maple'), (0.1, 2.62, 0.42, 0.42, 'mapleB'), (-0.35, 2.5, -0.5, 0.5, 'maple'), (0.42, 2.55, -0.5, 0.48, 'maple')]: P.append(ell((cx + x * 2, cy + y + t * 0.02, cz), (r, r * 0.72, r * 0.9), m))
+    for cx, cy, cz in [(-0.5, 2.5, 0.48), (0.55, 2.45, 0.45), (0.02, 2.95, 0.6)]: P.append(ell((cx + x * 2, cy + y, cz), (0.09, 0.11, 0.09), 'glow'))
+    return P
 def dog(pose):
     b, l = pose.get('bob', 0), pose.get('leg', 0); P = []; w = pose.get('wag', 0)
     for x in (-1, 1):
@@ -332,6 +396,11 @@ JOBS = {
     'bat': (bat, [dict(flap=f, bob=h) for f, h in ((0.9, 0), (-0.7, 0.06), (1, 0), (0.1, 0.03), (-1, 0.07), (0.1, 0.03))] + [dict(flap=1.3, bob=0.1), dict(flap=-0.5, lean=2)], 64, 48, 0.033),
     'golem': (golem, [dict(), dict(bob=-0.02)] + [dict(leg=math.sin(i / 4 * math.tau + .4), bob=abs(math.cos(i / 4 * math.tau)) * 0.04) for i in range(4)] + [dict(up=1, bob=0.03), dict(slam=1)], 80, 80, 0.036),
     'turtle': (turtle, [dict(), dict(bob=-0.03)] + [dict(leg=math.sin(i / 4 * math.tau + .4), bob=abs(math.cos(i / 4 * math.tau)) * 0.05) for i in range(4)] + [dict([('in', 1)]), dict([('in', 1), ('bob', 0.06)]), dict(rear=1), dict(slam=1)], 112, 96, 0.036),
+    'burr': (burr, [dict(), dict(bob=-0.02)] + [dict(leg=math.sin(i / 4 * math.tau + .4), bob=abs(math.cos(i / 4 * math.tau)) * 0.05) for i in range(4)] + [dict(curl=1, spin=0), dict(curl=1, spin=0.25, bob=0.05)], 48, 48, 0.033),
+    'spore': (spore, [dict(), dict(sq=0.95)] + [dict(leg=math.sin(i / 4 * math.tau), bob=abs(math.sin(i / 4 * math.tau)) * 0.07) for i in range(4)] + [dict(puff=1, sq=1.06), dict(sq=0.76)], 48, 48, 0.033),
+    'wisp': (wisp, [dict(sway=-1), dict(sway=1, bob=0.03)] + [dict(sway=q, bob=h) for q, h in ((-1, 0), (0, 0.03), (1, 0.05), (0, 0.02))] + [dict(flare=1, bob=0.06), dict(flare=0.5, sway=-1)], 48, 48, 0.03),
+    'stump': (stump, [dict(), dict(bob=-0.02)] + [dict(leg=math.sin(i / 4 * math.tau + .4), bob=abs(math.cos(i / 4 * math.tau)) * 0.04) for i in range(4)] + [dict(up=1), dict(down=1)], 64, 64, 0.034),
+    'treant': (treant, [dict(), dict(bob=-0.03)] + [dict(sway=q) for q in (-1, 0, 1, 0)] + [dict(sink=0.25, up=0.6), dict(sink=0.62, up=1), dict(up=1), dict(down=1)], 112, 112, 0.036),
     'boar': (boar, [dict(), dict(bob=-0.025)] + [dict(leg=math.sin(i / 4 * math.tau + 0.4), bob=abs(math.cos(i / 4 * math.tau)) * 0.05) for i in range(4)] + [dict(lean=-1.6, bob=-0.06), dict(lean=2, bob=0.04)], 72, 64, 0.033),
 }
 def one(a):
