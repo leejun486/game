@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>솔바람 언덕</title>
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="float"></div>
+<div id="hud">
+  <section id="status">
+    <div id="portrait"><img id="face" alt=""><b id="lv">1</b></div>
+    <div class="bars">
+      <div class="bar hp"><i id="hpFill"></i><span><b id="hp"></b>/<em id="hpMax"></em></span></div>
+      <div class="row"><div class="bar mp"><i id="mpFill"></i><span><b id="mp"></b>/<em id="mpMax"></em></span></div><div id="gold">0</div></div>
+      <div id="xp"><i id="xpFill"></i></div>
+    </div>
+  </section>
+  <section id="quest"><h2 id="qTitle"></h2><p id="qWhere"></p><p id="qDesc"></p></section>
+  <section id="mapBox">
+    <canvas id="map" width="220" height="220"></canvas><u class="n">N</u><u class="e">E</u><u class="s">S</u><u class="w">W</u>
+    <div id="clock"><span id="sky"></span><b id="time"></b><small id="day"></small></div>
+    <div id="region"></div>
+  </section>
+  <section id="skills"></section>
+  <div id="hint">F1 조작 안내</div>
+  <div id="prompt"></div>
+  <div id="toast"></div>
+  <div id="talk"><b id="talkName"></b><p id="talkText"></p><small>E · 클릭으로 계속</small></div>
+  <div id="stick"><i></i></div>
+</div>
+<div id="help"><div class="panel">
+  <h2>조작 안내</h2>
+  <dl><dt>W A S D</dt><dd>이동</dd><dt>Shift</dt><dd>구르기</dd><dt>왼쪽 클릭</dt><dd>활쏘기 (누르고 있으면 연사)</dd><dt>Space</dt><dd>가까운 적 쏘기</dd><dt>Q · R · T</dt><dd>세 갈래 화살 · 불화살 · 화살비</dd><dt>E</dt><dd>말 걸기, 표식석 읽기</dd><dt>오른쪽 드래그 · 휠</dt><dd>시점 회전 · 확대</dd></dl>
+  <button id="helpClose">닫기</button>
+</div></div>
+<div id="title"><h1>솔바람 언덕</h1><p>바람이 멎은 언덕에서, 표식석이 다시 노래하기를</p><button id="start">모험 시작</button><small>WASD 이동 · 클릭 공격 · F1 조작 안내</small></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
