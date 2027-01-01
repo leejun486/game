@@ -16,7 +16,7 @@ void vertex() {
 	}
 	fld = field_at(root.xz); vec4 fb = field_by(root.xz); float still = 1.0 - smoothstep(0.15, 0.4, fld.b); // 얼면 멈춘다
 	VERTEX = mix(VERTEX, root, max(smoothstep(0.2, 0.75, fld.a + (h31(floor(root * 11.0)) - 0.5) * 0.3) * 0.86, smoothstep(0.3, 0.6, fb.b)));
-	vec2 flow = (fb.rg - 0.5) * 2.0; float drag = min(1.0, length(flow) * 1.3) * smoothstep(0.05, 0.3, fld.g); // 물살에 눕는다
+	vec2 flow = (fb.rg - 0.5) * 2.0; float drag = min(1.0, length(flow) * 1.3) * max(smoothstep(0.05, 0.3, fld.g), 0.8 * smoothstep(0.12, 0.45, length(flow))); // 물살과 센 바람에 눕는다
 	VERTEX.xz += flow * up * drag * 0.75; VERTEX.y -= up * (VERTEX.y - root.y) * drag * 0.62;
 	VERTEX.y -= (VERTEX.y - root.y) * smoothstep(0.35, 0.8, fld.g) * 0.6 * (1.0 - smoothstep(0.1, 0.4, fld.b)); // 물에 잠긴다
 	VERTEX.xz += up * still * fld.r * 0.12 * vec2(sin(TIME * 9.0 + root.x * 5.0), cos(TIME * 8.0 + root.z * 5.0));

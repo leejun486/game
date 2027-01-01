@@ -65,6 +65,7 @@ func _run() -> void:
 	if only.begins_with("deep"): await _deep_shots(); get_tree().quit(); return
 	if only == "spell": _spells(); get_tree().quit(1 if failed > 0 else 0); return
 	if only == "magic": await _magic_shots(); get_tree().quit(); return
+	if only.begins_with("arts"): await _arts_shots(int(only.substr(4))); get_tree().quit(); return
 	if only == "favors": await _favor_shots(); get_tree().quit(); return
 	if only == "gear": await _gear_shots(); get_tree().quit(); return
 	if only == "pick":
@@ -239,7 +240,7 @@ func _mouse_pick() -> void:
 
 ## 캐릭터 한 명: 평타와 기술 셋이 적을 맞히는지, 회복 없이 보스를 이기는지 본다
 func _hero(i: int) -> void:
-	tap(KEY_ENTER); g.pick = i; tap(KEY_ENTER); var h := g.kit(); print("── %s" % h.name); check("고른 캐릭터로 시작", g.started and g.who == i and g.hp == g.max_hp() and g.hero._cells.x == 16)
+	tap(KEY_ENTER); g.pick = i; tap(KEY_ENTER); var h := g.kit(); print("── %s" % h.name); check("고른 캐릭터로 시작", g.started and g.who == i and g.hp == g.max_hp() and g.hero.columns() >= 16)
 	g.step = 5; var foe: Dictionary = g.mobs.filter(func(e: Dictionary) -> bool: return e.kind == "boar")[0]; var spot := Vector3(2.6, 0, 2.2); var far: float = minf(h.reach - 0.3, 5.0) + foe.d.r
 	for k: String in ["a", "q", "r", "t"]:
 		for e in g.mobs: e.p = Vector3(-50, 0, -50); e.home = Vector2(-50, -50); e.state = "idle"; e.goal = null; e.wait = 99.0
@@ -251,7 +252,7 @@ func _hero(i: int) -> void:
 			foe.state = "idle"; foe.wait = 99.0; foe.goal = null; foe.k = Vector3.ZERO; foe.p = spot; ticks(1)
 			if dir != "" and n == {"a": 1, "q": 6, "r": 9, "t": 22}[k]: await shot("h%d_%s" % [i, k])
 		var did: float = (9999.0 - foe.hp) / g.power(); var name: String = "공격" if k == "a" else h[k].name; var helped: bool = k == "r" and (i == 6 or i == 5 or i == 7)
-		check("%s: 위력 %.1f%s" % [name, did, ", 체력 +%d" % (g.hp - hp0) if helped else ""], (did > 0.5 and did < 12.0 or helped) and (k == "a" or g.mp < mp0 + 9.0) and absf(g.hero.mesh.center_offset.y - ((h.cell * 0.5 - 5.0) * 0.036 + 0.05)) < 0.01)
+		check("%s: 위력 %.1f%s" % [name, did, ", 체력 +%d" % (g.hp - hp0) if helped else ""], (did > 0.5 and did < 12.0 or helped) and (k == "a" or g.mp < mp0 + 9.0) and absf(g.hero.mesh.center_offset.y - g.hero._base()) < 0.01)
 		if k == "r":
 			if i == 5 or i == 7: check("체력 회복", g.hp > hp0 + g.max_hp() * 0.14)
 			if i == 7: check("공격력 오름", g.arts.boost > 0.0)
@@ -592,6 +593,22 @@ func _magic_shots() -> void:
 	if "--marks" in OS.get_cmdline_user_args(): return
 	g.hour = 21.5; _yard(51, 33); _cast("fire"); ticks(70); await shot("g_night"); _yard(50, 34); _cast("water", true); ticks(30); _cast("bolt"); ticks(4); await shot("g_night2"); g.hour = 10.5
 	_yard(46, 31); g.weather.rain = 1.0; _cast("water"); ticks(40); _cast("bolt"); ticks(4); await shot("g_rain"); g.weather.rain = 0.0
+
+## 기술을 시간 순서대로 찍는다. 0~7은 캐릭터의 평타와 기술 셋, 8~10은 원소 마법을 둘씩
+const WHEN := {"a": [1, 3, 6], "q": [2, 7, 13], "r": [3, 12, 20], "t": [8, 24, 46]}
+func _arts_shots(i: int) -> void:
+	g.start(); g.step = 8; g.lv = 9; g.weather.set_process(false); g.hour = 10.5; g.cam_dist = 13.0; g.cam_yaw = 0.0
+	if i < 8: g.become(i)
+	for k: String in (["a", "q", "r", "t"] if i < 8 else [Magic.KINDS[i * 2 - 16], Magic.KINDS[i * 2 - 15], Magic.KINDS[i * 2 - 16] + "+", Magic.KINDS[i * 2 - 15] + "+"]):
+		_yard(50, 34); g.arts.clear(); g.fx._p.clear(); ticks(30); g._mouse_used = false; var near: float = 3.0 if i < 8 and g.kit().reach < 5.0 or i < 8 and k == "r" and i in [5, 6, 7] else 5.0
+		for j in 6: var e := _moss(j); e.p = Vector3(50 + [0.0, -1.5, 1.6, 40, 41, 42][j], 0, 34 - near - [0.0, 0.5, 0.7, 30, 30, 30][j]); e.home = Vector2(e.p.x, e.p.z)
+		g.face = PI; g.hp = g.max_hp() * 0.5; for c: String in g.cds: g.cds[c] = 0.0
+		ticks(1)
+		if k == "a": g.attack(true)
+		elif i < 8: g.skill(k)
+		else: _cast(k.trim_suffix("+"), k.ends_with("+"))
+		var n := 0; var at := 0; g.hud._toast_t = 0.0
+		for w: int in (WHEN[k] if i < 8 else [5, 18, 40] if not k.ends_with("+") else [12, 30, 52]): ticks(w - at); at = w; await shot("s%d_%s_%d" % [i, k, n]); n += 1
 
 func _moss(i: int) -> Dictionary: return g.mobs.filter(func(e: Dictionary) -> bool: return e.kind == "moss")[i]
 func _put(i: int, x: float, z: float) -> Dictionary: # 하나만 세워 두고 나머지는 멀리 치운다

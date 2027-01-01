@@ -71,9 +71,9 @@ var talk_name := ""; var talk_lines: Array = []; var talk_ask := false; var help
 var mobs: Array[Dictionary] = []
 var autotest := false; var _chests: Array = []
 
-var world: World; var hud: Hud; var fx: Fx; var sfx: Sfx; var hero: Actor; var folk: Folk; var favors: Favors; var boss: Boss; var turtle: Boss; var treant: Boss; var deep: Deep; var grove: Grove; var foes: Foes; var craft := Craft.new(); var arts := Heroes.new(); var gear := Gear.new(self); var weather := Weather.new(); var music: Music; var cam: Camera3D; var sun: DirectionalLight3D; var env: Environment; var attr: CameraAttributesPractical; var grade: ShaderMaterial
+var world: World; var hud: Hud; var fx: Fx; var vfx := Vfx.new(); var stop := 0.0; var sfx: Sfx; var hero: Actor; var folk: Folk; var favors: Favors; var boss: Boss; var turtle: Boss; var treant: Boss; var deep: Deep; var grove: Grove; var foes: Foes; var craft := Craft.new(); var arts := Heroes.new(); var gear := Gear.new(self); var weather := Weather.new(); var music: Music; var cam: Camera3D; var sun: DirectionalLight3D; var env: Environment; var attr: CameraAttributesPractical; var grade: ShaderMaterial
 var _look := Vector3.INF; var _speed := 0.0; var _shoot := 0.0; var _dash := 0.0; var _dir := Vector3.ZERO; var _hurt := 0.0; var _shake := 0.0; var _time := 0.0; var _walk := 0.0; var _save_t := 0.0; var _mote := 0.0; var _fire := 0.0; var _drag := false; var _mouse_used := false; var _talk_done := Callable()
-var _shots: Array[Dictionary] = []; var _rains: Array[Dictionary] = []; var _falling: Array[MeshInstance3D] = []; var _arrow: ArrayMesh; var _arrow_mat: StandardMaterial3D; var _fire_mat: StandardMaterial3D
+var _shots: Array[Dictionary] = []; var _rains: Array[Dictionary] = []; var _falling: Array[Dictionary] = []; var _arrow: ArrayMesh; var _arrow_mat: StandardMaterial3D;
 
 var _high := 0.0
 var field := Field.new(); var magic := Magic.new() # 땅의 상태와 원소 마법
@@ -108,7 +108,7 @@ func _ready() -> void:
 	if light: _ease()
 	deep = world.deep; deep.g = self; deep.chests = _chests; deep.plan(); grove = world.grove; grove.g = self; grove.chests = deep.chests; grove.plan(); add_child(world); world.build(); world.add_child(deep); deep.build(self); world.add_child(grove); grove.build(self); foes = Foes.new(self)
 	_mark("소리"); fx = Fx.new(); add_child(fx); sfx = Sfx.new(); add_child(sfx)
-	_mark("주인공"); hero = Actor.new(); add_child(hero); add_child(arts); arts.g = self; add_child(field); field.setup(self); add_child(magic); magic.setup(self); become(who)
+	_mark("주인공"); hero = Actor.new(); add_child(hero); add_child(vfx); add_child(arts); arts.g = self; add_child(field); field.setup(self); add_child(magic); magic.setup(self); vfx.setup(self); become(who)
 	_mark("마을"); favors = Favors.new(); folk = Folk.new(); add_child(folk); folk.setup(self); add_child(favors); favors.setup(self); add_child(craft); craft.setup(self); add_child(weather); weather.setup(self); music = Music.new(); add_child(music)
 	for kind: String in SPAWNS:
 		for p: Vector2 in SPAWNS[kind]: _spawn(kind, p)
@@ -118,7 +118,7 @@ func _ready() -> void:
 	for kind: String in Grove.SPAWNS:
 		for p: Vector2 in Grove.SPAWNS[kind]: _spawn(kind, p)
 	_arrow = _make_arrow()
-	_arrow_mat = StandardMaterial3D.new(); _arrow_mat.vertex_color_use_as_albedo = true; _fire_mat = StandardMaterial3D.new(); _fire_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; _fire_mat.albedo_color = Color(4.0, 1.3, 0.25)
+	_arrow_mat = StandardMaterial3D.new(); _arrow_mat.vertex_color_use_as_albedo = true;
 	_mark("화면 글자"); var layer := CanvasLayer.new(); add_child(layer); var r := ColorRect.new(); r.mouse_filter = Control.MOUSE_FILTER_IGNORE; grade = ShaderMaterial.new(); grade.shader = load("res://shaders/grade.gdshader"); r.material = grade; layer.add_child(r); r.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	hud = Hud.new(); hud.game = self; var l2 := CanvasLayer.new(); l2.layer = 2; add_child(l2); l2.add_child(hud)
 	hero.position = Vector3(pos.x, world.floor_y(pos.x, pos.z), pos.z)
@@ -326,13 +326,14 @@ func dash() -> void:
 	fx.burst(hero.position + Vector3.UP * 0.1, 12, "#d9c39a", {"up": 1.0}); sfx.play("roll")
 
 ## 날아가는 것: v 빠르기, life 시간, pierce 꿰뚫기, home 쫓아가기, fire 터지기, r 굵기
-func shoot(dir: Vector3, mul: float, mesh: Mesh = null, mat: Material = null, o := {}) -> Dictionary:
-	var fire: bool = o.get("fire", false); var m := MeshInstance3D.new(); m.mesh = mesh if mesh else _arrow; m.material_override = mat if mat else _fire_mat if fire else _arrow_mat; add_child(m); m.position = hero.position + Vector3.UP * 0.95 + dir * 0.6; m.rotation.y = atan2(dir.x, dir.z); m.scale = Vector3.ONE * (1.4 if fire else 1.0)
-	var s := {"m": m, "dir": dir, "life": o.get("life", 0.85), "mul": mul, "fire": fire, "v": o.get("v", 24.0), "pierce": o.get("pierce", false), "home": o.get("home", false), "r": o.get("r", 0.4), "hit": [], "trail": ""}; _shots.append(s); return s
+func shoot(dir: Vector3, mul: float, node: MeshInstance3D = null, o := {}) -> Dictionary:
+	var fire: bool = o.get("fire", false); var m := node
+	if m == null: m = MeshInstance3D.new(); m.mesh = _arrow; m.material_override = _arrow_mat; m.scale = Vector3.ONE * 1.25
+	add_child(m); m.position = hero.position + Vector3.UP * 0.95 + dir * 0.6; m.rotation.y = atan2(dir.x, dir.z)
+	var s := {"m": m, "dir": dir, "life": o.get("life", 0.85), "mul": mul, "fire": fire, "v": o.get("v", 24.0), "pierce": o.get("pierce", false), "home": o.get("home", false), "r": o.get("r", 0.4), "hit": [], "pop": o.get("pop", 0), "c": "#fff0c0"}; _shots.append(s); return s
 
-## 겨눈 자리에 쏟아지는 기술. up이면 떨어지는 대신 땅에서 솟는다
-func rain(at: Vector3, r: float, mul: float, mesh: Mesh = null, mat: Material = null, spark := "#cfe88a", up := false) -> void:
-	_rains.append({"at": at, "t": 0.0, "tick": 0.0, "r": r, "mul": mul, "mesh": mesh if mesh else _arrow, "mat": mat if mat else _arrow_mat, "spark": spark, "up": up, "star": mesh != null})
+## 겨눈 자리에 쏟아지는 기술. kind는 arrow 화살, star 별, vine 덩굴
+func rain(at: Vector3, r: float, mul: float, kind: String) -> void: _rains.append({"at": at, "t": 0.0, "tick": 0.0, "next": 0.15, "r": r, "mul": mul, "kind": kind})
 
 func _spawn(kind: String, at: Vector2) -> void:
 	var d: Dictionary = KINDS[kind]; var a := Actor.new().setup(d.get("art", kind), d.cell, d.px); add_child(a)
@@ -345,7 +346,7 @@ func damage(e: Dictionary, mul: float, touch := true) -> void:
 	if e.boss: e.boss.wake()
 	elif e.state == "idle": e.state = "chase"
 	hud.pop(top, str(n) + ("!" if lucky else ""), Color("#ffc93c") if lucky else Color.WHITE); fx.burst(e.a.position + Vector3.UP * 0.7, 7, {"boar": "#a0764f", "slime": "#8fdcff", "frog": "#a8e070", "bat": "#a684c0", "golem": "#a8b4b0", "turtle": "#a8b4b0", "burr": "#b06238", "spore": "#b080e0", "wisp": "#ffb050", "stump": "#a87c58", "treant": "#a87c58"}.get(e.kind, "#ff8b6b"))
-	if touch: sfx.play("hit"); gear.touch(e)
+	if touch: sfx.play("hit"); gear.touch(e); vfx.hit(e.a.position + Vector3.UP * minf(0.8, e.d.h * 0.45) + cam.global_basis.z * 0.5, Vector3(e.p.x - pos.x, 0, e.p.z - pos.z).normalized(), "#ffd860" if lucky else arts.hue(), lucky or mul >= 2.0); if lucky: stop = maxf(stop, 0.045)
 	if e.hp > 0.0: return
 	sfx.play("coin", 0.7)
 	e.dead = 0.01; var g := randi_range(e.d.gold[0], e.d.gold[1]); g = roundi(g * (1.0 + gear.stat("gold"))); gold += g; hud.pop(top + Vector3.UP * 0.5, "+%d" % g, Color("#ffe08a")); fx.burst(e.a.position + Vector3.UP * 0.5, 18, "#ffd35c", {"glow": 1.8, "up": 4.0}); gain_xp(e.d.xp)
@@ -367,7 +368,9 @@ func hurt(n: int) -> void:
 	if hp <= 0.0: dead = 2.6; hud.toast("쓰러졌습니다. 안전한 곳에서 다시 일어납니다")
 
 func _boom(at: Vector3, mul: float) -> void:
-	var p := Vector3(at.x, world.height(at.x, at.z) + 0.4, at.z); fx.burst(p, 70, "#ff7a22", {"spd": 6.0, "up": 5.0, "size": 0.18, "glow": 2.6, "life": 0.7}); fx.burst(p, 25, "#4a3a34", {"spd": 3.0, "up": 3.0, "size": 0.24, "g": -1.0, "life": 1.0}); _shake = 0.28; sfx.play("boom")
+	var p := Vector3(at.x, world.height(at.x, at.z) + 0.4, at.z); vfx.blast(p + Vector3.UP * 0.3, 1.9); vfx.ring(p, 3.4, "#ffb45a", 0.45, {"deep": "#a02c0c"}); vfx.flash(p + Vector3.UP * 0.4, 4.0, "#ffd890", 0.16); vfx.light(p + Vector3.UP * 1.5, "#ff9040", 6.0, 0.6, 10.0)
+	fx.burst(p, 26, "#ff9a3a", {"k": Fx.STREAK, "spd": 8.0, "up": 8.0, "size": 0.14, "glow": 2.2, "life": 0.55, "g": 12.0}); fx.burst(p, 12, "#3a2e2c", {"k": Fx.DUST, "r": 1.0, "spd": 1.8, "up": 2.6, "size": 1.3, "g": -1.0, "life": 1.3, "a": 0.55}); fx.burst(p, 12, "#5a4636", {"k": Fx.CHIP, "spd": 5.0, "up": 7.0, "size": 0.2, "g": 14.0, "life": 0.8}); _shake = 0.3; stop = maxf(stop, 0.05); sfx.play("boom"); sfx.play("flare", 0.6)
+	arts.burn(at, 1.5, 2.0); for k in field.around(at, 0.9): field.burnt[k] = 1.0; field.act[k] = true
 	for e in mobs:
 		if Vector2(e.p.x - at.x, e.p.z - at.z).length() < 2.8 + e.d.r: damage(e, mul)
 
@@ -476,7 +479,8 @@ func _process(dt: float) -> void:
 	if _frames == 60 and _ok_path != "": # 화면이 무사히 떴다고 PLAY.bat에 알린다
 		var f := FileAccess.open(_ok_path, FileAccess.WRITE)
 		if f: f.store_string("ok"); f.close()
-	if not autotest: tick(minf(dt, 0.05))
+	if not autotest: # 크게 맞힌 순간 아주 잠깐 멈칫한다
+		stop = maxf(0.0, stop - dt); tick(minf(dt, 0.05) * (0.08 if stop > 0.0 else 1.0))
 
 func tick(dt: float) -> void:
 	_time += dt
@@ -518,7 +522,7 @@ func _play(dt: float) -> void:
 	elif magic.held != "" and hero.columns() >= 18: col = 16 # 마법을 모으는 동안 지팡이를 든다
 	elif _speed > 0.1: col = 2 + int(_walk) % 6
 	if craft.pose() >= 0 and dead <= 0.0: col = craft.pose()
-	hero.show_frame(col, cam_yaw); craft.tick(dt); arts.tick(dt); magic.tick(dt); field.tick(dt); gear.tick(dt)
+	hero.show_frame(col, cam_yaw); craft.tick(dt); arts.tick(dt); vfx.tick(dt); magic.tick(dt); field.tick(dt); gear.tick(dt)
 	if started and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT): attack()
 	if Input.is_physical_key_pressed(KEY_SPACE): attack(true)
 	if step == 6 and boss == null: _spawn("ram", Boss.HOME); boss = Boss.new(self); boss.e = mobs[-1]; boss.e.boss = boss; boss.reset()
@@ -582,7 +586,7 @@ func _mob(e: Dictionary, dt: float) -> void:
 		var q := Vector2(e.p.x - o.p.x, e.p.z - o.p.z); var r: float = e.d.r + o.d.r
 		if q.length() < r and q.length() > 0.01: q = q.normalized() * (r - q.length()) * 0.5; e.p.x += q.x; e.p.z += q.y
 	e.p = world.collide(e.p, e.d.r, e.kind == "bat"); var lunge: float = maxf(0.0, 0.45 - absf(e.atk - 0.55) * 2.5) if e.state == "wind" and not wild else 0.0
-	a.position = Vector3(e.p.x, world.height(e.p.x, e.p.z), e.p.z) + Vector3(sin(e.face), 0, cos(e.face)) * lunge; a.facing = e.face; e.hit = maxf(0.0, e.hit - dt * 6.0); a.flash(e.hit * 0.8)
+	a.position = Vector3(e.p.x, world.height(e.p.x, e.p.z), e.p.z) + Vector3(sin(e.face), 0, cos(e.face)) * lunge; a.facing = e.face; e.hit = maxf(0.0, e.hit - dt * 6.0); a.flash(e.hit * 0.42)
 	var col := int(e.t * 2.0) % 2
 	if e.state == "wind" and wild: col = foes.pose(e)
 	elif e.state == "wind": col = 6 if e.atk < 0.42 else 7 if e.atk < 0.72 else 0
@@ -600,8 +604,13 @@ func _arrows(dt: float) -> void:
 			if best: s.dir = (s.dir as Vector3).lerp(Vector3(best.p.x - m.position.x, 0, best.p.z - m.position.z).normalized(), minf(1.0, dt * 7.0)).normalized()
 		if walled(m.position): end = true
 		m.position += s.dir * s.v * dt; m.position.y = lerpf(m.position.y, world.height(m.position.x, m.position.z) + 0.95, minf(1.0, dt * 10.0))
-		if s.fire: fx.burst(m.position, 2, "#ff9a35", {"spd": 0.6, "up": 0.6, "g": -1.0, "size": 0.13, "glow": 2.2, "life": 0.4})
-		elif s.trail != "": m.rotation.y = atan2(s.dir.x, s.dir.z) + (0.0 if s.pierce or s.v > 24.0 else _time * 9.0); fx.burst(m.position, 1, s.trail, {"spd": 0.3, "up": 0.3, "g": 0.0, "size": 0.1, "glow": 1.8, "life": 0.35})
+		m.rotation.y = atan2(s.dir.x, s.dir.z) if not s.has("spin") else m.rotation.y + s.spin * dt
+		if s.fire or s.pop == 3: fx.burst(m.position, 2 if s.fire else 1, "#ff9a35", {"k": Fx.GLOW, "spd": 0.8, "up": 0.9, "g": -1.0, "size": 0.2, "glow": 2.2, "life": 0.45})
+		elif s.pop == 1 and randf() < 0.5: fx.burst(m.position, 1, "#ffe890", {"k": Fx.STAR, "spd": 0.6, "up": 0.5, "g": 1.0, "size": 0.24, "glow": 1.6, "life": 0.5})
+		elif s.pop == 2 and randf() < 0.5: fx.burst(m.position, 1, s.c, {"k": Fx.LEAF, "spd": 0.6, "up": 0.4, "g": 1.2, "size": 0.16, "life": 0.8})
+		if s.has("cut"): # 검기가 지나간 땅은 길게 베인다
+			s.cut += s.v * dt
+			if s.cut > 0.3: s.cut = 0.0; var side := Vector3(s.dir.z, 0, -s.dir.x); arts.crack(m.position, 0.34, 0.9); for o: float in [-1.1, 1.1]: fx.burst(m.position + side * o - Vector3.UP * 0.6, 1, "#9ac850", {"k": Fx.LEAF, "spd": 1.5, "up": 3.0, "dir": side * o * 2.0, "size": 0.16, "life": 0.7, "g": 4.0})
 		for e in mobs:
 			if e.dead <= 0.0 and Vector2(e.p.x - m.position.x, e.p.z - m.position.z).length() < e.d.r + s.r and not e.a.get_instance_id() in s.hit:
 				s.hit.append(e.a.get_instance_id()); end = end or not s.pierce
@@ -609,22 +618,39 @@ func _arrows(dt: float) -> void:
 				if not s.pierce: break
 		if end:
 			if s.fire: _boom(m.position, s.mul)
+			else: _pop(s, m.position)
 			m.queue_free(); _shots.erase(s)
 	for r: Dictionary in _rains.duplicate():
 		r.t += dt; r.tick += dt
-		if randf() < dt * 45.0:
-			var q: Vector2 = Vector2.from_angle(randf() * TAU) * sqrt(randf()) * r.r; var ground := Vector3(r.at.x + q.x, world.height(r.at.x + q.x, r.at.z + q.y), r.at.z + q.y)
-			if r.up:
-				for n in 7: fx.burst(ground + Vector3(sin(n * 0.9) * 0.14, n * 0.17, cos(n * 0.9) * 0.14), 1, r.spark if n % 3 else "#3f8a3a", {"spd": 0.0, "up": 0.5, "g": 0.6, "size": 0.19, "life": 0.55})
-			else: var m := MeshInstance3D.new(); m.mesh = r.mesh; m.material_override = r.mat; add_child(m); m.rotation.x = PI / 2; m.position = ground + Vector3.UP * 9.0; m.set_meta("spark", r.spark); m.set_meta("star", r.star); _falling.append(m)
+		if r.t > r.next and r.t < 1.95:
+			r.next = r.t + {"arrow": 0.03, "star": 0.04, "vine": 0.09}[r.kind]; var q: Vector2 = Vector2.from_angle(randf() * TAU) * sqrt(randf()) * r.r; var to := Vector3(r.at.x + q.x, world.height(r.at.x + q.x, r.at.z + q.y), r.at.z + q.y)
+			match r.kind:
+				"vine": fx.burst(to + Vector3.UP * 0.1, 3, ["#8ad860", "#c8f080", "#ff9ac0"][randi() % 3], {"k": Fx.LEAF, "spd": 1.5, "up": 4.0, "size": 0.2, "life": 0.8, "g": 4.0})
+				"arrow":
+					var m := MeshInstance3D.new(); m.mesh = _arrow; m.material_override = _arrow_mat; m.scale = Vector3.ONE * 1.3; add_child(m); var from := to + Vector3(-2.2, 10.0, 1.6); m.look_at_from_position(from, from * 2.0 - to); vfx.trail(m, "#e4f8a8", 0.13, 0.13, 0.75); _falling.append({"m": m, "v": (to - from).normalized() * 34.0, "to": to, "kind": "arrow", "t": 0.0})
+				"star":
+					var c: String = ["#ffe070", "#c8a8ff", "#9ad8ff"][randi() % 3]; var m := vfx.ball(1, c, randf_range(1.0, 1.7), "#5a3ab0"); add_child(m); var from := to + Vector3(-4.0, 10.0, -2.5); m.position = from; vfx.trail(m, c, 0.42, 0.26); _falling.append({"m": m, "v": (to - from).normalized() * 25.0, "to": to, "kind": "star", "t": 0.0, "c": c})
 		if r.tick > 0.3 and r.t > 0.35:
 			r.tick = 0.0
 			for e in mobs:
 				if Vector2(e.p.x - r.at.x, e.p.z - r.at.z).length() < r.r + e.d.r: damage(e, r.mul)
 		if r.t > 2.1: _rains.erase(r)
-	for m: MeshInstance3D in _falling.duplicate():
-		m.position.y -= dt * 30.0; var y := world.height(m.position.x, m.position.z)
-		if m.position.y < y + 0.2: fx.burst(Vector3(m.position.x, y + 0.1, m.position.z), 8 if m.get_meta("star") else 4, m.get_meta("spark"), {"up": 1.5, "size": 0.1 if m.get_meta("star") else 0.06, "glow": 2.0 if m.get_meta("star") else 1.0}); _falling.erase(m); m.queue_free()
+	for w: Dictionary in _falling.duplicate():
+		var m: MeshInstance3D = w.m
+		if w.t > 0.0: w.t += dt; if w.t > 1.3: m.position.y -= dt * 1.5; if w.t > 1.9: _falling.erase(w); m.queue_free() # 땅에 박힌 화살
+		if w.t > 0.0: continue
+		m.position += w.v * dt
+		if m.position.y > w.to.y + 0.25: continue
+		m.position = w.to + Vector3.UP * 0.25
+		if w.kind == "arrow": w.t = 0.01; fx.burst(w.to + Vector3.UP * 0.1, 2, "#a8c060", {"k": Fx.LEAF, "spd": 1.4, "up": 2.4, "size": 0.13, "life": 0.5}); fx.burst(w.to + Vector3.UP * 0.1, 1, "#c0a880", {"k": Fx.DUST, "spd": 0.5, "up": 0.6, "size": 0.5, "life": 0.5, "g": 0.0, "a": 0.45})
+		else: vfx.flash(m.position, 1.7, w.c, 0.16); vfx.ring(w.to, 1.15, w.c, 0.3); fx.burst(m.position, 4, w.c, {"k": Fx.STAR, "spd": 3.0, "up": 3.5, "size": 0.26, "glow": 1.7, "life": 0.55}); arts.crack(w.to, 0.3, 0.6); _falling.erase(w); m.queue_free()
+
+## 날아가던 것이 닿아 터지는 모습: 1 별, 2 꽃, 3 여우불
+func _pop(s: Dictionary, p: Vector3) -> void:
+	match s.pop:
+		1: fx.burst(p, 6, "#ffe890", {"k": Fx.STAR, "spd": 3.0, "up": 2.5, "size": 0.28, "glow": 1.7, "life": 0.5})
+		2: fx.burst(p, 3, s.c, {"k": Fx.FLOWER, "spd": 1.6, "up": 3.0, "size": 0.3, "life": 0.9, "g": 4.0}); fx.burst(p, 8, s.c, {"k": Fx.LEAF, "spd": 3.0, "up": 3.0, "size": 0.2, "life": 0.9, "g": 3.0})
+		3: vfx.blast(p, 0.75, "#ff9a30", "#6a1c0c", 0.35); arts.burn(p, 0.5, 1.0); sfx.play("flare", 0.5)
 
 func _ambient(dt: float) -> void:
 	_fire += dt; _mote += dt

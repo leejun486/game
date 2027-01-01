@@ -14,7 +14,7 @@ void fragment() {
 	c.rgb = mix(c.rgb, (dot(c.rgb, vec3(0.3, 0.6, 0.1)) * 0.9 + 0.25) * tint.rgb, tint.a);
 	ALPHA = c.a; ALPHA_SCISSOR_THRESHOLD = 0.5; ALPHA_ANTIALIASING_EDGE = 0.3; ALPHA_TEXTURE_COORDINATE = UV * vec2(textureSize(atlas, 0)) / cells;
 	ALBEDO = c.rgb * 0.78;
-	EMISSION = vec3(flash) + c.rgb * (0.07 + w_glow * smoothstep(0.3, 0.9, d.g));
+	EMISSION = flash * mix(vec3(1.0), tint.rgb * 0.6, tint.a) + c.rgb * (0.07 + w_glow * smoothstep(0.3, 0.9, d.g));
 	NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz + vec3(0.0, 0.0, 0.5));
 	ROUGHNESS = 1.0;
 }
