@@ -47,7 +47,8 @@ class Part:
     def draw(s, can, dst, wide, ends, flip=False):
         """dst: 옮겨 갈 뼈 [(A, B)], wide: 굵기 배율, ends: 끝 너머의 길이 배율"""
         P = np.zeros_like(s.v)
-        for (a, b), (A, B), w in zip(s.bones, dst, s.W.T):
+        wides = wide if isinstance(wide, tuple) else (wide,) * len(s.bones)
+        for (a, b), (A, B), w, wide in zip(s.bones, dst, s.W.T, wides):
             u = b - a; L = np.linalg.norm(u); u /= L; n = np.array([-u[1], u[0]]); U = np.asarray(B, float) - A; M = np.linalg.norm(U); U = U / M if M > 1e-3 else np.array([0., 1.]); m = np.array([-U[1], U[0]]) * (-1 if flip else 1); d = s.v - a; t = d @ u; r = d @ n
             al = np.where(t < 0, t * ends, np.where(t > L, M + (t - L) * ends, t / L * M)); P += w[:, None] * (np.asarray(A, float) + al[:, None] * U + (r * wide)[:, None] * m)
         raster(can, s.img, P, s.uv, s.tri)
@@ -66,7 +67,7 @@ def finish(can):
     al = can[..., 3] / 255; ring = np.clip(nd.gaussian_filter(nd.maximum_filter(al, footprint=np.hypot(*np.mgrid[-5:6, -5:6]) <= 4.8), .8), 0, 1); o = can.copy(); k = np.maximum(al, 1e-3)[..., None]; c = np.where(al[..., None] > .01, o[..., :3] / k, 0) / 255
     c = np.clip(c, 0, 1); L = lum(c); w = np.maximum(nd.gaussian_filter(al, 9), 1e-3); soft = nd.gaussian_filter(L * al, 9) / w; w2 = np.maximum(nd.gaussian_filter(al, 2), 1e-3); fine = nd.gaussian_filter(L * al, 2) / w2
     G = np.clip(soft + (fine - soft) * 1.75 + (L - fine) * 1.5, .01, 1); G = .55 * G + .45 * G * G * (3 - 2 * G); G = G ** 1.16 * .93; c = c * (G / np.maximum(L, .02))[..., None]; L = lum(c)[..., None]; c = L + (c - L) * 1.1 # 덩어리 명암을 키운다
-    sat = c.max(-1) - c.min(-1); cool = (np.clip(1 - sat / .16, 0, 1) * np.clip((L[..., 0] - .2) * 4, 0, 1))[..., None]; c = c * (1 + cool * (np.array([.93, .94, 1.12]) - 1)); c = np.clip(c, 0, 1); ys = np.arange(len(al))[:, None, None] / SS; c *= 1 - .2 * np.clip((ys - 421) / 140, 0, 1)
+    sat = c.max(-1) - c.min(-1); cool = (np.clip(1 - sat / .16, 0, 1) * np.clip((L[..., 0] - .2) * 4, 0, 1))[..., None]; c = c * (1 + cool * (np.array([.88, .90, 1.14]) - 1)); c = np.clip(c, 0, 1); ys = np.arange(len(al))[:, None, None] / SS; c *= 1 - .2 * np.clip((ys - 421) / 140, 0, 1)
     o[..., :3] = c * 255 * al[..., None] + np.array([30, 16, 20]) * np.clip(ring - al, 0, 1)[..., None]; o[..., 3] = np.maximum(al, ring) * 255
     o = np.stack([np.asarray(Image.fromarray(o[..., c]).resize((OUT, OUT), Image.LANCZOS)) for c in range(6)], -1); a = o[..., 3:4]; f = np.where(a > 1, 255 / np.maximum(a, 1), 0); o[..., :3] *= f; o[..., 4:] *= f; o[o[..., 3] < 2] = 0; return np.clip(o, 0, 255)
 
@@ -75,14 +76,37 @@ def cutout(name):
     im = np.asarray(Image.open(ROOT / 'painted' / f'{name}_turn.webp').convert('RGB').resize((2000, 1125), Image.LANCZOS)).astype(np.float32); return im
 def poly(p, soft=0):
     m = Image.new('L', (2000, 1125)); ImageDraw.Draw(m).polygon([tuple(q) for q in p], fill=255); return np.asarray(m) > 0
-def flat(im, good, want):
+def flat(im, good, want, belt=(506, 20), hem=9999, fit=None):
     """가려진 곳을 좌우에서 가까운 그림으로 채우고 옆으로 부드럽게 편다 (허리띠와 밑단이 이어진다)"""
     if not want.any() or not good.any(): return im
-    i = nd.distance_transform_edt(~good, sampling=(3.5, 1), return_distances=False, return_indices=True); o = im.copy(); o[want] = im[i[0][want], i[1][want]]; k = (good | want).astype(np.float32); w = np.maximum(nd.gaussian_filter(k, (2.2, 9)), 1e-3); q = np.stack([nd.gaussian_filter(o[..., c] * k, (2.2, 9)) / w for c in range(3)], -1); o[want] = q[want]; return o
+    i = nd.distance_transform_edt(~good, sampling=(3.5, 1), return_distances=False, return_indices=True); o = im.copy(); o[want] = im[i[0][want], i[1][want]]; k = (good | want).astype(np.float32); w = np.maximum(nd.gaussian_filter(k, (2.2, 9)), 1e-3); q = np.stack([nd.gaussian_filter(o[..., c] * k, (2.2, 9)) / w for c in range(3)], -1); o[want] = q[want]
+    k = (good & fit if fit is not None and (good & fit).sum() > 800 else good).astype(np.float32); w = np.maximum(nd.gaussian_filter(k, (16, 26)), 1e-5); wide = np.stack([nd.gaussian_filter(im[..., c] * k, (16, 26)) / w for c in range(3)], -1); y = np.arange(len(im)); t = np.clip((np.abs(y - belt[0]) - belt[1]) / 8, 0, 1) * np.clip((hem - 16 - y) / 6, 0, 1) * np.clip((y - 352) / 10, 0, 1); near_ = np.clip(nd.distance_transform_edt(want) / 7, 0, 1); t = (t[:, None] * near_ * (nd.gaussian_filter(k, (16, 26)) > 1e-4))[..., None]; o[want] = (o * (1 - t) + wide * t)[want]; return o
+def folds(im, m, y0, y1, n, amt, seed=0):
+    """허리에서 밑단으로 퍼지는 옷 주름을 붓으로 그은 듯 넣는다"""
+    Y, X = np.mgrid[:m.shape[0], :m.shape[1]].astype(np.float32); a = np.where(m, X, 1e9).min(1); b = np.where(m, X, -1e9).max(1); ok = b > a; a = np.where(ok, a, 0); b = np.where(ok, b, 1); a, b = nd.gaussian_filter1d(a, 5), nd.gaussian_filter1d(b, 5); u = (X - a[:, None]) / np.maximum(b - a, 1)[:, None]; r = np.random.default_rng(seed); t = np.clip((Y - y0) / (y1 - y0), 0, 1); d = np.zeros_like(u); l = np.zeros_like(u)
+    for k in range(n):
+        c = (k + .5 + r.uniform(-.22, .22)) / n; w = r.uniform(.016, .034) * (.35 + t); st = r.uniform(0, .45); e = np.clip((t - st) / .25, 0, 1) * r.uniform(.65, 1); x = u - c - (t - .5) * r.uniform(-.03, .03); d = np.maximum(d, np.clip(1.5 - np.abs(x) / w, 0, 1) * e); l = np.maximum(l, np.clip(1.4 - np.abs(x + w * 2.1) / w, 0, 1) * e)
+    q = (m & (Y > y0)).astype(np.float32); d = nd.gaussian_filter(d, 1.2) * q * amt; l = nd.gaussian_filter(l, 1.6) * q * amt * .32; o = im * (1 - d[..., None] * np.array([.75, .95, .9])); return o + (255 - o) * l[..., None] * np.array([1, .85, .55])
+def rope(im, m, y, h, sag, rows=2):
+    """꼬아 만든 굵은 밧줄 허리띠"""
+    Y, X = np.mgrid[:m.shape[0], :m.shape[1]].astype(np.float32); xs = np.nonzero(m[int(y)])[0]; c, hw = (xs[0] + xs[-1]) / 2, (xs[-1] - xs[0]) / 2; o = im.copy(); base = y + sag * (1 - ((X - c) / max(hw, 1)) ** 2)
+    for i in range(rows):
+        v = (Y - base - (i - (rows - 1) / 2) * h * 1.02) / (h / 2); on = (np.abs(v) < 1) & m; ph = ((X + v * h * .42) / (h * .82)) % 1; lit = np.clip(np.sin(ph * np.pi), 0, 1) ** .6 * (1 - .38 * v * v) * (1 - .22 * np.clip(v, 0, 1)); q = np.array([72, 50, 40]) + (np.array([236, 220, 186]) - np.array([72, 50, 40])) * lit[..., None]; o[on] = q[on]; ln = (np.abs(np.abs(v) - 1) < .16) & m; o[ln] = (58, 38, 32)
+    return o
 def near(im, good, want):
     i = nd.distance_transform_edt(~good, return_distances=False, return_indices=True); o = im.copy(); o[want] = im[i[0][want], i[1][want]]; return o
-def piece(im, m, cloth=None, wpn=False, edge=3, hard=False):
-    if edge: core = nd.binary_erosion(m, iterations=edge); rim = nd.binary_dilation(m, iterations=2) & ~core; lo = np.median(im[:60], (0, 1)); pale = rim & (hard | (np.abs(im - lo).max(-1) < 46)); im = near(im, core & ~pale, pale) if core.any() else im
+def matte(im, m, every, halo_=False):
+    """조각에 묻어 온 밝고 평평한 배경을 걷어내고 가장자리를 매끈하게 다듬는다"""
+    lo = np.median(im[:60], (0, 1)); b = (np.abs(im - lo).max(-1) < 15) & m; b = nd.binary_opening(b, np.ones((2, 2))); lab, n = nd.label(b)
+    if n:
+        out = nd.binary_dilation(~m, iterations=2); hit = np.zeros(n + 1, bool); hit[np.unique(lab[out & b])] = True; size = np.r_[0, nd.sum(b, lab, range(1, n + 1))]; hit |= every & (size > 14); hit[0] = False; g = hit[lab]; halo = nd.binary_dilation(g, iterations=4) & (np.abs(im - lo).max(-1) < 95) & (im.min(-1) > 105) if halo_ else g; m = m & ~nd.binary_dilation(g | halo, iterations=1)
+    if halo_: # 외곽선을 만날 때까지 바깥의 흐린 테를 벗긴다
+        pale = (np.abs(im - lo).max(-1) < 105) & (im.min(-1) > 95) & (im.max(-1) - im.min(-1) < 48)
+        for _ in range(6): m = m & ~(pale & nd.binary_dilation(~m))
+    return (nd.gaussian_filter(m.astype(np.float32), 1.0) > .5) & nd.binary_dilation(m)
+def piece(im, m, cloth=None, wpn=False, edge=3, hard=False, inner=None):
+    if not wpn: m = largest(matte(im, m, hard if inner is None else inner, hard))
+    if edge: core = nd.binary_erosion(m, iterations=edge); rim = nd.binary_dilation(m, iterations=2) & ~core; lo = np.median(im[:60], (0, 1)); pale = rim & (np.abs(im - lo).max(-1) < (100 if hard else 46)); im = near(im, core & ~pale, pale) if core.any() else im
     al = np.clip(nd.gaussian_filter(m.astype(np.float32), .7) * 1.0, 0, 1) * 255; al[~nd.binary_dilation(m)] = 0; o = np.dstack([im, al, np.zeros(m.shape), np.zeros(m.shape)]).astype(np.float32); o[..., 4] = (cloth & m) * 255 if cloth is not None else 0; o[..., 5] = m * 255 if wpn else 0; return o
 def steel(src, a, b, w, tip):
     """a에서 b까지 너비 w의 칼날. 윗면은 밝고 아랫면은 어둡다"""
@@ -100,7 +124,7 @@ def solve(f, R):
     cx = ax('chest', 0); J['yaw'] = math.atan2(-cx[2], cx[0]); hx = ax('head', 0); J['hyaw'] = math.atan2(-hx[2], hx[0]); J['hup'] = ax('head', 1); px = ax('hips', 0); J['pyaw'] = math.atan2(-px[2], px[0])
     for s, sg in (('r', -1), ('l', 1)):
         sh = J['neck'] - up * R['drop'] + cx * sg * R['shoulder']; ua = unit(p(f'lowerarm.{s}') - p(f'upperarm.{s}')); fa = unit(p(f'wrist.{s}') - p(f'lowerarm.{s}')); low = np.clip(-ua[1] * 1.6, 0, 1) # 내린 팔은 몸에 붙인다
-        ua = unit(ua - cx * (ua @ cx) * .62 * low); fa = unit(fa - cx * (fa @ cx) * .5 * low); el = sh + ua * R['arm'][0]; wr = el + fa * R['arm'][1]; J['arm' + s] = [sh, el, wr]; J['slot' + s] = ax(f'handslot.{s}', 1).copy(); J['hand' + s] = unit(p(f'handslot.{s}') - p(f'wrist.{s}'))
+        ua = unit(ua - cx * (ua @ cx) * .8 * low); fa = unit(fa - cx * (fa @ cx) * .78 * low); el = sh + ua * R['arm'][0]; wr = el + fa * R['arm'][1]; J['arm' + s] = [sh, el, wr]; J['slot' + s] = ax(f'handslot.{s}', 1).copy(); J['hand' + s] = unit(p(f'handslot.{s}') - p(f'wrist.{s}'))
         h = J['hips'] + px * sg * R['hipw']; k = h + unit(p(f'lowerleg.{s}') - p(f'upperleg.{s}')) * R['legs'][0]; a = k + unit(p(f'foot.{s}') - p(f'lowerleg.{s}')) * R['legs'][1]; J['leg' + s] = [h, k, a]; t = unit(p(f'toes.{s}') - p(f'foot.{s}')); J['toe' + s] = t
     return J
 def ground(J, R, air=0):
@@ -134,17 +158,17 @@ def compose(H, J, v, o):
     legs = []
     for s in 'rl':
         h, k, a = J['leg' + s]; f = np.array([math.sin(J['pyaw']), 0, math.cos(J['pyaw'])]); t = J['toe' + s]; d = math.atan2(t @ f, -t[1]) - math.pi / 4; dn = f * math.sin(d) - np.array([0, math.cos(d), 0]); L = H['legs'][pv]; part = L['rl'.index(s) if not pf else 1 - 'rl'.index(s)]
-        legs.append((cam.z((k + a) / 2), s, lambda p=part, q=(h, k, a, a + dn * R['sole']): sheet(p, cam.leg(q), w * H.get('legw', 1), w * .8, pf)))
+        legs.append((cam.z((k + a) / 2), s, lambda p=part, q=(h, k, a, a + dn * R['sole']): sheet(p, cam.leg(q), tuple(w * H.get('legw', 1) * g for g in (1.04, 1.1, 1.24)), w * .9, pf)))
     for i, (z, s, fn) in enumerate(sorted(legs, key=lambda q: q[0])): add(1 + i * .1, fn, dim=.80 if i == 0 and v in (1, 2, 3) else 1)
     hz = cam.z(J['neck']); chin = J['neck'][1] + 6
     for s, sg in (('r', -1), ('l', 1)):
         sh, el, wr = J['arm' + s]; W = H['weapon'].get(s) if o.get('weapon', True) else None; hd = J['hand' + s]; slot = J['slot' + s]
         if o.get('pole') and W and W.get('pole'): # 지팡이와 창은 땅을 짚듯 세워 든다
-            f = np.array([math.sin(J['yaw']), 0, math.cos(J['yaw'])]); sd = np.array([math.cos(J['yaw']), 0, -math.sin(J['yaw'])]) * sg; a, b = [(.5, .6), (.85, -.05), (.1, .9), (.6, .6), (.6, .35)][v]; el = sh + unit(sd * (.25 + a * .4) - np.array([0, .9, 0]) + f * (b - .5) * .25) * R['arm'][0]; wr = el + unit(sd * a + f * b + np.array([0, .12, 0])) * R['arm'][1]; hd = unit(wr - el); slot = unit(np.array([0, 1, 0]) + f * o.get('tip', .05) + sd * .05)
+            f = np.array([math.sin(J['yaw']), 0, math.cos(J['yaw'])]); sd = np.array([math.cos(J['yaw']), 0, -math.sin(J['yaw'])]) * sg; a, b = [(.34, .7), (.62, .1), (.06, .9), (.4, .7), (.38, .5)][v]; el = sh + unit(sd * (.25 + a * .4) - np.array([0, .9, 0]) + f * (b - .5) * .25) * R['arm'][0]; wr = el + unit(sd * a + f * b + np.array([0, .12, 0])) * R['arm'][1]; hd = unit(wr - el); slot = unit(np.array([0, 1, 0]) + f * o.get('tip', .05) + sd * .05)
         if o.get('low') and W and not W.get('pole') and not W.get('hang') and not W.get('shield'): slot = unit(slot * (1 - o['low']) - np.array([0, o['low'] * 1.1, 0]) + np.array([math.cos(J['yaw']), 0, -math.sin(J['yaw'])]) * sg * .18)
         hz = cam.z((el + wr) / 2) - cz; raised = el[1] > sh[1] - R['arm'][0] * .12 or wr[1] > sh[1] + 8; front = hz > (-3 if v in (0, 1) else 4); key = (6.5 if raised else 4) if front else 2; key = 8 if front and wr[1] > chin and cam.z(wr) > cam.z(J['neck']) + 4 else key
         palm = wr + hd * R['palm']; fist = W is not None and 'fist' in H and not W.get('open')
-        def arm(sh=sh, el=el, wr=wr, palm=palm, s=s, fist=fist): return sheet(H['arm'][s][1 if fist else 0], [(cam(sh), cam(el)), (cam(el), cam(wr)), (cam(wr), cam(palm))], w * H.get('armw', 1), w * .8, (s != H.get('native', 'l')) != (v >= 3))
+        def arm(sh=sh, el=el, wr=wr, palm=palm, s=s, fist=fist): return sheet(H['arm'][s][1 if fist else 0], [(cam(sh), cam(el)), (cam(el), cam(wr)), (cam(wr), cam(palm))], tuple(w * H.get('armw', 1) * g for g in (1.06, 1.1, 1.2)), w * .9, (s != H.get('native', 'l')) != (v >= 3))
         add(key, arm)
         if W and W.get('hang'): # 바구니는 손에 늘 늘어져 있다
             add(key - .01 if not front else max(key, 4) + .01, lambda W=W, palm=palm: sheet(W['part'], [(cam(palm), cam(palm + unit(np.array([0, -1., 0]) + o.get('sway', 0) * .6) * W['len']))], W['k'] * SS, W['k'] * SS, False))
@@ -153,7 +177,7 @@ def compose(H, J, v, o):
         elif W:
             Lw = W['len']; gr = np.clip((palm[1] - o.get('tipy', 0)) / Lw, .2, .8) if o.get('pole') and W.get('pole') else W['grip']; A, B = palm - slot * Lw * gr, palm + slot * Lw * (1 - gr); mz = cam.z((A + B) / 2) - cz; kw = key if front else 2; kw = 2.2 if front and mz < -14 and not o.get('pole') else kw; kw = 8 if kw >= 4 and B[1] > chin and cam.z(B) > cam.z(J['neck']) else kw
             add(kw + .01, lambda W=W, A=A, B=B: sheet(W['part'], [(cam(A), cam(B))], W['k'] * SS, W['k'] * SS, W.get('flip', lambda v: False)(v)))
-            if fist: add(max(key, kw) + .02 if kw >= 4 or not front else key + .02, lambda palm=palm, wr=wr, s=s: sheet(H['fist'], [(cam(wr), cam(wr) + unit(cam.d(palm - wr) + 1e-3) * H['fist_len'] * w * .9)], w * .95, w * .95, cam.d(palm - wr)[0] < 0), drop=False)
+            if fist: add(max(key, kw) + .02 if kw >= 4 or not front else key + .02, lambda palm=palm, wr=wr, s=s: sheet(H['fist'], [(cam(wr), cam(wr) + unit(cam.d(palm - wr) + 1e-3) * H['fist_len'] * w * 1.02)], w * 1.08, w * 1.08, cam.d(palm - wr)[0] < 0), drop=False)
     add(3, lambda: tors(T[0]))
     if 'tail' in H:
         f = np.array([math.sin(J['pyaw']), 0, math.cos(J['pyaw'])]); sd = np.array([f[2], 0, -f[0]]); q0 = J['hips'] - f * 8 - (0, 2, 0); wg = o.get('wag', 0); q1 = q0 - f * 38 + sd * (26 + wg * 12) - (0, 20, 0); q2 = q1 - f * 34 + sd * (30 + wg * 26) - (0, 22 - abs(wg) * 8, 0); add(3.5 if tv >= 3 else .5, lambda: sheet(H['tail'], [(cam(q0), cam(q1)), (cam(q1), cam(q2))], w * 1.25, w, cam.d(q2 - q0)[0] > 0))
@@ -164,14 +188,14 @@ def compose(H, J, v, o):
     for key, _, fn, k in sorted(items, key=lambda q: (q[0], q[1])):
         L = fn()
         if k.get('dim', 1) != 1: L[..., :3] *= k['dim']
-        lay(can, L, dark=.34 if k.get('drop', True) else 0)
+        lay(can, L, dark=.42 if k.get('drop', True) else 0)
     return finish(can)
 
 # ---- 해온
 def skinny(c): return (c[..., 0] > 190) & (c[..., 0] > c[..., 2] + 38) & (c[..., 1] > c[..., 2]) & (c[..., 1] > 120) & (c[..., 1] < 215)
 def haeon():
     im = cutout('haeon'); bg = np.median(im[:60], (0, 1)); r, g, b = im[..., 0], im[..., 1], im[..., 2]; mx, mn = im.max(-1), im.min(-1); Y, X = np.mgrid[:1125, :2000]; diff = np.abs(im - bg).max(2)
-    red = (r > g * 1.75) & (r > b * 1.5) & (r > 70); H = dict(wide=.50, head=.545, R=dict(leg=150, torso=106, skirt=26, drop=17, shoulder=35, hipw=23, legs=(65, 54), sole=29, arm=(55, 43), palm=14, headdy=2), legw=1.0, armw=.98)
+    red = (r > g * 1.75) & (r > b * 1.5) & (r > 70); H = dict(wide=.50, head=.545, R=dict(leg=150, torso=106, skirt=26, drop=17, shoulder=35, hipw=23, legs=(65, 54), sole=32, arm=(55, 43), palm=14, headdy=2), legw=1.0, armw=.98)
     tunic = [[(148, 430), (146, 470), (155, 500), (145, 530), (113, 640), (130, 650), (150, 656), (215, 665), (302, 652), (300, 610), (288, 555), (278, 520), (275, 480), (278, 430)], [(545, 430), (548, 470), (557, 500), (553, 520), (506, 640), (527, 651), (548, 656), (610, 665), (698, 648), (692, 600), (680, 520), (677, 480), (682, 430)], [(893, 430), (893, 475), (905, 500), (900, 520), (853, 644), (880, 656), (930, 662), (1018, 658), (1014, 600), (1012, 520), (1005, 470), (1011, 430)], [(1285, 455), (1288, 490), (1295, 500), (1290, 520), (1242, 642), (1290, 661), (1350, 667), (1420, 655), (1428, 652), (1440, 643), (1425, 590), (1408, 520), (1400, 500), (1397, 455)], [(1700, 455), (1708, 490), (1708, 512), (1666, 641), (1710, 660), (1768, 667), (1830, 656), (1874, 642), (1836, 540), (1828, 500), (1835, 455)]]
     boxes = [(85, 340), (485, 712), (838, 1016), (1222, 1460), (1630, 1905)]; armhole = [None, None, [(905, 436), (970, 428), (980, 450), (1022, 450), (1030, 500), (1015, 522), (975, 528), (945, 526), (922, 492)], None, None]
     cx = [213, 622, 940, 1338, 1768]; neck = [(213, 322), (612, 322), (925, 322), (1335, 322), (1768, 322)]; cloth = (r > 120) & (r > b * 1.9) & (g > b * 1.35); H['torso'] = []; H['heads'] = []
@@ -185,6 +209,7 @@ def haeon():
             hole = poly(armhole[v]) & tu & ~cape; good = tu & ~nd.binary_dilation(poly(armhole[v]), iterations=5) & cloth & (Y > 440); src = near(im, good, hole); belt = im[493:511, 905:929]; w = belt.shape[1]
             for x in range(926, 1008): m = hole[493:511, x]; src[493:511, x][m] = belt[:, (x - 905) % w][m]
         tu2 = tu | poly([[(165, 345), (262, 345), (262, 440), (165, 440)], [(570, 345), (668, 345), (668, 440), (570, 440)]][v] if v < 2 else [(0, 0), (1, 0), (1, 1)]) | nd.binary_dilation(nd.binary_erosion(cape & (Y > 360), iterations=10), iterations=1) & (Y < 480); base = near(src, tu & ~cape & (diff > 10) & cloth, tu2 & (cape | ~tu)); c = cx[v]; bones = [((neck[v][0], 322), (c, 585)), ((c, 585), (c, 660))]
+        ochre = (base[..., 0] > 120) & (base[..., 0] > base[..., 2] * 1.7) & (base[..., 1] > base[..., 2] * 1.25); base = np.where(ochre[..., None], base * np.array([.90, .80, .95]), base); base = folds(base, tu2 & ochre, 520, 655, 7, .5, seed=v); base = rope(base, tu2, 501, 11, 4)
         H['torso'].append((Part(piece(base, tu2, cloth), bones, soft=50), Part(piece(im, cape), bones, soft=50)))
         hx = [(105, 320), (500, 705), (835, 1036), (1240, 1442), (1665, 1865)][v]; box = (X > hx[0]) & (X < hx[1]) & (Y < 345); hair = np.hypot((X - (hx[0] + hx[1]) / 2) / 82, (Y - 232) / 84) < 1
         m = box & ((diff > 20) | hair) & (Y < 313) | box & skinny(im) & (Y < 340) & (abs(X - neck[v][0]) < 42); m = largest(nd.binary_fill_holes(m & ~red)); m &= ~(red & (Y > 300)); H['heads'].append(Part(piece(im, m), [((neck[v][0], 320), (neck[v][0], 150))]))
@@ -235,20 +260,26 @@ def chibi(name):
     for q in S['pole']: poles |= poly(q) if q else False
     for q in S.get('weapon', ()): poles |= poly(q) & (im.max(-1) - im.min(-1) < 40) & (Y > 560) if name != 'raon' else False
     if name == 'raon': poles |= poly([(1415, 565), (1500, 590), (1595, 820), (1560, 820), (1415, 660)])
-    H = dict(wide=D.get('wide', .46), head=D.get('head', .74), legw=D.get('legw', 1.0), native=D.get('native', 'l'), R=dict(leg=149, torso=104, skirt=D.get('robe', D.get('skirt', 30)), drop=18, shoulder=35, hipw=20, legs=(63, 56), sole=28, arm=(54, 44), palm=14, headdy=D.get('hy', 5), cape=150), torso=[], heads=[], legs=[], weapon={}); hem = D.get('hem', 640)
+    H = dict(wide=D.get('wide', .46), head=D.get('head', .74), legw=D.get('legw', 1.0), native=D.get('native', 'l'), R=dict(leg=149, torso=104, skirt=D.get('robe', D.get('skirt', 30)), drop=18, shoulder=35, hipw=20, legs=(63, 56), sole=31, arm=(54, 44), palm=14, headdy=D.get('hy', 5), cape=150), torso=[], heads=[], legs=[], weapon={}); hem = D.get('hem', 640)
     views = S.get('view', PT.VIEW)
     for v in range(5):
         x0, x1 = views[v]; c = PT.CX[v]; inv = (X > x0 - 6) & (X < x1 + 6); hr = S.get('hair', lambda q: np.zeros(q.shape[:2], bool))(im) & (Y < 480) & inv
         hair = nd.binary_dilation(nd.binary_opening((hr | skinny(im) & (Y < 336) & (abs(X - c) < 62)) & solid, iterations=1), iterations=3) & ~poles & solid; h = largest(hair | (Y < S['neck']) & solid & ~poles & inv) ; fh = nd.binary_fill_holes(h) & ~h; fl, fn = nd.label(fh); fs = np.r_[0, nd.sum(fh, fl, range(1, fn + 1))]; face = (abs(X - c - (0, 20, 30, 0, 0)[v]) < 52) & (Y > 170) & (Y < S['neck'] + 8); h |= fh & ((fs[fl] < 120) | face | (name == 'mir') & (Y > 300)) if name != 'danbi' else fh & face; collar = (Y > S['neck'] - 14) & ~hair & ~(Y < S['neck'] - 14)
-        h &= ~(collar & (fit | (im.max(-1) - im.min(-1) < 26) & (name == 'raon'))); h &= ~((Y > S['neck'] + 4) & nd.binary_dilation(nd.binary_opening(fit, iterations=2), iterations=3)) if name in ('hanui', 'yeoul') else True; h = largest(nd.binary_opening(h, iterations=1)); H['heads'].append(Part(piece(im, h, edge=2, hard=True), [((c, S['neck'] + 8), (c, 150))]))
+        h &= ~(collar & (fit | (im.max(-1) - im.min(-1) < 26) & (name == 'raon'))); h &= ~((Y > S['neck'] + 4) & nd.binary_dilation(nd.binary_opening(fit, iterations=2), iterations=3)) if name in ('hanui', 'yeoul') else True; h = largest(nd.binary_opening(h, iterations=1))
+        if name == 'geuru': ny = S['neck']; row = np.nonzero(h[int(ny) - 40])[0]; mc, mw = (row[0] + row[-1]) / 2, (row[-1] - row[0]) / 2 + 2; h &= (Y < ny - 40) | (np.abs(X - mc) < mw * np.sqrt(np.clip(1 - (np.clip(Y - ny + 40, 0, None) / 62) ** 2, 0, 1)))
+        H['heads'].append(Part(piece(im, h, edge=2, hard=True, inner=name in ('hanui', 'yeoul', 'danbi')), [((c, S['neck'] + 8), (c, 150))]))
         bad = poles | nd.binary_dilation(h & (Y > S['neck'] - 4), iterations=3)
         for q in D['hole'].get(v, ()): bad = bad | poly(q)
-        bd = poly(D['body'][v]) & (Y > S['neck'] - 12); bd &= body | bad; gapm = poly([[(232, 325), (288, 325), (288, 475), (232, 475)], [(642, 325), (718, 325), (718, 475), (642, 475)]][v]) & body & (Y > S['neck'] - 6) if 'over' in D and v < 2 and name != 'bawi' else None; bd = bd | gapm if gapm is not None else bd; base = flat(im, nd.binary_erosion(bd & solid & ~nd.binary_dilation(bad, iterations=4) & (fit | (Y > 792) | (Y < 540) if name == 'danbi' else True), iterations=3), bd & (bad | ~solid))
+        bd = poly(D['body'][v]) & (Y > S['neck'] - 12); bd &= body | bad; gapm = poly([[(232, 325), (288, 325), (288, 475), (232, 475)], [(642, 325), (718, 325), (718, 475), (642, 475)]][v]) & body & (Y > S['neck'] - 6) if 'over' in D and v < 2 and name != 'bawi' else None; bd = bd | gapm if gapm is not None else bd; base = flat(im, nd.binary_erosion(bd & solid & ~nd.binary_dilation(bad, iterations=4) & (fit | (Y > 792) | (Y < 540) if name == 'danbi' else True), iterations=3), bd & (bad | ~solid), (522, 15) if name == 'mir' else (545, 30) if name == 'bawi' else (506, 20), 806 if name == 'danbi' else hem - 2, fit)
         if name == 'mir': tr = nd.binary_opening(bd & (Y > 660) & (im.max(-1) < 105) & (im[..., 2] < im[..., 0] + 4), iterations=3); tr = nd.binary_dilation(tr, iterations=9) & bd & (Y > 655) & ~nd.binary_dilation(PT.gold(im), iterations=2) & (im[..., 2] < im[..., 0] + 14); base[tr] = (50, 39, 72)
         bones = [((c, 318), (c, 588)), ((c, 588), (c, hem))]; lay2 = None
         if 'over' in D:
-            ov = poly(D['over'][v]); gl, gn = nd.label(nd.binary_closing(D.get('mcol', D['fit'])(im) & (Y < 495) & (Y > 300) & inv & (abs(X - c) < 145), iterations=6)); gs = np.r_[0, nd.sum(gl > 0, gl, range(1, gn + 1))]; ov = nd.binary_dilation((gs > 1500)[gl], iterations=3) & ~(hair & (Y < 330)) | ov & (Y < 360) if 'mcol' in D else ov; ov &= body & ~(Y < S['neck'] - 4) | ov & bad; hh = bad & ov; lay2 = Part(piece(near(im, nd.binary_erosion(ov & ~nd.binary_dilation(hh, iterations=2) & (D.get('mcol', D['fit'])(im)), iterations=1), hh) if hh.any() else im, ov, cloth), bones, soft=50)
+            ov = poly(D['over'][v]); gl, gn = nd.label(nd.binary_closing(D.get('mcol', D['fit'])(im) & (Y < 495) & (Y > 300) & inv & (abs(X - c) < 145), iterations=6)); gs = np.r_[0, nd.sum(gl > 0, gl, range(1, gn + 1))]; ov = nd.binary_dilation((gs > 1500)[gl], iterations=3) & ~(hair & (Y < 330)) | ov & (Y < 360) if 'mcol' in D else ov; ov &= body & ~(Y < S['neck'] - 4) | ov & bad; 
+            if name == 'danbi': ov = nd.binary_fill_holes(nd.binary_closing(ov, nd.generate_binary_structure(2, 2), iterations=9)) & (Y > S['neck'] - 4) & (ov | (abs(X - c) < 118)); ov = largest(nd.binary_opening(ov, iterations=4))
+            hh = bad & ov | (nd.binary_dilation(nd.binary_opening(ov & ~PT.green(im), iterations=2), iterations=4) & ov & ((Y < 425) & (v > 1)) if name == 'danbi' else bad & ov); lay2 = Part(piece(near(im, nd.binary_erosion(ov & ~nd.binary_dilation(hh, iterations=2) & (D.get('mcol', D['fit'])(im)), iterations=1), hh) if hh.any() else im, ov, cloth), bones, soft=50)
             in2 = nd.binary_erosion(ov, iterations=8) & (Y < 460); m2 = bd | in2; base = near(base, nd.binary_erosion(bd & fit & (Y > 470), iterations=2), m2 & (ov | ~bd)); bd = m2
+        F = {'danbi': (540, 830, 7, .30), 'hanui': (522, 640, 6, .42), 'yeoul': (522, 640, 6, .42), 'mir': (560, 850, 6, .34)}.get(name)
+        if F: base = folds(base, bd & (D['fit'](base) | (base.min(-1) > 150)), *F, seed=v + len(name))
         H['torso'].append((Part(piece(base, bd, cloth), bones, soft=50), lay2))
     # 다리
     L0 = cutout(D['legs']) if 'legs' in D else im; SL = PT.SPEC[D['legs']] if 'legs' in D else S; lb = np.median(L0[:60], (0, 1)); ls = np.abs(L0 - lb).max(2) > 12; pl = np.zeros_like(ls)
@@ -266,7 +297,9 @@ def chibi(name):
     # 팔과 손
     ap = poly(D.get('arm', ARM)); m = largest(nd.binary_fill_holes(nd.binary_opening(ap & solid | nd.binary_erosion(ap, iterations=5) & (Y < 585), iterations=1))); src = im
     if 'sleeve' in D: a, b, y1 = D['sleeve']; src = im.copy(); row = im[y1:y1 + 6, a + 4:b - 4].mean(0); src[D['top'][1] - 30:y1 + 4, a + 4:b - 4] = row; m |= (X > a + 3) & (X < b - 5) & (Y > D['top'][1]) & (Y < y1 + 4)
-    tx, ty, tr = D.get('top', (345, 377, 20)); cap = np.hypot(X - tx, (Y - ty) / 1.15) < tr; cg = nd.binary_erosion(m, iterations=4) & (Y < 440) & ((im.max(-1) > 50) if name != 'geuru' else True) & (D['fit'](im) if name in ('hanui', 'yeoul') else True); src = near(src, cg, cap & ~nd.binary_erosion(m, iterations=3)) if 'sleeve' not in D else src; m |= cap; aj = D.get('aj', AJ); ct = D.get('cut', 590); tog = name == 'raon' or name == 'geuru'
+    tx, ty, tr = D.get('top', (345, 377, 20)); cap = np.hypot(X - tx, (Y - ty) / 1.15) < tr; cg = nd.binary_erosion(m, iterations=4) & (Y < 440) & ((im.max(-1) > 50) if name != 'geuru' else True) & (D['fit'](im) if name in ('hanui', 'yeoul') else True); src = near(src, cg, cap & ~nd.binary_erosion(m, iterations=3)) if 'sleeve' not in D else src; m |= cap
+    if name in ('hanui', 'yeoul'): src = src.copy(); q = cap & ~nd.binary_erosion(m & ~cap | ap & solid, iterations=5); src[q] = np.median(im[cg], 0) * .92
+    aj = D.get('aj', AJ); ct = D.get('cut', 590); tog = name == 'raon' or name == 'geuru'
     H['arm'] = {s: (Part(piece(src, m & ((Y < ct) if tog else True), cloth), aj, soft=32), Part(piece(src, m & (Y < ct), cloth), aj, soft=32)) for s in 'rl'}
     if name == 'bawi': fm = poly([(363, 594), (424, 594), (424, 650), (395, 664), (363, 645)]) & solid; H['fist'], H['fist_len'] = Part(piece(im, fm), [((394, 596), (393, 640))]), 40
     else:
@@ -283,7 +316,7 @@ def chibi(name):
         front = nd.binary_dilation(np.hypot((X - 408) / 52, (Y - 567) / 129) < 1, iterations=1); sm = np.hypot((X - 790) / 52, (Y - 563) / 126) < 1; src = im.copy(); hl = sm & (X < 792); src[hl] = im[Y[hl], np.minimum(1584 - X[hl], 1999)]; H['weapon']['l'] = dict(shield=True, open=True, part=(Part(piece(im, front), [((408, 696), (408, 438))]), Part(piece(src, sm), [((790, 689), (790, 437))])), len=104, k=.43)
     if 'dagger' in D:
         bl = poly([(984, 664), (1008, 612), (1020, 618), (1018, 632), (1066, 650), (1119, 706), (1060, 697), (1006, 660), (994, 672)]); hd = poly([(928, 600), (940, 595), (1005, 628), (998, 648), (932, 614)]); src = im.copy(); src[poly([(950, 606), (1003, 632), (997, 645), (944, 616)])] = (92, 64, 48); src, out = steel(src, (1010, 645), (1117, 706), 11, 34); gd = poly([(984, 664), (1008, 612), (1020, 618), (1016, 640), (998, 670)]); src[gd] = (78, 62, 52); bl = gd | out; P = Part(piece(src, bl | hd, wpn=True), [((932, 604), (1117, 706))]); H['weapon'] = {s: dict(part=P, len=120, grip=.22, k=.52) for s in 'rl'}
-    if 'hammer' in D: hm = poly(S['pole'][2]) & body; src = im.copy(); src[poly([(930, 590), (1092, 645), (1086, 676), (930, 624)])] = (92, 58, 40); H['weapon']['r'] = dict(part=Part(piece(src, hm, wpn=True), [((846, 586), (1178, 698))]), len=204, grip=.28, k=.58)
+    if 'hammer' in D: hm = poly(S['pole'][2]) & body; src = im.copy(); src[poly([(930, 590), (1092, 645), (1086, 676), (930, 624)]) | nd.binary_dilation(hm & (X > 905) & (X < 1085) & (im[..., 0] > 128) & (im[..., 0] > im[..., 2] + 30), iterations=3)] = (92, 58, 40); H['weapon']['r'] = dict(part=Part(piece(src, hm, wpn=True), [((846, 586), (1178, 698))]), len=204, grip=.28, k=.58)
     if 'basket' in D: bm = poly([(30, 648), (55, 618), (75, 655), (95, 625), (117, 612), (138, 625), (152, 655), (178, 645), (190, 690), (168, 712), (160, 768), (110, 776), (70, 770), (46, 700), (30, 690)]) & solid & ~(fit & ((X > 148) | (Y < 660))) & ~(skinny(im) & (Y < 645)); H['weapon']['l'] = dict(hang=True, open=True, part=Part(piece(im, nd.binary_opening(largest(bm)) , wpn=True), [((116, 628), (106, 772))]), len=62, k=.43)
     if 'cape' in D:
         P = {}
