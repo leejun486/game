@@ -534,7 +534,9 @@ func _play(dt: float) -> void:
 	elif hero.acts() and _shoot > 0.5: col = Actor.ACT + (8 if who == 0 else 13) # 기술을 이어 쓰는 동안
 	elif _shoot > 0.0 and not hero.acts(): col = (9 if _shoot > 0.55 else 8) if not _casting or hero.columns() < 18 else 17 if _shoot > 0.35 else 16
 	elif magic.held != "" and hero.columns() >= 18: col = 16 # 마법을 모으는 동안 지팡이를 든다
-	elif _speed > 0.1: col = 2 + int(_walk) % 6
+	elif _speed > 0.1:
+		col = 2 + int(_walk) % 6
+		if hero.columns() >= 24 and fmod(_walk, 1.0) >= 0.5: col += 16 # 촘촘한 걷기 그림은 사이 장면까지 쓴다
 	if craft.pose() >= 0 and dead <= 0.0: col = craft.pose()
 	hero.show_frame(col, cam_yaw); craft.tick(dt); arts.tick(dt); vfx.tick(dt); magic.tick(dt); field.tick(dt); gear.tick(dt)
 	if started and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT): attack()
