@@ -302,7 +302,7 @@ func aim(auto := false) -> Dictionary:
 	var f := Vector3(sin(face), 0, cos(face)); return {"dir": f, "at": pos + f * 8.0}
 
 var _casting := false
-const BEAT := [0.045, 0.06, 0.04, 0.05, 0.12, 0.10] # 준비, 젖히기, 휘두르기, 맞히기, 마무리, 숨 고르기
+const BEAT := [0.035, 0.04, 0.04, 0.035, 0.045, 0.055, 0.07, 0.07, 0.07] # 준비 셋, 휘두르기 둘, 마무리 셋, 숨 고르기
 const WINDUP := 0.115 # 젖혔다가 나가는 순간까지
 var _act_t := 9.0; var _act_n := 0; var _act_k := 1.0
 ## 공격 동작을 시작한다. n: 몇 번째 베기, skip: 준비 동작을 얼마나 건너뛰나
@@ -311,7 +311,7 @@ func _act_col() -> int:
 	var t := _act_t / _act_k
 	for i in BEAT.size():
 		t -= BEAT[i]
-		if t < 0.0: return Actor.ACT + (15 if i == 5 else _act_n * 5 + i)
+		if t < 0.0: return Actor.ACT + (24 if i == 8 else _act_n * 8 + i)
 	return -1
 func _pose(dir: Vector3, spell := false) -> void: face = atan2(dir.x, dir.z); _shoot = 1.0; _casting = spell; sfx.play(kit().sfx); swing((1 if who == 0 else 2) if spell else 2, 1.0, 0.08)
 
@@ -526,12 +526,13 @@ func _play(dt: float) -> void:
 	var was := floori(_walk / 3.0); _walk += dt * 10.5 * _speed
 	if floori(_walk / 3.0) != was and _dash <= 0.0: sfx.play(_ground(), 0.8)
 	hero.facing = face; var col := int(_time * 1.6) % 2
-	if dead > 0.0: col = 11
-	elif arts.charge: col = Actor.ACT + 3 if hero.acts() else 9
+	if hero.columns() >= 30: col = [0, 24, 25, 26, 1, 27, 28, 29][int(_time * 5.0) % 8] # 숨쉬기
+	if dead > 0.0: col = Actor.ACT + 29 if hero.acts() else 11
+	elif arts.charge: col = Actor.ACT + 25 if hero.acts() else 9
 	elif _dash > 0.0: col = 10 + int((0.3 - _dash) / 0.3 * 3.99)
 	elif hero.acts() and _act_col() >= 0: col = _act_col()
-	elif hero.acts() and magic.held != "": col = Actor.ACT + (6 if who == 0 else 11)
-	elif hero.acts() and _shoot > 0.5: col = Actor.ACT + (8 if who == 0 else 13) # 기술을 이어 쓰는 동안
+	elif hero.acts() and magic.held != "": col = Actor.ACT + 26
+	elif hero.acts() and _shoot > 0.5: col = Actor.ACT + 27 # 기술을 이어 쓰는 동안
 	elif _shoot > 0.0 and not hero.acts(): col = (9 if _shoot > 0.55 else 8) if not _casting or hero.columns() < 18 else 17 if _shoot > 0.35 else 16
 	elif magic.held != "" and hero.columns() >= 18: col = 16 # 마법을 모으는 동안 지팡이를 든다
 	elif _speed > 0.1:

@@ -67,6 +67,7 @@ func _run() -> void:
 	if only == "magic": await _magic_shots(); get_tree().quit(); return
 	if only.begins_with("arts"): await _arts_shots(int(only.substr(4))); get_tree().quit(); return
 	if only == "ref": await _ref_shots(); get_tree().quit(); return
+	if only.begins_with("film"): await _film(int(only.substr(4))); get_tree().quit(); return
 	if only.begins_with("swing"): await _swing_shots(int(only.substr(5))); get_tree().quit(); return
 	if only == "favors": await _favor_shots(); get_tree().quit(); return
 	if only == "gear": await _gear_shots(); get_tree().quit(); return
@@ -692,3 +693,18 @@ func _spells() -> void:
 	check("땅속과 뿌리숲에서도 씀", f.origin != Vector2(-80, -80)); go(50, 32); check("돌아오면 땅이 새로 깔림", f.origin == Vector2(-80, -80)); m.clear()
 	var t0 := Time.get_ticks_msec(); _yard(58, 38); for i in 300: f.soak(f.around(Vector3(56, 0, 34), 6.0)[i], 0.9)
 	_cast("fire"); ticks(1); _cast("water", true); ticks(119); print("      마법 계산 %.2f ms/프레임" % ((Time.get_ticks_msec() - t0) / 120.0)); print("실패 %d개" % failed)
+
+
+## 실제로 하듯이 달리고, 멈추고, 세 번 베고, 구르는 모습을 이어서 찍는다 (기본 카메라)
+func _film(i: int) -> void:
+	g.start(); g.step = 8; g.lv = 9; g.weather.set_process(false); g.hour = 10.5; g.cam_yaw = 0.0; g.become(i); _yard(50, 34); ticks(30); var n := 0
+	for k in [KEY_D, KEY_S, KEY_A, KEY_W]:
+		key(k)
+		for j in 6: ticks(2); await shot("m%d_%02d" % [i, n]); n += 1
+		key(k, false)
+	ticks(8); await shot("m%d_%02d" % [i, n]); n += 1
+	for c in 3:
+		g.cds.a = 0.0; _put(0, g.pos.x + 2.1, g.pos.z + 0.3); ticks(1); g.attack()
+		for j in 7: ticks(1); await shot("m%d_%02d" % [i, n]); n += 1
+		ticks(4)
+	g.hp = 0.0; g.dead = 2.0; ticks(3); await shot("m%d_%02d" % [i, n])

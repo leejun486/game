@@ -3,7 +3,7 @@ extends MeshInstance3D
 ## 늘 카메라 쪽을 보고 서는 그림 캐릭터. 보는 방향에 맞는 그림을 8방향 중에서 고른다.
 
 var facing := 0.0
-const ACT := 100 # 이 번호부터는 공격 동작 그림(이름_a): 0~4 첫째, 5~9 둘째, 10~14 셋째, 15 숨 고르기
+const ACT := 100 # 이 번호부터는 공격 동작 그림(이름_a): 0~7 첫째, 8~15 둘째, 16~23 셋째, 24 숨 고르기, 25 힘 모으기, 26 마법 모으기, 27 이어 쓰기, 28 맞음, 29 쓰러짐
 var _act: Texture2D; var _cells: Vector2; var _h := 0.0; var _px := 0.0
 
 func setup(sheet: String, cell: Vector2i, px: float) -> Actor:

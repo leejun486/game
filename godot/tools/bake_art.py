@@ -87,7 +87,7 @@ def portrait(n):
     i, d = canvas(136, 160); circ(d, 68, 80, 54, fill=hx('5c4a3c'))
     a = np.array(i); H, W = a.shape[:2]; y, x = np.mgrid[0:H, 0:W] / S; q = np.clip(np.hypot(x - 60, y - 60) / 80, 0, 1); m = a[..., 3] > 0
     for k, (c0, c1) in enumerate(zip(hx('e6d2a6'), hx('6e5a48'))): a[..., k] = np.where(m, c0 + (c1 - c0) * q, a[..., k])
-    i = Image.fromarray(a); p = Image.open(ART / f'portrait{n}.png'); p = p.resize((p.width * S // 4, p.height * S // 4), 1)
+    i = Image.fromarray(a); p = Image.open(ART / f'portrait{n}.png').convert('RGBA'); al = np.array(p)[..., 3] > 60; y0 = int(np.nonzero(al.any(1))[0][0]); w = 384 if n == '' else 300 if n in ('_2', '_6') else 250; y0 = max(0, y0 - 14); p = p.crop((192 - w // 2, y0, 192 + w // 2, y0 + w * 352 // 384)).resize((384, 352), Image.LANCZOS); p = p.resize((p.width * S // 4, p.height * S // 4), 1)
     lay = Image.new('RGBA', i.size); lay.paste(p.resize((int(p.width * 1.16), int(p.height * 1.16)), 1), (int(11 * S), int(30 * S))); mask = Image.new('L', i.size); ImageDraw.Draw(mask).ellipse([14 * S, 26 * S, 122 * S, 134 * S], fill=255)
     i.paste(lay, (0, 0), Image.fromarray(np.minimum(np.array(lay)[..., 3], np.array(mask)))); i = metal(i, 68, 80, 60, 9); d = ImageDraw.Draw(i)
     poly(d, [(40, 26), (54, 12), (68, 20), (82, 12), (96, 26), (82, 24), (68, 30), (54, 24)], fill=INK); poly(d, [(44, 24), (55, 15), (68, 23), (81, 15), (92, 24), (82, 21), (68, 27), (54, 21)], fill=MI); gem(d, 68, 13, 10, hx('e8c070'))
