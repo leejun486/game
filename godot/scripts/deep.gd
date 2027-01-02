@@ -266,7 +266,7 @@ func use(t: Dictionary) -> void:
 			if g.step != 10: return
 			g.count += 1; g.sfx.play("boom"); g.sfx.play("splash"); g._shake = 0.4; var v: Vector2 = VALVES[t.i]; g.fx.burst(Vector3(v.x, 1.6, v.y + 0.5), 40, "#9fe8ff", {"glow": 2.0, "up": 4.0}); g.hud.toast(["물이 빠지고 돌다리가 떠오른다", "서쪽 물길에서 돌다리가 떠오른다", "북쪽, 저수조로 가는 길이 열렸다"][t.i]); g._check(); g.save()
 		"chest":
-			chests.append(t.i); g.sfx.play("read"); g.sfx.play("coin"); var c: Vector2 = CHESTS[t.i]; g.fx.burst(Vector3(c.x, 0.8, c.y), 36, "#ffe08a", {"glow": 2.0, "up": 4.0})
+			chests.append(t.i); g.sfx.play("read"); g.sfx.play("coin"); var c: Vector2 = CHESTS[t.i]; g.fx.burst(Vector3(c.x, 0.8, c.y), 36, "#ffe08a", {"glow": 2.0, "up": 4.0}); g.cheer.burst("chest", Vector3(c.x, g.world.floor_y(c.x, c.y) + 0.3, c.y))
 			if t.i == 1: g.gear.gain("c5")
 			else: var n: int = [90, 0, 60][t.i]; g.gold += n; g.potions += 2; g.hud.toast("금화 %d닢과 물약 2병을 얻었습니다" % n)
 			g.save()

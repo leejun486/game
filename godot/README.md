@@ -10,7 +10,7 @@
 
 ## 조작
 
-WASD 이동, Shift 구르기, 왼쪽 클릭 공격, Space 가까운 적 공격, Q·R·T 기술, E 대화·채집·쓰다듬기, 1 물약, 2 요리 먹기, I 가방, C 장비, F2 계절·F3 날씨 바꿔 보기, X 거절·닫기, 오른쪽 드래그 시점 회전, F1 안내, F11 전체 화면
+WASD 이동, Shift 구르기, 왼쪽 클릭 공격, Space 가까운 적 공격, Q·R·T 기술, E 대화·채집·쓰다듬기, 1 물약, 2 요리 먹기, I 가방, C 장비, V 몸짓, B 길동무 바꾸기, F2 계절·F3 날씨 바꿔 보기, X 거절·닫기, F·G 또는 휠 버튼 드래그로 시점 회전, F1 안내, F11 전체 화면
 
 ## 진행 순서
 
@@ -50,7 +50,7 @@ WASD 이동, Shift 구르기, 왼쪽 클릭 공격, Space 가까운 적 공격, 
 | `shaders/` | 풀, 잎, 돌, 땅, 물, 캐릭터, 색 보정 |
 | `tools/` | 그림과 지형을 만드는 Python 도구(numpy, pillow 필요) |
 
-`tools`의 순서는 `bake_sprites.py` → `bake_art.py`이고, 지형은 `bake_world.py`, 소리는 `bake_audio.py`(ffmpeg 필요), 고를 수 있는 캐릭터는 `bake_characters.py`입니다. 음원 출처는 [sound/CREDITS.md](sound/CREDITS.md)에 있습니다.
+`tools`의 순서는 `bake_sprites.py` → `bake_art.py`이고, 지형은 `bake_world.py`, 소리는 `bake_audio.py`(ffmpeg 필요), 고를 수 있는 캐릭터는 `bake_characters.py`입니다. 음원 출처는 [sound/CREDITS.md](sound/CREDITS.md)에 있습니다. 몸짓, 길동무, 아이콘에 쓴 공개 도구 열 가지는 [tools/kit/README.md](tools/kit/README.md)에 정리했습니다.
 
 ## 검사
 

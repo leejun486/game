@@ -243,7 +243,7 @@ func use(t: Dictionary) -> void:
 			if t.i != opened(): return
 			seed = 0.0; g.count += 1; var l: Vector2 = LAMPS[t.i]; g.sfx.play("level"); g.sfx.play("boom", 0.5); g._shake = 0.3; g.fx.burst(Vector3(l.x, 2.2, l.y + 0.4), 60, "#ffe08a", {"glow": 2.4, "up": 3.0, "spd": 5.0}); g.hud.toast(["동쪽 길의 가시덤불이 걷힌다", "북쪽 길의 가시덤불이 걷힌다", "가장 깊은 곳으로 가는 길이 열렸다"][t.i]); g._check(); g.save()
 		"chest":
-			chests.append(t.i + 3); g.sfx.play("read"); g.sfx.play("coin"); var c: Vector2 = CHESTS[t.i]; g.fx.burst(Vector3(c.x, 0.8, c.y), 36, "#ffe08a", {"glow": 2.0, "up": 4.0})
+			chests.append(t.i + 3); g.sfx.play("read"); g.sfx.play("coin"); var c: Vector2 = CHESTS[t.i]; g.fx.burst(Vector3(c.x, 0.8, c.y), 36, "#ffe08a", {"glow": 2.0, "up": 4.0}); g.cheer.burst("chest", Vector3(c.x, g.world.floor_y(c.x, c.y) + 0.3, c.y))
 			if t.i == 1: g.gear.gain("c6")
 			else: var n: int = [120, 0, 150][t.i]; g.gold += n; g.potions += 2; g.hud.toast("금화 %d닢과 물약 2병을 얻었습니다" % n)
 			g.save()

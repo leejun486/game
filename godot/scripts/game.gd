@@ -71,7 +71,7 @@ var talk_name := ""; var talk_lines: Array = []; var talk_ask := false; var help
 var mobs: Array[Dictionary] = []
 var autotest := false; var _chests: Array = []
 
-var world: World; var hud: Hud; var fx: Fx; var vfx := Vfx.new(); var stop := 0.0; var sfx: Sfx; var hero: Actor; var folk: Folk; var favors: Favors; var boss: Boss; var turtle: Boss; var treant: Boss; var deep: Deep; var grove: Grove; var foes: Foes; var craft := Craft.new(); var arts := Heroes.new(); var gear := Gear.new(self); var weather := Weather.new(); var music: Music; var cam: Camera3D; var sun: DirectionalLight3D; var env: Environment; var attr: CameraAttributesPractical; var grade: ShaderMaterial
+var world: World; var hud: Hud; var fx: Fx; var vfx := Vfx.new(); var stop := 0.0; var sfx: Sfx; var hero: Actor; var folk: Folk; var favors: Favors; var boss: Boss; var turtle: Boss; var treant: Boss; var deep: Deep; var grove: Grove; var foes: Foes; var craft := Craft.new(); var cheer := Cheer.new(); var arts := Heroes.new(); var gear := Gear.new(self); var weather := Weather.new(); var music: Music; var cam: Camera3D; var sun: DirectionalLight3D; var env: Environment; var attr: CameraAttributesPractical; var grade: ShaderMaterial
 var _look := Vector3.INF; var _speed := 0.0; var _shoot := 0.0; var _dash := 0.0; var _dir := Vector3.ZERO; var _hurt := 0.0; var _shake := 0.0; var _time := 0.0; var _walk := 0.0; var _save_t := 0.0; var _mote := 0.0; var _fire := 0.0; var _drag := false; var _mouse_used := false; var _talk_done := Callable()
 var _shots: Array[Dictionary] = []; var _rains: Array[Dictionary] = []; var _falling: Array[Dictionary] = []; var _arrow: ArrayMesh; var _arrow_mat: StandardMaterial3D;
 
@@ -88,7 +88,7 @@ func pace() -> float: return kit().spd * (1.0 + craft.buff("speed") + gear.stat(
 func hero_y() -> float: return hero.position.y
 
 ## PLAY.bat이 고른 가벼운 그래픽. 그림자, 계단 현상 제거, 먼 풀을 줄인다
-var light := false; var _ok_path := ""; var _frames := 0
+var light := false; var _quiet := 0.0; var _ok_path := ""; var _frames := 0
 func _ease() -> void:
 	get_viewport().msaa_3d = Viewport.MSAA_DISABLED; get_viewport().scaling_3d_scale = 0.8; RenderingServer.directional_shadow_atlas_set_size(2048, true)
 	env.ssao_enabled = false; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS; attr.dof_blur_near_enabled = false; world.lush = 0.5
@@ -109,7 +109,7 @@ func _ready() -> void:
 	deep = world.deep; deep.g = self; deep.chests = _chests; deep.plan(); grove = world.grove; grove.g = self; grove.chests = deep.chests; grove.plan(); add_child(world); world.build(); world.add_child(deep); deep.build(self); world.add_child(grove); grove.build(self); foes = Foes.new(self)
 	_mark("소리"); fx = Fx.new(); add_child(fx); sfx = Sfx.new(); add_child(sfx)
 	_mark("주인공"); hero = Actor.new(); add_child(hero); add_child(vfx); add_child(arts); arts.g = self; add_child(field); field.setup(self); add_child(magic); magic.setup(self); vfx.setup(self); become(who)
-	_mark("마을"); favors = Favors.new(); folk = Folk.new(); add_child(folk); folk.setup(self); add_child(favors); favors.setup(self); add_child(craft); craft.setup(self); add_child(weather); weather.setup(self); music = Music.new(); add_child(music)
+	_mark("마을"); favors = Favors.new(); folk = Folk.new(); add_child(folk); folk.setup(self); add_child(favors); favors.setup(self); add_child(craft); craft.setup(self); add_child(cheer); cheer.setup(self); add_child(weather); weather.setup(self); music = Music.new(); add_child(music)
 	for kind: String in SPAWNS:
 		for p: Vector2 in SPAWNS[kind]: _spawn(kind, p)
 	for p: Vector2 in [Vector2(46, 24), Vector2(47.6, 23.4), Vector2(51, 24.6), Vector2(52.6, 23.6), Vector2(54.4, 24.8), Vector2(49.4, 22.6)]: _spawn("moss", p)
@@ -135,7 +135,7 @@ func _blank() -> void:
 	print("[단계] 빈 창 정상"); get_tree().quit()
 
 func become(i: int) -> void:
-	var was := max_hp(); var wm := max_mp(); who = i; pick = i; hero.setup("hero" if i == 0 else "hero_%d" % i, Vector2i.ONE * kit().cell, Heroes.px(i)); gear.look(); arts.clear(); magic.clear(); hp = maxf(1.0, hp * max_hp() / was); mp = mp * max_mp() / wm
+	var was := max_hp(); var wm := max_mp(); who = i; pick = i; hero.setup("hero" if i == 0 else "hero_%d" % i, Vector2i.ONE * kit().cell, Heroes.px(i)); hero.learn("hero" if i == 0 else "hero_%d" % i); gear.look(); arts.clear(); magic.clear(); hp = maxf(1.0, hp * max_hp() / was); mp = mp * max_mp() / wm
 
 func _stage() -> void:
 	env = Environment.new(); env.background_mode = Environment.BG_COLOR; env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -156,7 +156,7 @@ func _make_arrow() -> ArrayMesh:
 func save() -> void:
 	if autotest and save_path == "user://save2.json": return
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
-	if f: f.store_string(JSON.stringify({"hero": who, "lv": lv, "xp": xp, "gold": gold, "hp": hp, "mp": mp, "step": step, "count": count, "read": read, "hour": hour, "day": day, "bow": bow, "potions": potions, "side": side, "chests": deep.chests, "craft": craft.data(), "gear": gear.data(), "weather": weather.data(), "x": pos.x, "z": pos.z}))
+	if f: f.store_string(JSON.stringify({"hero": who, "lv": lv, "xp": xp, "gold": gold, "hp": hp, "mp": mp, "step": step, "count": count, "read": read, "hour": hour, "day": day, "bow": bow, "potions": potions, "side": side, "chests": deep.chests, "craft": craft.data(), "gear": gear.data(), "pet": cheer.pet, "weather": weather.data(), "x": pos.x, "z": pos.z}))
 
 func _load() -> void:
 	if not FileAccess.file_exists(save_path): return
@@ -164,7 +164,7 @@ func _load() -> void:
 	if not d is Dictionary: return
 	who = clampi(int(d.get("hero", 0)), 0, Heroes.LIST.size() - 1); pick = who; lv = int(d.get("lv", 1)); xp = int(d.get("xp", 0)); gold = int(d.get("gold", 0)); hp = maxf(1.0, d.get("hp", 120.0)); mp = d.get("mp", 60.0); step = clampi(int(d.get("step", 0)), 0, QUEST.size() - 1); count = int(d.get("count", 0)); hour = d.get("hour", 10.5); day = int(d.get("day", 1)); pos = Vector3(d.get("x", START.x), 0, d.get("z", START.z))
 	for i: Variant in d.get("read", []): read.append(int(i))
-	craft.restore(d.get("craft", {})); weather.g = self; weather.restore(d.get("weather", {})); fresh = false; bow = int(d.get("bow", 0)); potions = int(d.get("potions", 0))
+	craft.restore(d.get("craft", {})); cheer.pet = clampi(int(d.get("pet", 1)), 0, 3); weather.g = self; weather.restore(d.get("weather", {})); fresh = false; bow = int(d.get("bow", 0)); potions = int(d.get("potions", 0))
 	for id: String in side:
 		var q: Dictionary = d.get("side", {}).get(id, {}); side[id] = {"s": int(q.get("s", 0)), "got": (q.get("got", []) as Array).map(func(v: Variant) -> int: return int(v))}
 		if id == "board": side[id].k = clampi(int(q.get("k", 0)), 0, Favors.JOBS.size() - 1); side[id].day = int(q.get("day", 0))
@@ -192,7 +192,11 @@ func _unhandled_input(e: InputEvent) -> void:
 		if k == KEY_F11: DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN); return
 		if not started:
 			_page_key(k); return
+		if cheer.menu and k >= KEY_1 and k <= KEY_9: cheer.choose(k - KEY_1); return
+		if cheer.menu and (k == KEY_ESCAPE or k == KEY_X): cheer.menu = false; return
 		match k:
+			KEY_V: cheer.toggle()
+			KEY_B: if not busy(): cheer.next_pet()
 			KEY_E: interact()
 			KEY_Q: skill("q")
 			KEY_R: skill("r")
@@ -220,6 +224,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			elif not started: _page_click(hud.page_at(e.position))
 			elif talk_lines: next_talk()
 			elif craft.active(): craft.click(e.position)
+			elif cheer.menu: cheer.click(e.position); _quiet = 0.25
 		elif e.button_index == MOUSE_BUTTON_MIDDLE: _drag = e.pressed # 오른쪽 클릭은 마법이라 휠 버튼으로 돌린다
 		elif e.button_index == MOUSE_BUTTON_WHEEL_UP: cam_dist = maxf(7.0, cam_dist - 0.8)
 		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN: cam_dist = minf(22.0, cam_dist + 0.8)
@@ -334,7 +339,7 @@ func skill(k: String) -> void:
 func dash() -> void:
 	if busy() or cds.dash > 0.0: return
 	cds.dash = 1.0; _dash = 0.3; var v := move_input(); _dir = v.normalized() if v.length() > 0.1 else Vector3(sin(face), 0, cos(face)); face = atan2(_dir.x, _dir.z)
-	fx.burst(hero.position + Vector3.UP * 0.1, 12, "#d9c39a", {"up": 1.0}); sfx.play("roll")
+	fx.burst(hero.position + Vector3.UP * 0.1, 12, "#d9c39a", {"up": 1.0}); cheer.burst("dust", hero.position); sfx.play("roll")
 
 ## 날아가는 것: v 빠르기, life 시간, pierce 꿰뚫기, home 쫓아가기, fire 터지기, r 굵기
 func shoot(dir: Vector3, mul: float, node: MeshInstance3D = null, o := {}) -> Dictionary:
@@ -357,10 +362,10 @@ func damage(e: Dictionary, mul: float, touch := true) -> void:
 	if e.boss: e.boss.wake()
 	elif e.state == "idle": e.state = "chase"
 	hud.pop(top, str(n) + ("!" if lucky else ""), Color("#ffc93c") if lucky else Color.WHITE); fx.burst(e.a.position + Vector3.UP * 0.7, 7, {"boar": "#a0764f", "slime": "#8fdcff", "frog": "#a8e070", "bat": "#a684c0", "golem": "#a8b4b0", "turtle": "#a8b4b0", "burr": "#b06238", "spore": "#b080e0", "wisp": "#ffb050", "stump": "#a87c58", "treant": "#a87c58"}.get(e.kind, "#ff8b6b"))
-	if touch: sfx.play("hit"); gear.touch(e); vfx.hit(e.a.position + Vector3.UP * minf(0.8, e.d.h * 0.45) + cam.global_basis.z * 0.5, Vector3(e.p.x - pos.x, 0, e.p.z - pos.z).normalized(), "#ffd860" if lucky else arts.hue(), lucky or mul >= 2.0); if lucky: stop = maxf(stop, 0.045)
+	if touch: sfx.play("hit"); gear.touch(e); vfx.hit(e.a.position + Vector3.UP * minf(0.8, e.d.h * 0.45) + cam.global_basis.z * 0.5, Vector3(e.p.x - pos.x, 0, e.p.z - pos.z).normalized(), "#ffd860" if lucky else arts.hue(), lucky or mul >= 2.0); if lucky: stop = maxf(stop, 0.045); cheer.burst("crit", e.a.position + Vector3.UP * minf(1.0, e.d.h * 0.5) + cam.global_basis.z * 0.6)
 	if e.hp > 0.0: return
 	sfx.play("coin", 0.7)
-	e.dead = 0.01; var g := randi_range(e.d.gold[0], e.d.gold[1]); g = roundi(g * (1.0 + gear.stat("gold"))); gold += g; hud.pop(top + Vector3.UP * 0.5, "+%d" % g, Color("#ffe08a")); fx.burst(e.a.position + Vector3.UP * 0.5, 18, "#ffd35c", {"glow": 1.8, "up": 4.0}); gain_xp(e.d.xp)
+	e.dead = 0.01; var g := randi_range(e.d.gold[0], e.d.gold[1]); g = roundi(g * (1.0 + gear.stat("gold"))); gold += g; hud.pop(top + Vector3.UP * 0.5, "+%d" % g, Color("#ffe08a")); cheer.coins(e.a.position, 2 + g / 8); gain_xp(e.d.xp)
 	if e.boss: e.boss.fell()
 	if e.d.has("wild"): foes.calm(e)
 	craft.drop(e.kind, top + Vector3.UP); gear.drop(e.kind)
@@ -370,7 +375,7 @@ func damage(e: Dictionary, mul: float, touch := true) -> void:
 func gain_xp(n: int) -> void:
 	xp += n
 	while xp >= need_xp():
-		xp -= need_xp(); lv += 1; hp = max_hp(); mp = max_mp(); hud.toast("레벨 %d 달성" % lv); sfx.play("level"); fx.burst(hero.position + Vector3.UP * 0.3, 50, "#ffe58a", {"glow": 2.2, "up": 6.0, "spd": 2.5, "life": 1.1, "g": 4.0})
+		xp -= need_xp(); lv += 1; hp = max_hp(); mp = max_mp(); hud.toast("레벨 %d 달성" % lv); sfx.play("level"); fx.burst(hero.position + Vector3.UP * 0.3, 50, "#ffe58a", {"glow": 2.2, "up": 6.0, "spd": 2.5, "life": 1.1, "g": 4.0}); cheer.burst("level", hero.position); cheer.act(1)
 
 func hurt(n: int) -> void:
 	if dead > 0.0 or _dash > 0.0: return
@@ -436,7 +441,7 @@ func near_target() -> Dictionary:
 func drink() -> void:
 	if busy() or potions <= 0: return
 	if hp >= max_hp(): hud.toast("체력이 가득합니다"); return
-	potions -= 1; hp = minf(max_hp(), hp + max_hp() * 0.5); sfx.play("read"); fx.burst(hero.position + Vector3.UP, 20, "#ff8a8a", {"glow": 1.6, "up": 3.0})
+	potions -= 1; hp = minf(max_hp(), hp + max_hp() * 0.5); sfx.play("read"); cheer.burst("heal", hero.position)
 
 ## 머리 위 표시: ! 새 이야기, ? 끝낸 부탁
 func sign_of(id: String, old := false) -> String:
@@ -539,8 +544,10 @@ func _play(dt: float) -> void:
 		col = 2 + int(_walk) % 6
 		if hero.columns() >= 24 and fmod(_walk, 1.0) >= 0.5: col += 16 # 촘촘한 걷기 그림은 사이 장면까지 쓴다
 	if craft.pose() >= 0 and dead <= 0.0: col = craft.pose()
-	hero.show_frame(col, cam_yaw); craft.tick(dt); arts.tick(dt); vfx.tick(dt); magic.tick(dt); field.tick(dt); gear.tick(dt)
-	if started and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT): attack()
+	var mood := cheer.pose(_speed > 0.1 or _dash > 0.0, _shoot > 0.0 or _hurt > 0.0 or arts.charge or magic.held != ""); if mood >= 0: col = mood
+	hero.show_frame(col, cam_yaw); cheer.tick(dt); craft.tick(dt); arts.tick(dt); vfx.tick(dt); magic.tick(dt); field.tick(dt); gear.tick(dt)
+	_quiet = maxf(0.0, _quiet - dt) # 몸짓을 고른 클릭은 공격이 아니다
+	if started and _quiet <= 0.0 and not cheer.menu and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT): attack()
 	if Input.is_physical_key_pressed(KEY_SPACE): attack(true)
 	if step == 6 and boss == null: _spawn("ram", Boss.HOME); boss = Boss.new(self); boss.e = mobs[-1]; boss.e.boss = boss; boss.reset()
 	if step == 11 and turtle == null: _spawn("turtle", Deep.ARENA); turtle = Turtle.new(self); turtle.e = mobs[-1]; turtle.e.boss = turtle; turtle.reset()

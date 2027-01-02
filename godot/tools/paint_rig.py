@@ -9,7 +9,7 @@ from PIL import Image, ImageDraw
 from scipy import ndimage as nd
 ROOT = Path(__file__).resolve().parent; sys.path.insert(0, str(ROOT))
 N, FOOT, SS, OUT = 592, 573, 2, 528 # 592칸에 그리고 528칸으로 줄여 담는다
-MO = dict(np.load(ROOT / 'motion' / 'motion.npz')); BONE = {b: i for i, b in enumerate(MO['bones'])}
+MO = dict(np.load(ROOT / 'motion' / 'motion.npz')); MO.update(np.load(ROOT / 'motion' / 'motion_ual.npz')); BONE = {b: i for i, b in enumerate(MO['bones'])}
 lum = lambda c: c[..., 0] * .3 + c[..., 1] * .59 + c[..., 2] * .11
 
 @njit(cache=True)
@@ -117,13 +117,13 @@ def largest(m): lab, n = nd.label(m); return lab == 1 + np.argmax(nd.sum(m, lab,
 def frames(clip, n, loop, span=(0, 1)):
     a = MO[clip]; L = len(a); return [a[min(int(round((span[0] + (span[1] - span[0]) * i / (n if loop else max(n - 1, 1))) * (L - 1))), L - 1)] for i in range(n)]
 def unit(v): return v / max(np.linalg.norm(v), 1e-6)
-def solve(f, R):
+def solve(f, R, hug=1):
     """KayKit 관절 방향에 우리 체형의 길이를 입힌다. 눈금은 결과 그림 화소, 위가 +y"""
     p = lambda b: f[BONE[b], 0]; ax = lambda b, i: f[BONE[b], 1 + i]; J = {}; hip0 = .39; hs = R['leg'] / .39
     J['hips'] = np.array([p('hips')[0], p('hips')[1] - hip0, p('hips')[2]]) * hs * .8 + (0, R['leg'], 0); up = unit(p('head') - p('hips')); J['neck'] = J['hips'] + up * R['torso']; J['up'] = up
     cx = ax('chest', 0); J['yaw'] = math.atan2(-cx[2], cx[0]); hx = ax('head', 0); J['hyaw'] = math.atan2(-hx[2], hx[0]); J['hup'] = ax('head', 1); px = ax('hips', 0); J['pyaw'] = math.atan2(-px[2], px[0])
     for s, sg in (('r', -1), ('l', 1)):
-        sh = J['neck'] - up * R['drop'] + cx * sg * R['shoulder']; ua = unit(p(f'lowerarm.{s}') - p(f'upperarm.{s}')); fa = unit(p(f'wrist.{s}') - p(f'lowerarm.{s}')); low = np.clip(-ua[1] * 1.6, 0, 1) # 내린 팔은 몸에 붙인다
+        sh = J['neck'] - up * R['drop'] + cx * sg * R['shoulder']; ua = unit(p(f'lowerarm.{s}') - p(f'upperarm.{s}')); fa = unit(p(f'wrist.{s}') - p(f'lowerarm.{s}')); low = hug * np.clip(-ua[1] * 1.6, 0, 1) # 내린 팔은 몸에 붙인다
         ua = unit(ua - cx * (ua @ cx) * .8 * low); fa = unit(fa - cx * (fa @ cx) * .78 * low); el = sh + ua * R['arm'][0]; wr = el + fa * R['arm'][1]; J['arm' + s] = [sh, el, wr]; J['slot' + s] = ax(f'handslot.{s}', 1).copy(); J['hand' + s] = unit(p(f'handslot.{s}') - p(f'wrist.{s}'))
         h = J['hips'] + px * sg * R['hipw']; k = h + unit(p(f'lowerleg.{s}') - p(f'upperleg.{s}')) * R['legs'][0]; a = k + unit(p(f'foot.{s}') - p(f'lowerleg.{s}')) * R['legs'][1]; J['leg' + s] = [h, k, a]; t = unit(p(f'toes.{s}') - p(f'foot.{s}')); J['toe' + s] = t
     return J
@@ -153,7 +153,7 @@ def compose(H, J, v, o):
     nk, hp = cam(J['neck']), cam(J['hips']); thigh = (J['legr'][1] - J['legr'][0] + J['legl'][1] - J['legl'][0]) / 2; sk = unit(np.array([thigh[0] * .55, -abs(thigh[1]) - 12, thigh[2] * .55]) + o.get('sway', 0)); hem = hp + cam.d(sk) * R['skirt'] * 1.0
     def sheet(part, dst, wd, ends, flip): L = blank(); part.draw(L, dst, wd, ends, flip); return L
     T = H['torso'][tv]; tors = lambda p: sheet(p, [(nk, hp), (hp, hem)], w, w * .8, tf)
-    if 'cape' in H and H['cape'][tv] is not None:
+    if 'cape' in H and o.get('cape', True) and H['cape'][tv] is not None:
         back = unit(np.array([-math.sin(J['yaw']), 0, -math.cos(J['yaw'])])); fl = o.get('flow', .15); e1 = J['neck'] - (0, R['cape'] * .5, 0) + back * (6 + fl * R['cape'] * .35); e2 = e1 - (0, R['cape'] * .5 * (1 - fl * .4), 0) + back * fl * R['cape'] * .6; add(0 if tv <= 2 else 5.5, lambda: sheet(H['cape'][tv], [(nk, cam(e1)), (cam(e1), cam(e2))], w, w * .8, tf))
     legs = []
     for s in 'rl':
@@ -166,10 +166,11 @@ def compose(H, J, v, o):
         if o.get('pole') and W and W.get('pole'): # 지팡이와 창은 땅을 짚듯 세워 든다
             f = np.array([math.sin(J['yaw']), 0, math.cos(J['yaw'])]); sd = np.array([math.cos(J['yaw']), 0, -math.sin(J['yaw'])]) * sg; a, b = [(.34, .7), (.62, .1), (.06, .9), (.4, .7), (.38, .5)][v]; el = sh + unit(sd * (.25 + a * .4) - np.array([0, .9, 0]) + f * (b - .5) * .25) * R['arm'][0]; wr = el + unit(sd * a + f * b + np.array([0, .12, 0])) * R['arm'][1]; hd = unit(wr - el); slot = unit(np.array([0, 1, 0]) + f * o.get('tip', .05) + sd * .05)
         if o.get('low') and W and not W.get('pole') and not W.get('hang') and not W.get('shield'): slot = unit(slot * (1 - o['low']) - np.array([0, o['low'] * 1.1, 0]) + np.array([math.cos(J['yaw']), 0, -math.sin(J['yaw'])]) * sg * .18)
-        hz = cam.z((el + wr) / 2) - cz; raised = el[1] > sh[1] - R['arm'][0] * .12 or wr[1] > sh[1] + 8; front = hz > (-3 if v in (0, 1) else 4); key = (6.5 if raised else 4) if front else 2; key = 8 if front and wr[1] > chin and cam.z(wr) > cam.z(J['neck']) + 4 else key
-        palm = wr + hd * R['palm']; fist = W is not None and 'fist' in H and not W.get('open')
+        hz = cam.z((el + wr) / 2) - cz; raised = el[1] > sh[1] - R['arm'][0] * .12 or wr[1] > sh[1] + 8; front = hz > (-3 if v in (0, 1) else 4); key = (6.5 if raised else 4) if front else 2; key = 8 if o.get('top') == s or front and wr[1] > chin and cam.z(wr) > cam.z(J['neck']) + 4 else key
+        palm = wr + hd * R['palm']; fist = W is not None and 'fist' in H and not W.get('open'); bare = W is None and o.get('bare') # 팔 그림에 손이 없는 사람은 빈손일 때 주먹을 따로 그린다
         def arm(sh=sh, el=el, wr=wr, palm=palm, s=s, fist=fist): return sheet(H['arm'][s][1 if fist else 0], [(cam(sh), cam(el)), (cam(el), cam(wr)), (cam(wr), cam(palm))], tuple(w * H.get('armw', 1) * g for g in (1.06, 1.1, 1.2)), w * .9, (s != H.get('native', 'l')) != (v >= 3))
         add(key, arm)
+        if bare: add(key + .02, lambda palm=palm, wr=wr: sheet(H['fist'], [(cam(wr), cam(wr) + unit(cam.d(palm - wr) + 1e-3) * H['fist_len'] * w * 1.02)], w * 1.08, w * 1.08, cam.d(palm - wr)[0] < 0), drop=False)
         if W and W.get('hang'): # 바구니는 손에 늘 늘어져 있다
             add(key - .01 if not front else max(key, 4) + .01, lambda W=W, palm=palm: sheet(W['part'], [(cam(palm), cam(palm + unit(np.array([0, -1., 0]) + o.get('sway', 0) * .6) * W['len']))], W['k'] * SS, W['k'] * SS, False))
         elif W and W.get('shield'):
@@ -377,9 +378,42 @@ def save(name, done, out):
         im = Image.fromarray(o[..., :4], 'RGBA'); im.save(out / f'{nm}{tail}.webp', quality=92, alpha_quality=100, method=2, exact=True); al = o[..., 3]; L = lum(o[..., :3].astype(np.float32)); g = (o[..., 5] > 128) & (al > 90); c = (o[..., 4] > 128) & (al > 90) & ~g
         Image.fromarray(np.stack([c * 255, g * 255, np.where(al > 30, np.clip(L * np.where(g, 1.3, 1.7), 0, 255), 0)], -1).astype(np.uint8)).resize((15 * OUT, 4 * OUT), Image.BOX).save(out / f'{nm}{tail}_m.webp', quality=90, method=2)
         if not sh: im.crop((0, 0, 10 * OUT, 8 * OUT)).resize((5 * OUT, 4 * OUT), Image.LANCZOS).save(out / f'{nm}_s.webp', quality=92, alpha_quality=100, method=2, exact=True)
+# 몸짓: 줄마다 (동작, 보는 쪽, 구간, 설정) 열 장씩
+EMOTE = [('Dance_Loop', 0, (0, 1), {}), ('Cheer', 0, (0, 1), {}), ('Yes', 0, (0, 1), {}), ('Idle_FoldArms_Loop', 0, (0, 1), {}), ('Sit_Floor_Idle', 1, (0, 1), {}), ('Lie_Idle', 2, (0, 1), dict(lie=True, cape=False)), ('Consume', 0, (0, 1), {}), ('Farm_Harvest', 1, (0, 1), dict(cape=False))]
+def emote(name):
+    H = _H.setdefault(name, None) or HEROES[name](); o = np.zeros((len(EMOTE) * OUT, 10 * OUT, 6), np.uint8)
+    for r, (clip, v, span, opt) in enumerate(EMOTE):
+        slide = np.zeros(3); tries = 0; cut = 24 if clip == 'Sit_Floor_Idle' else 6; todo = list(enumerate(frames(clip, 10, clip.endswith(('Loop', 'Idle')), span)))
+        while todo:
+            k, f = todo.pop(0); Fs = [(0, f)] + todo if k == 0 else Fs
+            J = solve(f, H['R'], .25); q = dict(opt, weapon=False, bare=name in ('raon', 'geuru'), flow=.12, wag=math.sin(k / 10 * math.tau))
+            if clip == 'Dance_Loop': # 좌우로 흔들며 한 팔씩 번갈아 치켜든다
+                t = k / 10 * math.tau; C = solve(MO['Cheer'][24], H['R'], 0); J['hips'] = J['hips'] + (9 * math.sin(t), -7 * abs(math.sin(t * 2)), 0); J['neck'] = J['neck'] + (15 * math.sin(t), -7 * abs(math.sin(t * 2)), 0); J['hyaw'] += .2 * math.sin(t)
+                for s_, w in (('r', max(0, -math.sin(t)) ** .6), ('l', max(0, math.sin(t)) ** .6)):
+                    A, B = J['arm' + s_], C['arm' + s_]; sh = A[0] + (15 * math.sin(t), -7 * abs(math.sin(t * 2)), 0); ua = unit(unit(A[1] - A[0]) * (1 - w) + (unit(B[1] - B[0]) + (0, .5, 0)) * w); fa = unit(unit(A[2] - A[1]) * (1 - w) + (unit(B[2] - B[1]) + (0, .8, 0)) * w); el = sh + ua * H['R']['arm'][0]; J['arm' + s_] = [sh, el, el + fa * H['R']['arm'][1]]; J['hand' + s_] = fa
+            if clip in ('Yes', 'Consume'): # 손이 화면 쪽으로 누우면 사라져 보이므로 팔을 옆으로 펴서 잡는다
+                t = k / 10 * math.tau; sh, e0, w0 = J['arml']; side = np.sign(sh[0] - J['neck'][0]) or 1; b = .5 - .5 * math.cos(t * 2)
+                if clip == 'Yes': ua, fa = unit(np.array([side * .5, -.85, .2])), unit(np.array([side * (.42 - .2 * b), .9, .2])); J['neck'] = J['neck'] + (0, -5 * b, 0)
+                else: q['top'] = 'l'; el = sh + unit(np.array([side * .42, -.5, .75])) * H['R']['arm'][0]; ua = unit(el - sh); to = J['neck'] + (side * 14, 20 - 12 * b, 30); fa = unit(np.append((to - el)[:2], 10)); J['neck'] = J['neck'] + (0, -2.5 * b, 0)
+                el = sh + ua * H['R']['arm'][0]; J['arml'] = [sh, el, el + fa * H['R']['arm'][1]]; J['handl'] = fa
+            if q.pop('lie', False): low = min(min(a[1] for a in J['leg' + s] + J['arm' + s]) for s in 'rl'); d = np.array([0, 34 - min(low, J['hips'][1], J['neck'][1]), 0]); mid = (J['neck'] + J['hips']) / 2; d = d - (mid[0], 0, mid[2])
+            else: ground(J, H['R']); d = np.array([-J['hips'][0], (20 - J['hips'][1] + k % 1) if clip == 'Sit_Floor_Idle' else 0, -J['hips'][2]]) * (.3 if clip == 'Dance_Loop' else 1, 1, 1)
+            d = d + slide; J['hips'] = J['hips'] + d; J['neck'] = J['neck'] + d; [J.__setitem__(a, [p + d for p in J[a]]) for a in ('armr', 'arml', 'legr', 'legl')]
+            if 'hang' in H['weapon'].get('l', ()): q.pop('weapon')
+            im = compose(H, J, v, q).astype(np.uint8); ys, xs = np.nonzero(im[..., 3] > 40); push = np.array([max(0, 6 - xs.min()) - max(0, xs.max() - OUT + 7), max(0, ys.max() - OUT + 1 + cut) - max(0, 6 - ys.min())]) # 칸 밖으로 잘리는 몸짓은 줄 전체를 옮겨 처음부터 다시 그린다
+            if push.any() and tries < 9: tries += 1; slide = slide + np.array([push[0] * 1.15 + np.sign(push[0]) * 4, push[1] * 1.15 + np.sign(push[1]) * 4, 0]) * N / OUT; todo = list(Fs); continue
+            o[r * OUT:r * OUT + OUT, k * OUT:k * OUT + OUT] = im
+    return name, o
+def save_emote(name, o, out):
+    n = ORDER.index(name); nm = 'hero' + (f'_{n}' if n else '') + '_e'; Image.fromarray(o[..., :4], 'RGBA').save(out / f'{nm}.webp', quality=92, alpha_quality=100, method=2, exact=True); al = o[..., 3]; L = lum(o[..., :3].astype(np.float32)); c = (o[..., 4] > 128) & (al > 90)
+    Image.fromarray(np.stack([c * 255, c * 0, np.where(al > 30, np.clip(L * 1.7, 0, 255), 0)], -1).astype(np.uint8)).resize((5 * OUT, len(EMOTE) * OUT // 2), Image.BOX).save(out / f'{nm}_m.webp', quality=90, method=2)
 if __name__ == '__main__':
     from multiprocessing import Pool
     names = sys.argv[1].split(',') if len(sys.argv) > 1 else ORDER; out = Path(sys.argv[2]) if len(sys.argv) > 2 else ROOT.parent / 'art'
+    if sys.argv[3:] == ['emote']:
+        with Pool(4) as p:
+            for n, o in p.imap(emote, names): save_emote(n, o, out); print(n, 'emote', flush=True)
+        sys.exit()
     with Pool(4) as p:
         R = [p.map_async(job, [(n, v) for v in range(5)], 1) for n in names]
         for n, r in zip(names, R): save(n, r.get(), out); print(n, flush=True)

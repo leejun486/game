@@ -4,7 +4,7 @@ extends RefCounted
 
 const SLOTS := ["w", "a", "c"]
 const SLOT_NAMES := {"w": "무기", "a": "갑옷", "c": "장신구"}
-const ARMS := ["활", "검", "지팡이", "창", "쌍검", "꽃바구니", "망치", "방울검"] # 캐릭터별 무기 이름
+const ARMS := ["숲 지팡이", "검", "지팡이", "창", "쌍검", "꽃바구니", "망치", "방울검"] # 캐릭터별 무기 이름
 # 이름, 능력, 설명, 값(0이면 팔지 않음), 얻는 곳. 첫 글자가 칸, 숫자가 그림 칸이자 색
 const ITEMS := {
 	"w0": ["손때 묻은 %s", {}, "길을 떠날 때부터 쓰던 것", 0, ""],
@@ -156,7 +156,7 @@ func click(at: Vector2) -> void:
 			return
 
 # ── 그리기 ───────────────────────────────────
-func icon(c: CanvasItem, id: String, at: Vector2, k: float, tint := Color.WHITE) -> void: c.draw_texture_rect_region(_tex, Rect2(at, Vector2(32, 32) * k), Rect2(int(id.substr(1)) * 32, (g.who if id[0] == "w" else 8 if id[0] == "a" else 9) * 32, 32, 32), tint)
+func icon(c: CanvasItem, id: String, at: Vector2, k: float, tint := Color.WHITE) -> void: c.draw_texture_rect_region(_tex, Rect2(at - Vector2(k, k), Vector2(34, 34) * k), Rect2(int(id.substr(1)) * 68, (g.who if id[0] == "w" else 8 if id[0] == "a" else 9) * 68, 68, 68), tint)
 
 ## 화면을 닫으면 미리 보기도 감춘다
 func step() -> void:

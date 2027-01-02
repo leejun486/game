@@ -67,6 +67,9 @@ func _run() -> void:
 	if only == "magic": await _magic_shots(); get_tree().quit(); return
 	if only.begins_with("arts"): await _arts_shots(int(only.substr(4))); get_tree().quit(); return
 	if only == "ref": await _ref_shots(); get_tree().quit(); return
+	if only == "cheer": g.start(); g.step = 8; g.lv = 9; _cheer(); print("실패 %d개" % failed); get_tree().quit(1 if failed else 0); return
+	if only.begins_with("parade"): await _parade(int(only.substr(6))); get_tree().quit(); return
+	if only.begins_with("cheer"): await _cheer_shots(int(only.substr(5))); get_tree().quit(); return
 	if only.begins_with("film"): await _film(int(only.substr(4))); get_tree().quit(); return
 	if only.begins_with("swing"): await _swing_shots(int(only.substr(5))); get_tree().quit(); return
 	if only == "favors": await _favor_shots(); get_tree().quit(); return
@@ -105,7 +108,7 @@ func _run() -> void:
 	g.save_path = "user://autotest.json"; g.save(); var was := [g.step, g.gold, g.bow, g.potions, g.side.sheep.s, g.side.herb.s, g.side.cook.s, g.craft.data().duplicate(true)]; g.craft.restore({}); g.side.cook.s = 0; g.step = 0; g.gold = 0; g.bow = 0; g.potions = 0; g.side.sheep.s = 0; g.side.herb.s = 0; g._load(); DirAccess.remove_absolute(g.save_path); g.save_path = "user://save2.json"; check("저장하고 이어하기", was.slice(0, 7) == [g.step, g.gold, g.bow, g.potions, g.side.sheep.s, g.side.herb.s, g.side.cook.s] and was[7].bag == g.craft.bag and was[7].dex == g.craft.dex and was[7].garden == g.craft.garden)
 	go(13, -8.6); check("나루터 위에 섬", absf(g.hero.position.y - 0.27) < 0.03); go(21, -11); check("물에 들어가지 않음", Vector2(g.pos.x - 21, g.pos.z + 11).length() > 8.0)
 	go(44.8, -4.4); check("집 안으로 못 들어감", Vector2(g.pos.x - 44.8, g.pos.z + 4.4).length() > 2.0)
-	_deep(); _grove(); _gear(); _seasons()
+	_deep(); _grove(); _gear(); _seasons(); _cheer()
 	tap(KEY_F1); check("안내 열기", g.help_open); tap(KEY_F1); check("안내 닫기", not g.help_open)
 	print("실패 %d개" % failed); get_tree().quit(1 if failed else 0)
 
@@ -696,6 +699,48 @@ func _spells() -> void:
 
 
 ## 실제로 하듯이 달리고, 멈추고, 세 번 베고, 구르는 모습을 이어서 찍는다 (기본 카메라)
+## 몸짓, 길동무, 효과
+func _cheer() -> void:
+	var c := g.cheer; g.hp = g.max_hp(); g.hour = 10.5; for m in g.mobs: m.p = Vector3(40, 0, 48) if not m.boss else m.p
+	go(Game.HOME.x, Game.HOME.z); c.stop(); ticks(5)
+	for i in 8: # 그림의 모든 칸이 차 있고 가장자리에서 잘리지 않았나
+		var im: Image = (load("res://art/%s_e.webp" % ("hero_%d" % i if i else "hero")) as Texture2D).get_image(); if im.is_compressed(): im.decompress()
+		var empty := 0; var cut := 0
+		for k in 80:
+			var r := im.get_region(Rect2i(k % 10 * 528, k / 10 * 528, 528, 528)); var u := r.get_used_rect(); if u.size.x < 60 or u.size.y < 60: empty += 1
+			for e in 528: if r.get_pixel(e, 2).a > 0.5 or r.get_pixel(2, e).a > 0.5 or r.get_pixel(525, e).a > 0.5 or r.get_pixel(e, 525).a > 0.5: cut += 1
+		check("%s 몸짓 그림 80칸" % Heroes.LIST[i].name, empty == 0 and cut == 0, "빈 칸 %d, 잘린 점 %d" % [empty, cut])
+	tap(KEY_V); ticks(1); check("몸짓 고르기 열기", c.menu); tap(KEY_1); ticks(3); check("춤추기", c.row == 0 and not c.menu and c._loop.has("note")); var mp := g.mp; ticks(60); check("춤은 계속된다", c.row == 0 and g.mp >= mp)
+	key(KEY_D); ticks(3); key(KEY_D, false); check("움직이면 몸짓이 그친다", c.row < 0 and not c._loop.has("note")); tap(KEY_V); tap(KEY_2); ticks(4); check("만세", c.row == 1); ticks(90); check("만세는 끝난다", c.row < 0)
+	tap(KEY_V); tap(KEY_5); ticks(3); g.attack(); ticks(1); check("공격하면 일어선다", c.row < 0); ticks(40); ticks(620); check("가만히 있으면 앉아 쉰다", c.row == 4); ticks(1400); check("오래 쉬면 존다", c.row == 5 and c._loop.has("sleep")); c.stop()
+	var was := c.pet; for i in 4: tap(KEY_B); ticks(2)
+	check("길동무 네 번 바꾸면 제자리", c.pet == was); c.adopt(2); go(Game.HOME.x, Game.HOME.z); key(KEY_D); ticks(70); key(KEY_D, false); ticks(40); check("길동무가 따라온다", Vector2(c._at.x - g.pos.x, c._at.z - g.pos.z).length() < 2.3)
+	c.act(7, true); ticks(3); check("쓰다듬기", c._loop.has("hearts")); ticks(120); check("하트는 사라진다", not c._loop.has("hearts"))
+	g.save_path = "user://autotest.json"; g.save(); c.pet = 0; g._load(); check("길동무 기록", c.pet == 2); DirAccess.remove_absolute(g.save_path)
+	c.coins(g.pos + Vector3(2, 0, 0), 5); check("금화가 튄다", c._coins.size() == 5); ticks(120); check("금화가 주인공에게 온다", c._coins.is_empty() and c._live.is_empty())
+	g.craft.bag["grill"] = 1; g.craft.eat("grill"); ticks(2); check("먹는 몸짓", c.row == 6); c.stop()
+
+## 움직이는 소개 그림에 쓸 장면
+func _parade(i: int) -> void:
+	g.start(); g.step = 8; g.lv = 9; g.weather.set_process(false); g.hour = 10.5; g.cam_yaw = 0.0; g.become(i); g.cheer.adopt(1 + i % 3); _yard(50, 34); ticks(30); var n := 0
+	for r in [0, 7]:
+		g.cheer.act(r, r == 7); for j in 10: ticks(3); await shot("p%d_%02d" % [i, n]); n += 1
+		g.cheer.stop()
+	key(KEY_D); for j in 8: ticks(3); await shot("p%d_%02d" % [i, n]); n += 1
+	key(KEY_D, false)
+
+## 몸짓, 길동무, 효과를 차례로 찍는다
+func _cheer_shots(i: int) -> void:
+	g.start(); g.step = 8; g.lv = 9; g.weather.set_process(false); g.hour = 10.5; g.cam_yaw = 0.0; g.become(i); g.cheer.adopt(1 + i % 3); _yard(50, 34); ticks(30); var n := 0
+	for r in 8:
+		g.cheer.act(r, r == 7); if r == 6: g.cheer.burst("heal", g.hero.position)
+		if r == 7: g.cheer.burst("sprout", g.hero.position + Vector3(-0.8, 0, 0.2))
+		ticks(9); await shot("c%d_%02d" % [i, n]); n += 1; ticks(13); await shot("c%d_%02d" % [i, n]); n += 1; g.cheer.stop()
+	tap(KEY_V); ticks(1); await shot("c%d_menu" % i); g.cheer.menu = false
+	key(KEY_D); ticks(8); await shot("c%d_w0" % i); ticks(5); await shot("c%d_w1" % i); tap(KEY_SHIFT); ticks(4); await shot("c%d_w2" % i); key(KEY_D, false); ticks(12)
+	var m := _put(0, g.pos.x + 2.1, g.pos.z + 0.3); ticks(1); m.d = m.d.duplicate(); m.d.gold = [40, 40]; m.hp = 1.0; g.damage(m, 99.0); ticks(6); await shot("c%d_w3" % i); ticks(9); await shot("c%d_w4" % i); ticks(12); await shot("c%d_w5" % i); g.gain_xp(g.need_xp()); ticks(9); await shot("c%d_w6" % i)
+	tap(KEY_C); ticks(2); await shot("c%d_gear" % i)
+
 func _film(i: int) -> void:
 	g.start(); g.step = 8; g.lv = 9; g.weather.set_process(false); g.hour = 10.5; g.cam_yaw = 0.0; g.become(i); _yard(50, 34); ticks(30); var n := 0
 	for k in [KEY_D, KEY_S, KEY_A, KEY_W]:

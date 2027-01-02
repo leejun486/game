@@ -37,7 +37,7 @@ func setup(game: Game) -> void:
 	var m := MeshKit.new(); m.at(Vector3(0, 0.05, 0), Vector3(0.17, 0.12, 0.17), "#f4f0e4"); m.at(Vector3(0, 0.14, 0), Vector3(0.14, 0.1, 0.14), "#e0403a"); m.at(Vector3(0, 0.25, 0), Vector3(0.035, 0.16, 0.035), "#e0403a"); _bob = _node(m)
 	m = MeshKit.new(); m.tube(Vector3.ZERO, Vector3(0, 0, 1.3), 0.03, 0.022, MeshKit.col("#8a5a34"), 6); m.tube(Vector3(0, 0, 1.3), Vector3(0, 0, 2.5), 0.022, 0.01, MeshKit.col("#b88850"), 6); m.at(Vector3(0, -0.06, 0.25), Vector3(0.09, 0.11, 0.11), "#5a606c"); _rod = _node(m)
 	for i in 8: var s := MeshKit.new(); s.at(Vector3(0, 0, 0.5), Vector3(0.014, 0.014, 1.0), "#f0f4f4"); _line.append(_node(s))
-	_catch = Sprite3D.new(); _catch.texture = _tex; _catch.hframes = 16; _catch.pixel_size = 0.034; _catch.billboard = BaseMaterial3D.BILLBOARD_ENABLED; _catch.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST; _catch.layers = 2; add_child(_catch)
+	_catch = Sprite3D.new(); _catch.texture = _tex; _catch.hframes = 16; _catch.pixel_size = 0.017; _catch.billboard = BaseMaterial3D.BILLBOARD_ENABLED; _catch.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR; _catch.layers = 2; add_child(_catch)
 	# 텃밭의 당근과 무. 뽑으면 다음 날 다시 자란다
 	for row in 2:
 		for j in 7:
@@ -75,7 +75,7 @@ func eat(id: String) -> void:
 	if id == "burnt": g.hp = minf(g.max_hp(), g.hp + 5.0); g.hud.toast("씁쓸한 맛이 납니다"); return
 	var r: Array = RECIPES[plain(id)]; var fine := id.ends_with("+")
 	if r[3] > 0.0: var t: float = r[3] * (1.5 if fine else 1.0); food = {"id": plain(id), "t": t, "max": t}
-	g.hp = minf(g.max_hp(), g.hp + g.max_hp() * r[1] * (1.5 if fine else 1.0)); g.fx.burst(g.hero.position + Vector3.UP, 22, "#ffd98a", {"glow": 1.6, "up": 3.0}); g.hud.toast("%s: %s" % [title(id), r[4]]); g.save()
+	g.hp = minf(g.max_hp(), g.hp + g.max_hp() * r[1] * (1.5 if fine else 1.0)); g.cheer.act(6); g.cheer.burst("heal", g.hero.position); g.hud.toast("%s: %s" % [title(id), r[4]]); g.save()
 
 func drop(kind: String, at: Vector3) -> void:
 	var id: String = {"mushroom": "mush", "boar": "meat"}.get(kind, "")
@@ -104,7 +104,7 @@ func near() -> Dictionary:
 func use(t: Dictionary) -> void:
 	match t.craft:
 		"cook": mode = "menu"; _pick = 0; _rows.clear(); g.sfx.play("talk"); g.face = atan2(Village.CENTER.x - g.pos.x, Village.CENTER.y - g.pos.z)
-		"plant": garden[str(t.plant.i)] = g.day; add(t.plant.id); g.sfx.play("pick"); g.hud.pop(t.plant.n.position + Vector3.UP * 0.5, ITEMS[t.plant.id][0] + " +1", Color("#c8f4a8")); g.fx.burst(t.plant.n.position, 10, "#6a4630", {"up": 2.0}); g.favors.note("plant"); g.save()
+		"plant": garden[str(t.plant.i)] = g.day; add(t.plant.id); g.sfx.play("pick"); g.hud.pop(t.plant.n.position + Vector3.UP * 0.5, ITEMS[t.plant.id][0] + " +1", Color("#c8f4a8")); g.fx.burst(t.plant.n.position, 10, "#6a4630", {"up": 2.0}); g.cheer.act(7); g.cheer.burst("sprout", t.plant.n.position - Vector3.UP * 0.1); g.favors.note("plant"); g.save()
 		"fish":
 			if g.side.cook.s == 0: g.hud.toast("낚싯대가 없습니다. 여관 주인 보리에게 물어봅시다"); return
 			_cast()
@@ -131,7 +131,7 @@ func _lose(why: String) -> void: g.hud.toast(why); cancel()
 
 func _caught() -> void:
 	var f: Array = FISH[fish]; _size = randi_range(f[0], f[1]); var best: bool = _size > int(dex.get(fish, 0)); dex[fish] = maxi(_size, int(dex.get(fish, 0))); add(fish); mode = "show"; _t = 0.0; _result = "%s %dcm%s" % [ITEMS[fish][0], _size, " · 최고 기록!" if best else ""]
-	g.gain_xp(8 if fish == "minnow" else 16); g.sfx.play("level" if fish == "gold" else "quest"); g.fx.burst(_float_at, 34, "#c8f0ff", {"up": 5.0, "spd": 2.0}); _catch.frame = ITEMS[fish][1]; g.favors.note("fish", _size); g.save()
+	g.gain_xp(8 if fish == "minnow" else 16); g.sfx.play("level" if fish == "gold" else "quest"); g.fx.burst(_float_at, 34, "#c8f0ff", {"up": 5.0, "spd": 2.0}); g.cheer.burst("splash", _float_at); _catch.frame = ITEMS[fish][1]; g.favors.note("fish", _size); g.save()
 
 func _held() -> bool: return Input.is_physical_key_pressed(KEY_E) or Input.is_physical_key_pressed(KEY_SPACE) or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 
@@ -273,7 +273,7 @@ func pose() -> int:
 	return 14 if mode in ["wait", "bite", "cook"] else -1
 
 # ── 화면 ─────────────────────────────────────
-func icon(c: CanvasItem, id: String, at: Vector2, k: float, tint := Color.WHITE) -> void: c.draw_texture_rect_region(_tex, Rect2(at, Vector2(24, 24) * k), Rect2(ITEMS[plain(id)][1] * 24, 0, 24, 24), tint)
+func icon(c: CanvasItem, id: String, at: Vector2, k: float, tint := Color.WHITE) -> void: c.draw_texture_rect_region(_tex, Rect2(at - Vector2(k, k), Vector2(26, 26) * k), Rect2(ITEMS[plain(id)][1] * 52, 0, 52, 52), tint)
 
 func draw(h: Hud) -> void:
 	var o := h._over; var c := h.size / 2

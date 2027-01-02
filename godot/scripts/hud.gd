@@ -73,8 +73,8 @@ func _draw() -> void:
 	var lord := game.lord()
 	if lord:
 		var w := 720.0; var x := size.x / 2 - w / 2; draw_rect(Rect2(x - 5, 61, w + 10, 26), INK); draw_rect(Rect2(x - 3, 63, w + 6, 22), Color("#b98850")); draw_rect(Rect2(x, 66, w, 16), INK); draw_rect(Rect2(x, 66, w * maxf(0.0, lord.e.hp / lord.e.d.hp), 16), Color("#d8403a")); draw_rect(Rect2(x, 66, w * maxf(0.0, lord.e.hp / lord.e.d.hp), 6), Color("#f47a5c")); _mid(self, _bold, Vector2(size.x / 2, 50), lord.name, 24, CREAM)
-	_txt(self, _small, Vector2(18, size.y - 24), "F1 조작 안내 · C 장비", 20, CREAM)
-	if game.gear.unseen: _txt(self, _small, Vector2(244, size.y - 24), "새 장비!", 20, Color("#ffd94a"))
+	_txt(self, _small, Vector2(18, size.y - 24), "F1 조작 안내 · C 장비 · V 몸짓", 20, CREAM)
+	if game.gear.unseen: _txt(self, _small, Vector2(330, size.y - 24), "새 장비!", 20, Color("#ffd94a"))
 	_skills()
 
 ## 여섯 원소. 짧게 누르면 작은 마법, 길게 누르면 큰 마법
@@ -126,6 +126,7 @@ func _draw_over() -> void:
 	if not game.started and game.page == "pick": _draw_pick()
 	elif _title > 0.0 and not (game.started and _picked): _draw_title(_title)
 	_picked = game.page == "pick"
+	if game.started: game.cheer.draw(self)
 	if game.help_open: _draw_help()
 
 func _map_marks() -> void:
@@ -224,6 +225,6 @@ func _force(h: Dictionary) -> float: return [1.0, 1.4, 1.25, 1.3, 0.85, 1.05, 2.
 
 func _draw_help() -> void:
 	_over.draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.5)); var r := Rect2(size / 2 - Vector2(340, 338), Vector2(680, 676)); _over.draw_style_box(_panel, r); _txt(_over, _bold, r.position + Vector2(48, 66), "조작 안내", 36, Color("#ffd98a")); var y := 120.0
-	for q: Array in [["W A S D", "이동"], ["Shift", "구르기 (공격을 피할 수 있음)"], ["왼쪽 클릭", "공격 (누르고 있으면 계속)"], ["Space", "가까운 적 공격"], ["Q · R · T", "%s · %s · %s" % [game.kit().q.name, game.kit().r.name, game.kit().t.name]], ["3 ~ 8", "원소 마법 (길게 누르면 큰 마법)"], ["E", "말 걸기, 낚시, 요리, 채집"], ["1 · 2 · I · C", "물약 · 요리 먹기 · 가방 · 장비"], ["F · G", "시점 회전 (휠 버튼 드래그도 됨)"], ["오른쪽 클릭", "마지막에 쓴 마법"], ["휠 · F11", "확대 · 전체 화면"], ["F2 · F3", "계절 · 날씨 바꿔 보기"]]:
-		_txt(_over, _bold, r.position + Vector2(48, y), q[0], 24, BRASS); _txt(_over, _bold, r.position + Vector2(240, y), q[1], 24, CREAM); y += 43.0
+	for q: Array in [["W A S D", "이동"], ["Shift", "구르기 (공격을 피할 수 있음)"], ["왼쪽 클릭", "공격 (누르고 있으면 계속)"], ["Space", "가까운 적 공격"], ["Q · R · T", "%s · %s · %s" % [game.kit().q.name, game.kit().r.name, game.kit().t.name]], ["3 ~ 8", "원소 마법 (길게 누르면 큰 마법)"], ["E", "말 걸기, 낚시, 요리, 채집"], ["1 · 2 · I · C", "물약 · 요리 먹기 · 가방 · 장비"], ["F · G", "시점 회전 (휠 버튼 드래그도 됨)"], ["오른쪽 클릭", "마지막에 쓴 마법"], ["휠 · F11", "확대 · 전체 화면"], ["V · B", "몸짓 고르기 · 길동무 바꾸기"], ["F2 · F3", "계절 · 날씨 바꿔 보기"]]:
+		_txt(_over, _bold, r.position + Vector2(48, y), q[0], 24, BRASS); _txt(_over, _bold, r.position + Vector2(240, y), q[1], 24, CREAM); y += 39.5
 	_txt(_over, _small, r.position + Vector2(48, 646), "F1 또는 클릭으로 닫기", 20, Color("#c9b898"))

@@ -121,7 +121,7 @@ func _progress(id: String) -> void:
 	g.save()
 
 func _give(id: String, coin: int, xp: int, extra: String) -> void:
-	g.side[id].s = 3; g.gold += coin; g.gain_xp(xp); g.sfx.play("coin"); g.sfx.play("level"); g.hud.toast("부탁 완료! 금화 %d닢%s" % [coin, extra]); g.save()
+	g.side[id].s = 3; g.gold += coin; g.gain_xp(xp); g.sfx.play("coin"); g.sfx.play("level"); g.hud.toast("부탁 완료! 금화 %d닢%s" % [coin, extra]); g.cheer.act(1); g.save()
 
 func _talk(id: String) -> void:
 	var who: String = PEOPLE[id][0]; var a: Actor = _actors[id]; g.face = atan2(a.position.x - g.pos.x, a.position.z - g.pos.z)
