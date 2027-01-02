@@ -70,6 +70,10 @@ func _run() -> void:
 	if only == "cheer": g.start(); g.step = 8; g.lv = 9; _cheer(); print("실패 %d개" % failed); get_tree().quit(1 if failed else 0); return
 	if only.begins_with("parade"): await _parade(int(only.substr(6))); get_tree().quit(); return
 	if only.begins_with("cheer"): await _cheer_shots(int(only.substr(5))); get_tree().quit(); return
+	if only.begins_with("angle"): await _life_shots(int(only.substr(5))); get_tree().quit(); return
+	if only == "life": g.start(); g.step = 8; _life(); get_tree().quit(); return
+	if only == "reel": await _reel_film(); get_tree().quit(); return
+	if only == "folk": await _folk_shots(); get_tree().quit(); return
 	if only.begins_with("film"): await _film(int(only.substr(4))); get_tree().quit(); return
 	if only.begins_with("swing"): await _swing_shots(int(only.substr(5))); get_tree().quit(); return
 	if only == "favors": await _favor_shots(); get_tree().quit(); return
@@ -104,7 +108,7 @@ func _run() -> void:
 	while g.step == 6 and t < 2500:
 		t += 1; seen[g.boss._state] = true; low = minf(low, g.hp); _dodge(0.033); g.tick(0.033)
 	key(KEY_SPACE, false); check("보스 처치 (%.0f초, 체력 최저 %d/%d, 공격 %s)" % [t * 0.033, int(low), int(g.max_hp()), " ".join(seen.keys())], g.step == 7 and seen.has("charge") and seen.has("rear")); ticks(60)
-	meet("maru"); finish(); check("첫 장 완료", g.step == 8); _fish_cook(); await _craft_shots(); _favors(); g.day += 0; g.hour = 20.0; meet("bori"); finish(); check("여관에서 쉬기", absf(g.hour - 8.0) < 0.1)
+	meet("maru"); finish(); check("첫 장 완료", g.step == 8); _fish_cook(); await _craft_shots(); _life(); _favors(); g.day += 0; g.hour = 20.0; meet("bori"); finish(); check("여관에서 쉬기", absf(g.hour - 8.0) < 0.1)
 	g.save_path = "user://autotest.json"; g.save(); var was := [g.step, g.gold, g.bow, g.potions, g.side.sheep.s, g.side.herb.s, g.side.cook.s, g.craft.data().duplicate(true)]; g.craft.restore({}); g.side.cook.s = 0; g.step = 0; g.gold = 0; g.bow = 0; g.potions = 0; g.side.sheep.s = 0; g.side.herb.s = 0; g._load(); DirAccess.remove_absolute(g.save_path); g.save_path = "user://save2.json"; check("저장하고 이어하기", was.slice(0, 7) == [g.step, g.gold, g.bow, g.potions, g.side.sheep.s, g.side.herb.s, g.side.cook.s] and was[7].bag == g.craft.bag and was[7].dex == g.craft.dex and was[7].garden == g.craft.garden)
 	go(13, -8.6); check("나루터 위에 섬", absf(g.hero.position.y - 0.27) < 0.03); go(21, -11); check("물에 들어가지 않음", Vector2(g.pos.x - 21, g.pos.z + 11).length() > 8.0)
 	go(44.8, -4.4); check("집 안으로 못 들어감", Vector2(g.pos.x - 44.8, g.pos.z + 4.4).length() > 2.0)
@@ -184,7 +188,7 @@ func _cook(id: String, hits := 3) -> void:
 func _fish_cook() -> void:
 	var c := g.craft; c.bag = {}; go(DOCK_END.x, DOCK_END.y); tap(KEY_E); check("낚싯대 없이는 못 낚음", not c.active())
 	meet("bori"); finish(); check("보리의 낚싯대", g.side.cook.s == 1)
-	go(DOCK_END.x, DOCK_END.y); tap(KEY_E); ticks(30); tap(KEY_E); check("너무 빨리 당기면 놓침", not c.active() and c.bag.is_empty())
+	go(DOCK_END.x, DOCK_END.y); tap(KEY_E); ticks(60); tap(KEY_E); check("너무 빨리 당기면 놓침", not c.active() and c.bag.is_empty())
 	tap(KEY_E)
 	for i in 300:
 		if c.mode == "": break
@@ -740,6 +744,54 @@ func _cheer_shots(i: int) -> void:
 	key(KEY_D); ticks(8); await shot("c%d_w0" % i); ticks(5); await shot("c%d_w1" % i); tap(KEY_SHIFT); ticks(4); await shot("c%d_w2" % i); key(KEY_D, false); ticks(12)
 	var m := _put(0, g.pos.x + 2.1, g.pos.z + 0.3); ticks(1); m.d = m.d.duplicate(); m.d.gold = [40, 40]; m.hp = 1.0; g.damage(m, 99.0); ticks(6); await shot("c%d_w3" % i); ticks(9); await shot("c%d_w4" % i); ticks(12); await shot("c%d_w5" % i); g.gain_xp(g.need_xp()); ticks(9); await shot("c%d_w6" % i)
 	tap(KEY_C); ticks(2); await shot("c%d_gear" % i)
+
+## 낚시 그림, 숨쉬기, 마을 사람의 말하기
+func _life() -> void:
+	var all := true; var me: int = g.who
+	for i in 8: g.become(i); all = all and g.hero.can_fish()
+	check("여덟 명 모두 낚시 그림이 있음", all); g.become(me); _yard(50, 34); ticks(5)
+	var ups := {}; var cols := {}
+	for i in 420: ticks(1); ups[snappedf(g.hero.get_instance_shader_parameter("life").x, 0.1)] = 1; cols[int(g.hero.get_instance_shader_parameter("frame").x)] = 1
+	check("서 있으면 숨 쉬고 눈 깜박이고 둘러봄", ups.size() >= 9 and cols.has(313) and cols.has(314) and cols.has(315))
+	var was: int = g.side.cook.s; g.side.cook.s = maxi(1, was); go(DOCK_END.x, DOCK_END.y); tap(KEY_E); cols = {}; var c := g.craft
+	for i in 40: ticks(1); cols[c.pose() - Actor.FISH] = 1
+	c.cancel(); g.side.cook.s = was; check("낚싯대를 들어 뒤로 젖혔다 던짐 %s" % [cols.keys()], cols.has(0) and cols.has(1) and cols.has(2) and cols.has(3) and cols.has(4))
+	var a: Actor = g.folk._actors.bori; go(g.folk.at.bori.x + 1.5, g.folk.at.bori.y + 0.5); ticks(2); g.say(Folk.PEOPLE.bori[0], ["안녕!"]); cols = {}
+	for i in 140: ticks(1); cols[int(a.get_instance_shader_parameter("frame").x)] = 1
+	finish(); ticks(3); check("마을 사람이 말하며 손짓함 %s" % [cols.keys()], cols.has(5) and cols.has(2) and a.columns() == 8 and int(a.get_instance_shader_parameter("frame").x) < 2)
+## 눈으로 볼 짧은 영상 (초당 15장)
+func _reel_film() -> void:
+	g.start(); g.step = 8; g.weather.set_process(false); g.hour = 10.5; g.become(0); var n := 0; var c := g.craft
+	g.side.cook.s = 1; go(DOCK_END.x, DOCK_END.y); g.cam_yaw = 0.0; ticks(20); tap(KEY_E)
+	for j in 80:
+		if c.mode == "wait" and j < 30: c.fish = "minnow"; c._wait = 1.5
+		if c.mode == "bite" and c._t > 0.35: tap(KEY_E)
+		if c.mode == "reel": c.spot = c.zone + 0.1; if j == 58: c._caught()
+		ticks(2); await shot("r_%03d" % n); n += 1
+	c.cancel(); g.cam_yaw = 0.0; _yard(50, 34); g.face = 0.5; ticks(40)
+	for j in 50: ticks(2); await shot("r_%03d" % n); n += 1
+	go(g.folk.at.bori.x + 1.5, g.folk.at.bori.y + 0.9); ticks(40); g.say(Folk.PEOPLE.bori[0], ["어서 와! 오늘은 낚시하기 참 좋은 날이지?"])
+	for j in 50: ticks(2); await shot("r_%03d" % n); n += 1
+
+## 낚시 한 판을 세 방향에서, 그리고 서서 숨 쉬는 모습
+func _life_shots(i: int) -> void:
+	g.start(); g.step = 8; g.side.cook.s = 1; g.weather.set_process(false); g.hour = 10.5; g.become(i); var c := g.craft; var n := 0
+	for yaw: float in [0.0, 1.57, 3.14]:
+		go(DOCK_END.x, DOCK_END.y); g.cam_yaw = yaw; ticks(20); tap(KEY_E)
+		for j in 7: ticks(3 if j else 1); await shot("a%d_%02d" % [i, n]); n += 1
+		c.fish = "minnow"; c.mode = "wait"; c._t = 0.0; c._wait = 9.0; ticks(20); await shot("a%d_%02d" % [i, n]); n += 1
+		c.mode = "bite"; c._t = 0.0; ticks(8); await shot("a%d_%02d" % [i, n]); n += 1
+		tap(KEY_E); c.hold = 0.6
+		for j in 2: ticks(3); await shot("a%d_%02d" % [i, n]); n += 1
+		c.fish = "minnow"; c._caught(); ticks(24); await shot("a%d_%02d" % [i, n]); n += 1; c.cancel()
+	g.cam_yaw = 0.0; _yard(50, 34); g.face = 0.5
+	for j in 12: ticks(8); await shot("a%d_%02d" % [i, n]); n += 1
+func _folk_shots() -> void:
+	g.start(); g.step = 8; g.weather.set_process(false); g.hour = 10.5; g.cam_yaw = 0.0
+	for id: String in Folk.PEOPLE:
+		var p: Vector2 = g.folk.at[id]; go(p.x + 1.5, p.y + 0.5); ticks(40); await shot("v_%s0" % id); tap(KEY_E)
+		for k in 3: ticks(26); await shot("v_%s%d" % [id, k + 1])
+		finish()
 
 func _film(i: int) -> void:
 	g.start(); g.step = 8; g.lv = 9; g.weather.set_process(false); g.hour = 10.5; g.cam_yaw = 0.0; g.become(i); _yard(50, 34); ticks(30); var n := 0

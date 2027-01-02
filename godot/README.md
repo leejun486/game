@@ -33,6 +33,8 @@ WASD 이동, Shift 구르기, 왼쪽 클릭 공격, Space 가까운 적 공격, 
 | `scripts/folk.gd` | 주민 8명과 동물, 처음 부탁 세 가지 |
 | `scripts/favors.gd` | 나머지 부탁 일곱 가지, 마을 게시판, 마을 잔치 |
 | `scripts/craft.gd` | 낚시, 요리, 텃밭, 가방, 요리 효과 |
+| `art/hero*_f.webp` | 낚시 동작, 눈 깜박임, 두리번 (`tools/paint_rig.py`). 숨쉬기는 `shaders/sprite.gdshader`의 `breathe`와 `actor.gd`의 `breathe`, `idle` |
+| `tools/paint_folk.py` | 마을 사람 여덟 명의 그림(눈 깜박임, 말하는 입, 손짓)을 만든다 |
 | `scripts/boss.gd` | 보스 바람뿔 |
 | `scripts/heroes.gd` | 고를 수 있는 캐릭터 8명의 능력치, 공격, 기술 |
 | `scripts/deep.gd` | 옛 물길 골짜기의 돌문과 수도교, 고대 수로 던전(평면도, 수문, 상자, 빛) |

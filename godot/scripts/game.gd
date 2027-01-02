@@ -531,7 +531,7 @@ func _play(dt: float) -> void:
 	var was := floori(_walk / 3.0); _walk += dt * 10.5 * _speed
 	if floori(_walk / 3.0) != was and _dash <= 0.0: sfx.play(_ground(), 0.8)
 	hero.facing = face; var col := int(_time * 1.6) % 2
-	if hero.columns() >= 30: col = [0, 24, 25, 26, 1, 27, 28, 29][int(_time * 5.0) % 8] # 숨쉬기
+	if hero.columns() >= 30: col = hero.idle(dt, _speed <= 0.1 and _dash <= 0.0 and _shoot <= 0.0)
 	if dead > 0.0: col = Actor.ACT + 29 if hero.acts() else 11
 	elif arts.charge: col = Actor.ACT + 25 if hero.acts() else 9
 	elif _dash > 0.0: col = 10 + int((0.3 - _dash) / 0.3 * 3.99)
@@ -545,6 +545,7 @@ func _play(dt: float) -> void:
 		if hero.columns() >= 24 and fmod(_walk, 1.0) >= 0.5: col += 16 # 촘촘한 걷기 그림은 사이 장면까지 쓴다
 	if craft.pose() >= 0 and dead <= 0.0: col = craft.pose()
 	var mood := cheer.pose(_speed > 0.1 or _dash > 0.0, _shoot > 0.0 or _hurt > 0.0 or arts.charge or magic.held != ""); if mood >= 0: col = mood
+	hero.breathe(dt, 0.0 if dead > 0.0 or _dash > 0.0 or cheer.row == 5 else 0.55 if mood >= 0 else 0.35 if _speed > 0.1 or _shoot > 0.0 else 1.0, 0.0, _speed > 0.5 or _dash > 0.0)
 	hero.show_frame(col, cam_yaw); cheer.tick(dt); craft.tick(dt); arts.tick(dt); vfx.tick(dt); magic.tick(dt); field.tick(dt); gear.tick(dt)
 	_quiet = maxf(0.0, _quiet - dt) # 몸짓을 고른 클릭은 공격이 아니다
 	if started and _quiet <= 0.0 and not cheer.menu and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT): attack()

@@ -35,7 +35,7 @@ var _plants: Array[Dictionary] = []; var _shadows: Array[Dictionary] = []; var _
 func setup(game: Game) -> void:
 	g = game
 	var m := MeshKit.new(); m.at(Vector3(0, 0.05, 0), Vector3(0.17, 0.12, 0.17), "#f4f0e4"); m.at(Vector3(0, 0.14, 0), Vector3(0.14, 0.1, 0.14), "#e0403a"); m.at(Vector3(0, 0.25, 0), Vector3(0.035, 0.16, 0.035), "#e0403a"); _bob = _node(m)
-	m = MeshKit.new(); m.tube(Vector3.ZERO, Vector3(0, 0, 1.3), 0.03, 0.022, MeshKit.col("#8a5a34"), 6); m.tube(Vector3(0, 0, 1.3), Vector3(0, 0, 2.5), 0.022, 0.01, MeshKit.col("#b88850"), 6); m.at(Vector3(0, -0.06, 0.25), Vector3(0.09, 0.11, 0.11), "#5a606c"); _rod = _node(m)
+	m = MeshKit.new(); m.tube(Vector3.ZERO, Vector3(0, 0, 1.1), 0.028, 0.02, MeshKit.col("#8a5a34"), 6); m.tube(Vector3(0, 0, 1.1), Vector3(0, 0, 2.1), 0.02, 0.009, MeshKit.col("#b88850"), 6); _rod = _node(m)
 	for i in 8: var s := MeshKit.new(); s.at(Vector3(0, 0, 0.5), Vector3(0.014, 0.014, 1.0), "#f0f4f4"); _line.append(_node(s))
 	_catch = Sprite3D.new(); _catch.texture = _tex; _catch.hframes = 16; _catch.pixel_size = 0.017; _catch.billboard = BaseMaterial3D.BILLBOARD_ENABLED; _catch.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR; _catch.layers = 2; add_child(_catch)
 	# 텃밭의 당근과 무. 뽑으면 다음 날 다시 자란다
@@ -217,7 +217,7 @@ func tick(dt: float) -> void:
 	if g.dead > 0.0 and mode != "": cancel()
 	match mode:
 		"cast":
-			if _t > 0.55: mode = "wait"; _wait = randf_range(1.8, 5.5) * (1.0 - g.weather.rain * 0.4); _t = 0.0; fish = _roll_fish(); g.sfx.play("splash"); g.fx.burst(_float_at, 16, "#d8f4ff", {"up": 2.5, "spd": 1.2})
+			if _t > CAST: mode = "wait"; _wait = randf_range(1.8, 5.5) * (1.0 - g.weather.rain * 0.4); _t = 0.0; fish = _roll_fish(); g.sfx.play("splash"); g.fx.burst(_float_at, 16, "#d8f4ff", {"up": 2.5, "spd": 1.2})
 		"wait":
 			if _t > _wait: mode = "bite"; _t = 0.0; g.sfx.play("bite"); g.fx.burst(_float_at, 14, "#ffffff", {"up": 2.4, "spd": 1.4})
 		"bite":
@@ -243,24 +243,25 @@ func _reel(dt: float) -> void:
 	elif hold <= 0.0: _lose("물고기가 달아났습니다")
 
 ## 낚싯대, 줄, 찌, 잡은 물고기를 자리에 맞춘다
+const CAST := 0.8
+const LIFT := [1.2, 2.3, 1.05, 0.38, 0.62, 0.64, 0.28, 1.15, 1.3, 1.1, 0.9, 1.0, 1.05]
 func _gear() -> void:
 	var on := mode in ["cast", "wait", "bite", "reel", "show"]; _rod.visible = on; _bob.visible = on and mode != "show"; _catch.visible = mode in ["show", "done"]
 	for l in _line: l.visible = _bob.visible
 	if mode == "done": _catch.position = Vector3(Village.CENTER.x, 1.7 + minf(_t * 1.5, 0.5), Village.CENTER.y)
 	if not on: return
-	var f := Vector3(sin(g.face), 0, cos(g.face)); var base: Vector3 = g.hero.position + Vector3.UP * 1.0 + f * 0.3; var lift := 0.55
+	var f := Vector3(sin(g.face), 0, cos(g.face)); var c := pose() - Actor.FISH; var base := g.hero.grip(c, g.cam_yaw) if g.hero.can_fish() else g.hero.position + Vector3.UP * 1.0 + f * 0.3; var lift: float = LIFT[c]; var side := Vector3(f.z, 0, -f.x) * ((-0.34 if c < 11 else -0.5) - 0.7 * maxf(0.0, cos(g.face - g.cam_yaw)))
 	match mode:
-		"cast": lift = lerpf(1.9, 0.35, smoothstep(0.1, 0.4, _t))
-		"bite": lift = 0.4 + sin(_t * 30.0) * 0.06
-		"reel": lift = 0.95 + sin(_t * 14.0) * 0.08
-		"show": lift = 1.3
-	var dir := (f * cos(lift) + Vector3.UP * sin(lift)).normalized(); _rod.position = base; _rod.basis = Basis.looking_at(-dir, Vector3.UP if absf(dir.y) < 0.98 else f); var tip := base + dir * 2.5; var at := _float_at
+		"wait": lift += sin(_t * 1.8) * 0.02
+		"bite": lift += sin(_t * 30.0) * 0.07
+		"reel": lift += sin(_t * 23.0) * 0.03
+	var dir := (f * cos(lift) + Vector3.UP * sin(lift) + side).normalized(); _rod.position = base; _rod.basis = Basis.looking_at(-dir, Vector3.UP if absf(dir.y) < 0.98 else f); var tip := base + dir * 2.1; var at := _float_at
 	match mode:
-		"cast": var k := clampf(_t / 0.55, 0.0, 1.0); at = tip.lerp(_float_at, k) + Vector3.UP * sin(k * PI) * 1.3
+		"cast": var k := clampf((_t - 0.42) / (CAST - 0.42), 0.0, 1.0); at = tip.lerp(_float_at, k) + Vector3.UP * sin(k * PI) * 1.3
 		"wait": at.y += sin(_t * 2.6) * 0.025 - (0.07 if fmod(_t, 1.7) < 0.12 else 0.0)
 		"bite": at.y -= 0.13 + sin(_t * 26.0) * 0.06
 		"reel": at += Vector3(sin(_t * 5.0) * 0.5, -0.08, cos(_t * 3.7) * 0.4) * (1.0 - hold * 0.5)
-		"show": var k := clampf(_t / 0.55, 0.0, 1.0); _catch.position = _float_at.lerp(g.hero.position + Vector3.UP * 2.5, k) + Vector3.UP * sin(k * PI) * 1.2
+		"show": var k := clampf(_t / 0.55, 0.0, 1.0); _catch.position = _float_at.lerp(g.hero.grip(c, g.cam_yaw, 2) + Vector3.UP * 0.22 if g.hero.can_fish() else g.hero.position + Vector3.UP * 2.5, k) + Vector3.UP * sin(k * PI) * 1.2
 	_bob.position = at; var was := tip; var sag := 0.0 if mode in ["bite", "reel"] else 0.35
 	for i in _line.size():
 		var k := (i + 1.0) / _line.size(); var q := tip.lerp(at + Vector3.UP * 0.3, k) - Vector3.UP * sin(k * PI) * sag; var v := q - was
@@ -268,9 +269,15 @@ func _gear() -> void:
 		was = q
 
 ## 주인공 그림 칸(-1이면 평소대로)
-func pose() -> int:
-	if mode in ["cast", "reel", "show"]: return 15 if mode != "cast" or _t < 0.25 else 14
-	return 14 if mode in ["wait", "bite", "cook"] else -1
+func pose() -> int: # 낚시는 이름_f 그림
+	match mode:
+		"cast": return Actor.FISH + (0 if _t < 0.12 else 1 if _t < 0.36 else 2 if _t < 0.44 else 3)
+		"wait": return Actor.FISH + (3 if _t < 0.25 else 4 if fmod(_t, 3.4) < 1.7 else 5)
+		"bite": return Actor.FISH + 6
+		"reel": return Actor.FISH + 7 + int(_t * (9.0 if _held() else 5.0)) % 4
+		"show": return Actor.FISH + 11 + int(_t * 2.6) % 2
+		"cook": return 14
+	return -1
 
 # ── 화면 ─────────────────────────────────────
 func icon(c: CanvasItem, id: String, at: Vector2, k: float, tint := Color.WHITE) -> void: c.draw_texture_rect_region(_tex, Rect2(at - Vector2(k, k), Vector2(26, 26) * k), Rect2(ITEMS[plain(id)][1] * 52, 0, 52, 52), tint)

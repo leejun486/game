@@ -3,14 +3,14 @@ extends Node3D
 ## 주민과 동물, 말 걸기, 처음 부탁 세 가지(양, 약초, 꼬치). 나머지 부탁은 favors.gd
 
 const PEOPLE := {
-	"maru": ["언덕지기 마루", "elder", Vector2(8.3, 2.9), 0.0180],
-	"bori": ["여관 주인 보리", "bori", Vector2(46.3, 0.3), 0.0180],
-	"smith": ["대장장이 쇠돌", "smith", Vector2(38.0, 5.6), 0.0185],
-	"dalrae": ["상인 달래", "dalrae", Vector2(49.4, 4.6), 0.0175],
-	"sori": ["꼬마 소리", "sori", Vector2(41.6, 14.6), 0.018],
-	"haru": ["등지기 하루", "haru", Vector2(32.6, 6.2), 0.0175],
-	"dodam": ["편지꾼 도담", "dodam", Vector2(35.2, 11.4), 0.0175],
-	"mulsae": ["나루지기 물새", "mulsae", Vector2(9.2, -6.6), 0.0180],
+	"maru": ["언덕지기 마루", "elder", Vector2(8.3, 2.9), 0.0241],
+	"bori": ["여관 주인 보리", "bori", Vector2(46.3, 0.3), 0.0241],
+	"smith": ["대장장이 쇠돌", "smith", Vector2(40.5, 5.5), 0.0241],
+	"dalrae": ["상인 달래", "dalrae", Vector2(47.3, 6.0), 0.0241],
+	"sori": ["꼬마 소리", "sori", Vector2(41.6, 14.6), 0.0241],
+	"haru": ["등지기 하루", "haru", Vector2(33.9, 6.3), 0.0241],
+	"dodam": ["편지꾼 도담", "dodam", Vector2(35.2, 11.4), 0.0241],
+	"mulsae": ["나루지기 물새", "mulsae", Vector2(9.2, -6.6), 0.0241],
 }
 const LOST := [Vector2(27, 15), Vector2(18, 17), Vector2(30, -22)]
 const HERBS := [Vector2(13.5, -17.5), Vector2(20.5, -24), Vector2(28.5, -21), Vector2(32.8, -12), Vector2(30.6, -4.4), Vector2(15.2, 0.6)]
@@ -34,12 +34,12 @@ var _actors := {}
 var _sheep: Array[Dictionary] = []
 var _dog: Dictionary
 var _herbs: Array[Dictionary] = []
-var _t := 0.0
+var _t := 0.0; var _who := ""; var _said := 0.0
 
 func setup(game: Game) -> void:
 	g = game
 	for id: String in PEOPLE:
-		var q: Array = PEOPLE[id]; var a := Actor.new().setup(q[1], Vector2i(144, 144), q[3]); add_child(a); var p: Vector2 = q[2]; a.position = Vector3(p.x, g.world.floor_y(p.x, p.y), p.y); a.facing = -1.0 if id == "maru" else 0.0; _actors[id] = a; at[id] = p
+		var q: Array = PEOPLE[id]; var a := Actor.new().setup(q[1], Vector2i(128, 128), q[3]); add_child(a); var p: Vector2 = q[2]; a.position = Vector3(p.x, g.world.floor_y(p.x, p.y), p.y); a.facing = -1.0 if id == "maru" else 0.0; _actors[id] = a; at[id] = p
 	for i in 5:
 		var lost := i < 3; var c: Vector2 = LOST[i] if lost and g.side.sheep.s < 3 and not i in g.side.sheep.got else Village.PEN.get_center() + Vector2(i - 2, 0)
 		_sheep.append(_beast("sheep", Vector2i(48, 48), 0.03, c, i if lost else -1))
@@ -50,6 +50,18 @@ func setup(game: Game) -> void:
 	var mesh := m.commit(); var mat := StandardMaterial3D.new(); mat.vertex_color_use_as_albedo = true; mat.emission_enabled = true; mat.emission = Color("#3ac8a8"); mat.emission_energy_multiplier = 0.5
 	for i in HERBS.size():
 		var n := MeshInstance3D.new(); n.mesh = mesh; n.material_override = mat; add_child(n); var c := g.world.collide(Vector3(HERBS[i].x, 0, HERBS[i].y), 0.5); n.position = Vector3(c.x, g.world.height(c.x, c.z), c.z); _herbs.append({"n": n, "i": i})
+
+## 숨 쉬고 눈을 깜박이고, 말할 때는 입을 벌리며 손짓한다
+func _live(a: Actor, id: String, dt: float) -> void:
+	var t := _t + a.position.x * 1.7; var on: bool = not g.talk_lines.is_empty() and g.talk_name == PEOPLE[id][0]; var col := 0; var nod := 0.0
+	if on:
+		_said = _said + dt if _who == id else 0.0; _who = id; var open := fmod(_said, 0.26) < 0.14 and fmod(_said, 2.9) < 2.2; var k := fmod(_said, 4.2); nod = maxf(0.0, sin(_said * 4.4)) * 0.55
+		col = (3 if open else 4) if k < 0.16 else (5 if open else 4) if k < 2.3 else 3 if k < 2.46 else 2 if open else 0
+		if fmod(_said, 3.7) > 3.56: col = 6 if col >= 4 else 1
+	elif _who == id: _who = ""
+	elif g.favors.fest(): col = 7 if fmod(t, 3.0) < 1.1 else 4 if fmod(t, 3.0) < 2.0 else 0; nod = absf(sin(t * 3.0)) * 0.5
+	elif fmod(t, 3.9) < 0.13 or fmod(t, 11.3) < 0.12: col = 1
+	a.breathe(dt, 1.0, nod); a.show_frame(col, g.cam_yaw)
 
 ## 주민을 뚫고 지나가지 못하게 민다
 func push(p: Vector3) -> Vector3:
@@ -70,7 +82,7 @@ func tick(dt: float) -> void:
 	for id: String in _actors:
 		var a: Actor = _actors[id]; var d := Vector2(g.pos.x - a.position.x, g.pos.z - a.position.z)
 		if d.length() < 3.5: a.facing = lerp_angle(a.facing, atan2(d.x, d.y), minf(1.0, dt * 6.0))
-		a.show_frame(int(_t * 1.2 + a.position.x) % 2, g.cam_yaw)
+		_live(a, id, dt)
 	for s in _sheep: _roam(s, dt, 2.2, 1.0)
 	_roam(_dog, dt, 4.5, 2.4)
 	for h in _herbs: h.n.visible = g.side.herb.s == 1 and not h.i in g.side.herb.got

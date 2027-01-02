@@ -146,6 +146,28 @@ def pick(yaw):
     i = int(round(yaw / (math.pi / 4))) % 8; return (i, False) if i <= 4 else (8 - i, True)
 
 def rotz(v, a): return np.array([v[0] * math.cos(a) - v[1] * math.sin(a), v[0] * math.sin(a) + v[1] * math.cos(a)])
+def blinked(H, v):
+    import copy
+    D = H.setdefault('shut', {})
+    if v not in D: D[v] = copy.copy(H['heads'][v]); D[v].img = shut(D[v].img, H['eyes'][v], D[v].o)
+    return D[v]
+def cuff(L, a, b):
+    """망토 밑에서 잘려 네모난 소매 윗단을 둥근 어깨로 다듬고 먹선을 넣는다"""
+    full = L; ys = np.nonzero((L[..., 3] > 4).any(1))[0]; xs = np.nonzero((L[..., 3] > 4).any(0))[0]; d = b - a; l = np.linalg.norm(d)
+    if l < 8 or not len(ys): return full
+    y0, x0 = ys[0], xs[0]; L = full[y0:ys[-1] + 1, x0:xs[-1] + 1]; a = a - (x0, y0); b = b - (x0, y0); ys, xs = np.nonzero(L[..., 3] > 100)
+    u = d / l; P = np.stack([xs, ys], 1) - a; t = P @ u; w = P @ np.array([-u[1], u[0]]); t0 = np.percentile(t, .4); m = (t > t0 + 4) & (t < t0 + 34); m = m if m.sum() > 30 else t < t0 + 50; lo, hi = np.percentile(w[m], [1, 99]); r = max((hi - lo) / 2, 6); c = a + u * (t0 + r) + np.array([-u[1], u[0]]) * (lo + hi) / 2
+    Y, X = np.mgrid[:L.shape[0], :L.shape[1]]; q = np.stack([X, Y], -1) - c; far = np.hypot(q[..., 0], q[..., 1]); up = q @ u < 0; k = np.where(up, np.clip(r - far + .5, 0, 1), 1)[..., None]; L = L * k; ink = np.where(up, np.clip(far - r + 5.5, 0, 1), 0)[..., None] * L[..., 3:4] / 255; L[..., :3] = L[..., :3] * (1 - ink) + np.array([40, 24, 26]) * ink; full[y0:y0 + L.shape[0], x0:x0 + L.shape[1]] = L; return full
+# 눈 자리: 이름 → 보는 쪽마다 (x, y, 반너비, 반높이)
+EYES = {'haeon': [[(184, 252, 12, 9), (240, 252, 12, 9)], [(611, 252, 13, 9), (656, 252, 8, 9)], [(979, 252, 8, 9)]], 'raon': [[(235.7, 243, 12, 7), (277, 243, 12, 7)], [(662, 243, 12, 7), (697, 243, 8, 7)], [(1038, 242, 8, 7)]], 'mir': [[(234, 265, 12, 9), (278, 265, 12, 9)], [(658, 265, 12, 9), (695, 265, 9, 9)], [(1036.6, 262, 8, 8)]], 'bawi': [[(239, 270, 8, 4), (275.6, 270, 8, 4)], [(666, 269.6, 8, 4), (697, 270, 5, 4)], [(1039, 269.6, 6, 4)]], 'danbi': [[(235, 266, 13, 9), (280, 266, 13, 9)], [(657.5, 265, 12, 9), (696, 265, 8, 9)], [(1038, 263, 7, 8)]]}
+EYES['hanui'] = EYES['geuru'] = EYES['yeoul'] = [[(235, 265, 12, 8), (278, 265, 12, 8)], [(659, 265, 12, 8), (695, 265, 9, 8)], [(1037, 262, 8, 8)]]
+def shut(q, eyes, o=(0, 0), ink=(52, 30, 30)):
+    """눈 자리를 둘레 살빛으로 덮고 감은 눈의 속눈썹을 그린다. q는 알파를 곱한 그림"""
+    q = q.copy(); Y, X = np.mgrid[:q.shape[0], :q.shape[1]].astype(float)
+    for x, y, w, h in eyes:
+        x, y = x - o[0], y - o[1]; d = np.hypot((X - x) / (w + 2.5), (Y - y) / (h + 2.5)); s = q[int(y + h + 4):int(y + h + 8), int(x - w * .5):int(x + w * .5) + 1, :3].reshape(-1, 3); skin = s[np.argsort(s.sum(1))[len(s) // 2:]].mean(0); k = np.clip((1.06 - d) * 9, 0, 1)[..., None]; q[..., :3] = q[..., :3] * (1 - k) + skin * k
+        u = (X - x) / w; c = y + h * .38 + (1 - u * u) * h * .34; th = 1.15 + .9 * np.clip(1 - u * u, 0, 1); k = (np.clip(th - np.abs(Y - c) + .5, 0, 1) * (np.abs(u) < 1))[..., None]; q[..., :3] = q[..., :3] * (1 - k) + np.array(ink, float) * k
+    return q
 def compose(H, J, v, o):
     """한 장면을 한 방향에서 그린다. o: pole(무기를 세워 든다), weapon, sway"""
     R = H['R']; psi = v * math.pi / 4; cam = Cam(psi); can = blank(); items = []; w = H['wide'] * SS; kh = H['head'] * SS
@@ -167,9 +189,10 @@ def compose(H, J, v, o):
             f = np.array([math.sin(J['yaw']), 0, math.cos(J['yaw'])]); sd = np.array([math.cos(J['yaw']), 0, -math.sin(J['yaw'])]) * sg; a, b = [(.34, .7), (.62, .1), (.06, .9), (.4, .7), (.38, .5)][v]; el = sh + unit(sd * (.25 + a * .4) - np.array([0, .9, 0]) + f * (b - .5) * .25) * R['arm'][0]; wr = el + unit(sd * a + f * b + np.array([0, .12, 0])) * R['arm'][1]; hd = unit(wr - el); slot = unit(np.array([0, 1, 0]) + f * o.get('tip', .05) + sd * .05)
         if o.get('low') and W and not W.get('pole') and not W.get('hang') and not W.get('shield'): slot = unit(slot * (1 - o['low']) - np.array([0, o['low'] * 1.1, 0]) + np.array([math.cos(J['yaw']), 0, -math.sin(J['yaw'])]) * sg * .18)
         hz = cam.z((el + wr) / 2) - cz; raised = el[1] > sh[1] - R['arm'][0] * .12 or wr[1] > sh[1] + 8; front = hz > (-3 if v in (0, 1) else 4); key = (6.5 if raised else 4) if front else 2; key = 8 if o.get('top') == s or front and wr[1] > chin and cam.z(wr) > cam.z(J['neck']) + 4 else key
-        palm = wr + hd * R['palm']; fist = W is not None and 'fist' in H and not W.get('open'); bare = W is None and o.get('bare') # 팔 그림에 손이 없는 사람은 빈손일 때 주먹을 따로 그린다
+        palm = wr + hd * R['palm']; fist = W is not None and 'fist' in H and not W.get('open') or o.get('rod') is not None; bare = W is None and (o.get('bare') or o.get('rod') is not None) # 팔 그림에 손이 없는 사람은 빈손일 때 주먹을 따로 그린다
         def arm(sh=sh, el=el, wr=wr, palm=palm, s=s, fist=fist): return sheet(H['arm'][s][1 if fist else 0], [(cam(sh), cam(el)), (cam(el), cam(wr)), (cam(wr), cam(palm))], tuple(w * H.get('armw', 1) * g for g in (1.06, 1.1, 1.2)), w * .9, (s != H.get('native', 'l')) != (v >= 3))
-        add(key, arm)
+        add(key, arm if o.get('rod') is None or len(T) < 2 or not T[1] else lambda arm=arm, sh=sh, el=el: cuff(arm(), cam(sh), cam(el)))
+        if s == 'r' and o.get('rod') is not None: rk = key; A_, B_ = o['rod']; add((min(rk, 2.5) if tv >= 3 else max(rk, 4)) + .005, lambda A_=A_, B_=B_: sheet(ROD, [(cam(A_), cam(B_))], .5 * SS, .5 * SS, tv >= 3 or tf))
         if bare: add(key + .02, lambda palm=palm, wr=wr: sheet(H['fist'], [(cam(wr), cam(wr) + unit(cam.d(palm - wr) + 1e-3) * H['fist_len'] * w * 1.02)], w * 1.08, w * 1.08, cam.d(palm - wr)[0] < 0), drop=False)
         if W and W.get('hang'): # 바구니는 손에 늘 늘어져 있다
             add(key - .01 if not front else max(key, 4) + .01, lambda W=W, palm=palm: sheet(W['part'], [(cam(palm), cam(palm + unit(np.array([0, -1., 0]) + o.get('sway', 0) * .6) * W['len']))], W['k'] * SS, W['k'] * SS, False))
@@ -184,7 +207,7 @@ def compose(H, J, v, o):
         f = np.array([math.sin(J['pyaw']), 0, math.cos(J['pyaw'])]); sd = np.array([f[2], 0, -f[0]]); q0 = J['hips'] - f * 8 - (0, 2, 0); wg = o.get('wag', 0); q1 = q0 - f * 38 + sd * (26 + wg * 12) - (0, 20, 0); q2 = q1 - f * 34 + sd * (30 + wg * 26) - (0, 22 - abs(wg) * 8, 0); add(3.5 if tv >= 3 else .5, lambda: sheet(H['tail'], [(cam(q0), cam(q1)), (cam(q1), cam(q2))], w * 1.25, w, cam.d(q2 - q0)[0] > 0))
     if len(T) > 1 and T[1]: add(5, lambda: tors(T[1]))
     def head():
-        hv, hf = pick(psi + J['yaw'] * .35 + J['hyaw'] * .65); u = J['hup']; d = cam.d(u * np.array([1, 1, 1])) / SS; d = unit(np.array([d[0] * .75, min(d[1], -.55)])); p = H['heads'][hv]; l = np.linalg.norm(p.bones[0][1] - p.bones[0][0]) * kh; A = nk + np.array([0, R.get('headdy', 0) * SS]); return sheet(p, [(A, A + d * l)], kh, kh, hf)
+        hv, hf = pick(psi + J['yaw'] * .35 + J['hyaw'] * .65); u = J['hup']; d = cam.d(u * np.array([1, 1, 1])) / SS; d = unit(np.array([d[0] * .75, min(d[1], -.55)])); p = H['heads'][hv]; p = blinked(H, hv) if o.get('blink') and hv < 3 else p; l = np.linalg.norm(p.bones[0][1] - p.bones[0][0]) * kh; A = nk + np.array([0, R.get('headdy', 0) * SS]); return sheet(p, [(A, A + d * l)], kh, kh, hf)
     add(7, head)
     for key, _, fn, k in sorted(items, key=lambda q: (q[0], q[1])):
         L = fn()
@@ -407,12 +430,61 @@ def emote(name):
 def save_emote(name, o, out):
     n = ORDER.index(name); nm = 'hero' + (f'_{n}' if n else '') + '_e'; Image.fromarray(o[..., :4], 'RGBA').save(out / f'{nm}.webp', quality=92, alpha_quality=100, method=2, exact=True); al = o[..., 3]; L = lum(o[..., :3].astype(np.float32)); c = (o[..., 4] > 128) & (al > 90)
     Image.fromarray(np.stack([c * 255, c * 0, np.where(al > 30, np.clip(L * 1.7, 0, 255), 0)], -1).astype(np.uint8)).resize((5 * OUT, len(EMOTE) * OUT // 2), Image.BOX).save(out / f'{nm}_m.webp', quality=90, method=2)
+# ---- 낚시와 딴청: 칸마다 여덟 방향. 0 들기 1 뒤로 젖히기 2 휘두르기 3 던지기 4·5 기다리기 6 입질 7~10 감기 11·12 들어 올리기 13 눈 감기 14·15 두리번거리기
+def rod_part():
+    """손에 쥐는 낚싯대 손잡이와 감개. 나머지 대는 게임 안에서 이어 그린다"""
+    a = np.zeros((120, 260, 6), np.float32); im = Image.new('RGBA', (1040, 480)); d = ImageDraw.Draw(im); k = lambda *q: [v * 4 for v in q]
+    d.rounded_rectangle(k(20, 51, 130, 69), 30, (58, 34, 24, 255)); d.rounded_rectangle(k(23, 54, 127, 66), 22, (196, 142, 88, 255)); d.rectangle(k(26, 54, 124, 57), (226, 180, 122, 255)); [d.rectangle(k(x, 54, x + 2.5, 66), (150, 98, 58, 255)) for x in range(36, 124, 12)]
+    d.rectangle(k(126, 53, 246, 67), (58, 34, 24, 255)); d.rectangle(k(126, 56, 246, 64), (140, 84, 48, 255)); d.rectangle(k(126, 56, 246, 58.5), (184, 122, 74, 255)); d.rectangle(k(122, 50, 134, 70), (70, 56, 40, 255)); d.rectangle(k(124, 52, 132, 68), (222, 184, 92, 255))
+    d.rectangle(k(146, 64, 154, 76), (70, 60, 60, 255)); d.ellipse(k(134, 72, 166, 104), (44, 34, 36, 255)); d.ellipse(k(137, 75, 163, 101), (176, 186, 200, 255)); d.ellipse(k(143, 81, 157, 95), (92, 100, 118, 255)); d.ellipse(k(140, 77, 150, 84), (232, 238, 244, 255))
+    a[..., :4] = np.asarray(im.resize((260, 120), Image.LANCZOS)); return Part(a, [((22, 60), (246, 60))])
+ROD = rod_part(); HOLD = {} # (이름, 보는 쪽) → 칸마다 대 끝과 손의 자리(그림 화소)
+def reach(J, R, s, to, bend):
+    """어깨에서 to까지 팔을 뻗는다. bend: 팔꿈치가 나가는 쪽"""
+    sh = J['arm' + s][0]; a, b = R['arm']; d = to - sh; L = np.clip(np.linalg.norm(d), 24, a + b - 1.5); u = unit(d); x = (a * a - b * b + L * L) / (2 * L); n = unit(bend - u * (bend @ u)); el = sh + u * x + n * math.sqrt(max(a * a - x * x, 0)); wr = sh + u * L; J['arm' + s] = [sh, el, wr]; J['hand' + s] = unit(wr - el)
+#        대 각도, 손(옆, 어깨 기준 높이, 앞), 몸 기울기(앞), 무릎 굽힘, 앞발
+CASTING = [(1.2, (24, -30, 42), .0, 2, 12), (2.3, (30, 34, 2), -.24, 7, 16), (1.05, (22, 22, 56), .18, 6, 22), (.38, (12, -20, 74), .32, 11, 28), (.62, (20, -58, 42), .03, 2, 12), (.64, (20, -56, 42), .02, 2, 12), (.28, (14, -34, 70), .26, 11, 22),
+           (1.15, (22, -30, 38), -.20, 12, 22), (1.3, (26, -20, 30), -.30, 15, 24), (1.1, (22, -32, 40), -.20, 12, 22), (.9, (16, -42, 52), -.06, 8, 22), (1.0, (34, -58, 20), -.05, 0, 6), (1.05, (34, -55, 20), -.10, 5, 6)]
+def fishing(a):
+    name, v = a; H = _H.setdefault(name, None) or HEROES[name](); _H[name] = H; H['eyes'] = EYES[name]; R = H['R']; out = []; hold = []
+    def pin(p): q = (Cam(v * math.pi / 4)(p)) / SS * OUT / N; return [round(float(q[0]) - OUT / 2, 1), round(OUT - float(q[1]), 1)]
+    for c in range(16):
+        if c >= 13:
+            f = MO['Idle'][0 if c == 13 else 16]; J = solve(f, R); J['hyaw'] += {14: .62, 15: -.62}.get(c, 0); ground(J, R); o = dict(pole=True, low=.42, flow=.12, wag=0, blink=c == 13)
+            out.append(compose(H, J, v, o).astype(np.uint8)); hold.append([0, 0, 0, 0]); continue
+        lift, (hx, hy, hz), lean, knee, step = CASTING[c]; J = solve(MO['Unarmed_Idle'][0], R); J['yaw'] = J['pyaw'] = J['hyaw'] = 0.; J['hup'] = unit(np.array([0, 1, lean * .5])); up = unit(np.array([0, 1, lean])); hips = np.array([0, R['leg'] - knee, -lean * 40]); J['hips'] = hips; J['neck'] = hips + up * R['torso']; J['up'] = up
+        for s, sg in (('r', -1), ('l', 1)):
+            J['arm' + s] = [J['neck'] - up * R['drop'] + np.array([sg * R['shoulder'], 0, 0])] * 3; hp = hips + (sg * R['hipw'], 0, 0); ft = np.array([sg * (R['hipw'] + 7), R['sole'], step if s == 'l' else -step * .8]); d = ft - hp; A, B = R['legs']; L = min(np.linalg.norm(d), A + B - .5); u = unit(d); x = (A * A - B * B + L * L) / (2 * L); n = unit(np.array([sg * .25, 0, 1.]) - u * (np.array([sg * .25, 0, 1.]) @ u)); J['leg' + s] = [hp, hp + u * x + n * math.sqrt(max(A * A - x * x, 0)), hp + u * L]; J['toe' + s] = unit(np.array([sg * .2, -.62, .8]))
+        D = unit(np.array([-.34 if c < 11 else -.5, math.sin(lift), math.cos(lift)])); S0 = J['neck'] - up * R['drop']; grip = S0 + np.array([-hx, hy, hz]); butt = grip - D * 34; end = grip + D * 62; rod = (butt - D * 6, end); wind = (c - 7) / 4 * math.tau
+        reach(J, R, 'r', grip - D * 4, np.array([-1.3, -.7, -.3])); o = dict(weapon=False, flow=.2 + .5 * (c in (2, 3)) + .15 * (c in (7, 8, 9)), rod=rod, wag=math.sin(c))
+        if c >= 11: w = J['arml'][0] + np.array([26, 92, 8.]); reach(J, R, 'l', w, np.array([1, .1, .2])); catch = J['arml'][2] + (0, 14, 0)
+        else: q = butt + D * 4 if not 7 <= c <= 10 else grip + D * 12 + np.array([12, 9 * math.sin(wind) - 6, 9 * math.cos(wind)]); reach(J, R, 'l', q, np.array([1.4, -.7, -.2])); catch = grip
+        if c in (1, 6, 7, 8): J['hyaw'] += .1
+        ground(J, R); d = J['hips'] - hips; o['rod'] = (rod[0] + d, rod[1] + d)
+        out.append(compose(H, J, v, o).astype(np.uint8)); hold.append(pin(o['rod'][1]) + pin(catch + d))
+    return name, v, out, hold
+def save_fishing(name, R, out):
+    import json
+    n = ORDER.index(name); nm = 'hero' + (f'_{n}' if n else '') + '_f'; o = np.zeros((8 * OUT, 16 * OUT, 6), np.uint8); hold = [None] * 8
+    for _, v, fr, hd in R:
+        hold[v] = hd
+        if 0 < v < 4: hold[8 - v] = [[-a, b, -c, d] for a, b, c, d in hd]
+        for c, a in enumerate(fr):
+            o[v * OUT:v * OUT + OUT, c * OUT:c * OUT + OUT] = a
+            if 0 < v < 4: o[(8 - v) * OUT:(9 - v) * OUT, c * OUT:c * OUT + OUT] = a[:, ::-1]
+    Image.fromarray(o[..., :4], 'RGBA').save(out / f'{nm}.webp', quality=92, alpha_quality=100, method=2, exact=True); al = o[..., 3]; L = lum(o[..., :3].astype(np.float32)); g = (o[..., 5] > 128) & (al > 90); c = (o[..., 4] > 128) & (al > 90) & ~g
+    Image.fromarray(np.stack([c * 255, g * 255, np.where(al > 30, np.clip(L * np.where(g, 1.3, 1.7), 0, 255), 0)], -1).astype(np.uint8)).resize((8 * OUT, 4 * OUT), Image.BOX).save(out / f'{nm}_m.webp', quality=90, method=2); (out / f'{nm}.json').write_text(json.dumps(hold, separators=(',', ':')))
 if __name__ == '__main__':
     from multiprocessing import Pool
     names = sys.argv[1].split(',') if len(sys.argv) > 1 else ORDER; out = Path(sys.argv[2]) if len(sys.argv) > 2 else ROOT.parent / 'art'
     if sys.argv[3:] == ['emote']:
         with Pool(4) as p:
             for n, o in p.imap(emote, names): save_emote(n, o, out); print(n, 'emote', flush=True)
+        sys.exit()
+    if sys.argv[3:] == ['fish']:
+        with Pool(4) as p:
+            R = [p.map_async(fishing, [(n, v) for v in range(5)], 1) for n in names]
+            for n, r in zip(names, R): save_fishing(n, r.get(), out); print(n, 'fish', flush=True)
         sys.exit()
     with Pool(4) as p:
         R = [p.map_async(job, [(n, v) for v in range(5)], 1) for n in names]

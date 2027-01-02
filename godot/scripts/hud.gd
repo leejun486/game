@@ -165,7 +165,7 @@ func _world_marks() -> void:
 	var note := game.favors.board_sign(); var board := Vector3(Favors.BOARD.x, game.world.height(Favors.BOARD.x, Favors.BOARD.y) + 2.5, Favors.BOARD.y)
 	if note != "" and not cam.is_position_behind(board) and board.distance_to(game.pos) < 24.0: _mid(_over, _bold, cam.unproject_position(board) + Vector2(0, sin(_t * 4.0) * 4.0), note, 48, Color("#9ae8d8"))
 	for id: String in game.folk.at: # 할 말이 있는 주민 머리 위 표시
-		var sign: String = game.sign_of(id); var q: Vector2 = game.folk.at[id]; var a3 := Vector3(q.x, game.world.floor_y(q.x, q.y) + 2.25, q.y)
+		var sign: String = game.sign_of(id); var q: Vector2 = game.folk.at[id]; var a3 := Vector3(q.x, game.world.floor_y(q.x, q.y) + (2.4 if id == "sori" else 3.0), q.y)
 		if sign != "" and not cam.is_position_behind(a3) and q.distance_to(Vector2(game.pos.x, game.pos.z)) < 24.0: _mid(_over, _bold, cam.unproject_position(a3) + Vector2(0, sin(_t * 4.0) * 4.0), sign, 48, Color("#ffd94a"))
 	for q in _pops:
 		if cam.is_position_behind(q.at): continue
