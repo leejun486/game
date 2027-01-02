@@ -182,6 +182,33 @@ def place(b, a, S, dx=0, dy=0):
 SWING = {'dagger': {0: (-105, -120, 30, 45, -10), 1: (125, 140, 45, 5, 15), 2: (125, 140, 45, 5, 15), 3: (125, 140, 50, 10, 15), 4: (110, 125, 60, 20, 10)}, 'chop': {0: (135, 150, -25, -35, 10), 1: (140, 155, 40, -5, 15), 2: (140, 155, 42, -5, 15), 3: (135, 150, 45, 0, 15), 4: (120, 135, 60, 20, 10)}, 'pole': {0: (22, 30, -48, -62, -20), 1: (18, 26, -72, -82, -30), 2: (18, 26, -78, -88, -30), 3: (18, 26, -72, -82, -30), 4: (14, 20, -40, -50, -20)}, 'staff': {0: (12, 18, -22, -28, -8), 1: (16, 24, -32, -38, -12), 2: (16, 24, -34, -40, -12), 3: (16, 24, -32, -38, -12), 4: (10, 14, -20, -26, -8)}}
 WAY = {'geuru': 'dagger', 'raon': 'chop', 'yeoul': 'chop', 'bawi': 'chop', 'mir': 'staff', 'danbi': 'staff', 'hanui': 'pole'}
 STAND, BACK, LUNGE, DEEP = ((0, 2), (0, 2)), ((14, 12), (-12, 6)), ((30, 12), (-26, 10)), ((38, 26), (-32, 12))
+# 공격 자세 그림: up 치켜들기, cut 내치기. cx 허리의 가운데, head 머리의 가운데, over 무기가 머리 앞에 오는 방향, arm 무기 자리
+POSE = {('raon', 'up'): dict(cx=[248, 655, 1000, 1356, 1750], head=[255, 672, 1021, 1366, 1747], neck=302, over=(3,),
+    arm=[[(15, 325), (15, 295), (88, 220), (110, 240), (345, 110), (352, 122), (200, 215), (140, 255), (135, 305)], [(430, 330), (430, 300), (495, 222), (518, 240), (735, 102), (742, 112), (610, 212), (550, 262), (548, 305)], [(880, 335), (880, 300), (915, 215), (938, 215), (1003, 84), (1006, 100), (952, 235), (945, 268), (905, 335)], [(1268, 102), (1300, 102), (1505, 228), (1532, 220), (1608, 303), (1602, 332), (1485, 310), (1485, 275), (1400, 228), (1300, 145)], [(1652, 112), (1682, 110), (1890, 230), (1908, 220), (1988, 298), (1982, 328), (1868, 305), (1866, 275), (1800, 238), (1690, 165)]]),
+  ('raon', 'cut'): dict(cx=[248, 655, 1000, 1356, 1750], head=[255, 672, 1018, 1368, 1747], neck=304, over=(), cross=(1, 2, 3),
+    arm=[[(8, 722), (8, 700), (62, 518), (82, 518), (122, 580), (60, 665)], [(698, 594), (738, 518), (752, 524), (752, 550), (872, 630), (946, 712), (936, 717), (888, 706), (722, 594)], [(1138, 588), (1178, 503), (1195, 510), (1192, 535), (1387, 636), (1431, 688), (1420, 692), (1360, 685), (1164, 572), (1154, 592)], [(1530, 608), (1543, 562), (1543, 526), (1553, 528), (1569, 538), (1563, 555), (1694, 636), (1733, 688), (1722, 692), (1658, 684), (1548, 594)], [(1866, 500), (1890, 500), (1932, 530), (1963, 690), (1950, 695), (1878, 585)]])}
+def pose(name, kind, v):
+    S = POSE[name, kind]; im = np.asarray(Image.open(ROOT / 'painted' / f'{name}_{kind}.webp').convert('RGB').resize((2000, 1125), Image.LANCZOS)).astype(np.float32); H, W = im.shape[:2]
+    bg = np.stack([nd.gaussian_filter1d(np.median(im[[*range(30), *range(H - 30, H)]], 0)[:, c], 40) for c in range(3)], -1)[None]; im[1000:, 1879:][(np.arange(W - 1879) + 1879)[None].repeat(H - 1000, 0) > 1896 - 0] = bg[0, 1940]
+    lab, n = nd.label(np.abs(im - bg).max(2) < 11); good = np.r_[0, nd.sum(lab > 0, lab, range(1, n + 1))] > S.get('gap', 1200); good[np.unique(np.r_[lab[0], lab[-1], lab[:, 0], lab[:, -1]])] = True; good[0] = False; cut = skin_off(im, bg, good[lab])
+    def flat(p): q = Image.new('L', (W, H)); ImageDraw.Draw(q).polygon(p, fill=1); return np.asarray(q) > 0
+    own = {i: flat(S['arm'][i]) for i in S.get('cross', ())}; solid = cut[..., 3] > 0; free_ = solid.copy()
+    for q in own.values(): free_ &= ~q # 옆 사람과 겹친 무기는 떼어 두었다가 주인에게 붙인다
+    lab, n = nd.label(free_); sz = np.r_[0, nd.sum(lab > 0, lab, range(1, n + 1))]; top = np.argsort(-sz)[:5]; top = sorted(top, key=lambda i: nd.center_of_mass(lab == i)[1]); m = lab == top[v]
+    if v - 1 in own: # 무기에 잘려 떨어진 조각도 제 몸으로 돌려준다
+        for i in np.unique(lab[nd.binary_dilation(own[v - 1], iterations=3)]):
+            if i and i not in top and sz[i] > 200: m = m | (lab == i)
+        q = own[v - 1]; r = 60; hole = nd.binary_closing(np.pad(m, r), iterations=r)[r:-r, r:-r] & nd.binary_dilation(q, iterations=2); cut = near(cut, m & ~nd.binary_dilation(q, iterations=4) & nd.binary_erosion(m, iterations=2), hole); m = m | hole
+    if v in own: # 무기 둘레에 묻어온 옆 사람의 옷은 뺀다
+        gray = own[v] & solid & (im.max(-1) - im.min(-1) < 42) & (im.max(-1) > 78); gray = nd.binary_closing(nd.binary_opening(gray, iterations=1), iterations=4); m = m | nd.binary_dilation(gray, iterations=2) & own[v]
+    if own: keep = nd.label(m)[0]; m = keep == np.argmax(np.bincount(keep[keep > 0]))
+    xs = np.nonzero(m.any(0))[0]; x0, x1 = xs[0], xs[-1] + 1; ox = x0 - PAD
+    a = np.zeros((H, x1 - x0 + PAD * 2, 6), np.float32); a[:, PAD:-PAD, :4] = (cut * nd.binary_dilation(m, iterations=1)[..., None])[:, x0:x1]; h, w = a.shape[:2]; c = a[..., :3]; al = a[..., 3]; mx, mn = c.max(-1), c.min(-1)
+    q = Image.new('L', (w, h)); ImageDraw.Draw(q).polygon([(x - ox, y) for x, y in S['arm'][v]], fill=255); area = np.asarray(q) > 0; steel = area & (al > 90) & (mx - mn < .2 * mx + 8) & (mx > 70); blade = nd.binary_dilation(nd.binary_opening(steel, iterations=2), iterations=4) & area & (al > 0)
+    a[..., 4] = (SPEC[name]['cloth'](c) & (al > 90)) * 255; a[..., 5] = steel * 255; X = np.arange(w)[None]; Y = np.arange(h)[:, None]; cx = S['head'][v] - ox; nk = S['neck']; box = (abs(X - cx) < S.get('half', 76)) & (Y < nk) & (al > 0) & ~blade; l2, n2 = nd.label(box); box = l2 == np.argmax(np.bincount(l2[l2 > 0])); t = a * box[..., None]; o = pre(a * ~(box)[..., None]); t = pre(t)
+    k = SPEC[name]['head']; i = 1 / k; t[nk:nk + 4, int(cx - 45):int(cx + 45)] = pre(a)[nk:nk + 4, int(cx - 45):int(cx + 45)]; over(o, warp(t, [[i, 0, cx * (1 - i)], [0, i, (nk + 3) * (1 - i)]], (w, h)))
+    if v in S['over']: over(o, pre(a * blade[..., None]))
+    B = type('B', (), {})(); B.w, B.h, B.cx, B.pic = w, h, S['cx'][v] - ox, o; B.sole = np.nonzero((al > 128).any(1))[0][-1]; return B
 def view(q):
     name, v = q; S = SPEC[name]; b = body(name, v); F = {0: place(b, b.full, S)}; A = {}; side = 1 if 0 < v < 4 else 0; near_ = 1 if v == 0 else -1 if v == 4 else 0
     br = b.full.copy(); q = warp(b.front, [[1, 0, 0], [0, 1.007, -.007 * b.hip - 2]], (b.w, b.h)); over(br, q); up = (b.front[..., 3] > 0) & (q[..., 3] < 1) & (np.arange(b.h)[:, None] < b.neck + 40); br[up] = 0; F[1] = place(b, br, S)
@@ -191,6 +218,10 @@ def view(q):
     for i, a in enumerate([(BACK, -5, w[0], -5), (BACK, -8, w[1], -9), (LUNGE, 11, w[2], 14), (LUNGE, 13, w[3], 17), (BACK, 4, w[4], 7)]): A[i] = do(*a)
     for i, a in enumerate([(BACK, 6, w[3], 4), (BACK, 8, w[3], 2), (LUNGE, 9, w[2], 16), (LUNGE, 2, w[0], 18), (BACK, 0, w[4], 9)]): A[5 + i] = do(*a)
     for i, a in enumerate([(STAND, -7, w[0], -8), (BACK, -11, w[1], -13), (DEEP, 15, w[2], 20), (DEEP, 18, w[3], 24), (LUNGE, 7, w[4], 12)]): A[10 + i] = do(*a)
+    got = {k: pose(name, k, v) for k in ('up', 'cut') if (name, k) in POSE}
+    def put(k, lean, go=0, dy=0): p = got[k]; c = (p.cx, p.sole); return place(p, warp(p.pic, spin(c, c, math.radians(lean * side)), (p.w, p.h)), S, go * side, dy + go * .35 * near_)
+    if 'up' in got: A[0], A[1], A[7], A[8], A[10], A[11] = put('up', 0, -3), put('up', -4, -8), put('up', 4, 12), put('up', 1, 12), put('up', -2, -6), put('up', -7, -13)
+    if 'cut' in got: A[2], A[3], A[5], A[6], A[12], A[13] = put('cut', 0, 12), put('cut', 3, 16), put('cut', -3, 2), put('cut', -6, -1), put('cut', 3, 18), put('cut', 6, 23)
     A[15] = F[0]; F[8], F[9], F[16], F[17] = A[1], A[2], A[10], A[3]; F[14], F[15] = do(STAND, 0, None), do(STAND, -4, None)
     ball = free(step(b, v, 0, dict(legs=((84, 165), (70, 165)), lean=58))); pil = Image.merge('RGBA', [Image.fromarray(ball[..., c].astype(np.uint8)) for c in range(4)]); ext = Image.merge('RGB', [Image.fromarray(ball[..., c].astype(np.uint8)) for c in (4, 5, 3)]); bb = pil.getbbox()
     for i in range(4): # 웅크린 몸을 굴린다
