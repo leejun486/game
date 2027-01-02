@@ -197,7 +197,7 @@ func page_at(p: Vector2) -> int:
 	return 8 if _go().has_point(p) else 9 if _back().has_point(p) else -1
 
 func _doll(i: int, foot: Vector2, k: float, col: int, row: int) -> void:
-	k *= Heroes.px(i) / 0.036; var n: float = Heroes.LIST[i].cell; if not _tex.has("doll_%d" % i): _tex["doll_%d" % i] = load("res://art/hero%s_s.webp" % ("" if i == 0 else "_%d" % i))
+	k *= Heroes.px(i) / 0.036 * 0.88; var n: float = Heroes.LIST[i].cell; if not _tex.has("doll_%d" % i): _tex["doll_%d" % i] = load("res://art/hero%s_s.webp" % ("" if i == 0 else "_%d" % i))
 	var c: float = _tex["doll_%d" % i].get_height() / 8.0; _over.draw_texture_rect_region(_tex["doll_%d" % i], Rect2(foot - Vector2(n / 2, n - 0.18 / Heroes.px(i)) * k, Vector2(n, n) * k), Rect2(Vector2(col, row) * c, Vector2(c, c)))
 
 func _draw_pick() -> void:

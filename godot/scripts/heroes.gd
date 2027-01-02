@@ -37,7 +37,7 @@ func clear() -> void:
 	for q in _flies: if is_instance_valid(q.n): q.n.queue_free()
 	_flies.clear()
 func after(t: float, f: Callable) -> void: _later.append([t, f])
-func chest(y := 0.8) -> Vector3: return g.hero.position + Vector3.UP * y
+func chest(y := 0.8) -> Vector3: return g.hero.position + Vector3.UP * y * 1.38 # 키에 맞춘 가슴 높이
 
 func _mat(c: String) -> StandardMaterial3D:
 	if not _mats.has(c): var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.albedo_color = Color(c).srgb_to_linear() * 2.2; m.albedo_color.a = 1.0; _mats[c] = m

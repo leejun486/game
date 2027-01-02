@@ -340,7 +340,7 @@ func dash() -> void:
 func shoot(dir: Vector3, mul: float, node: MeshInstance3D = null, o := {}) -> Dictionary:
 	var fire: bool = o.get("fire", false); var m := node
 	if m == null: m = MeshInstance3D.new(); m.mesh = _arrow; m.material_override = _arrow_mat; m.scale = Vector3.ONE * 1.25
-	add_child(m); m.position = hero.position + Vector3.UP * 0.95 + dir * 0.6; m.rotation.y = atan2(dir.x, dir.z)
+	add_child(m); m.position = hero.position + Vector3.UP * 1.3 + dir * 0.6; m.rotation.y = atan2(dir.x, dir.z)
 	var s := {"m": m, "dir": dir, "life": o.get("life", 0.85), "mul": mul, "fire": fire, "v": o.get("v", 24.0), "pierce": o.get("pierce", false), "home": o.get("home", false), "r": o.get("r", 0.4), "hit": [], "pop": o.get("pop", 0), "c": "#fff0c0"}; _shots.append(s); return s
 
 ## 겨눈 자리에 쏟아지는 기술. kind는 arrow 화살, star 별, vine 덩굴
