@@ -34,6 +34,14 @@ SPEC = {
  'mir': dict(head=1.16, neck=318, hem=lambda c: purple(c) | gold(c), cut=735, solid=440, small=400, robe=.55, cloth=purple, pole=POLE, mend=(1,), hair=lambda c: (c.min(-1) > 120) & (c[..., 2] >= c[..., 0] - 4) & (c.max(-1) - c.min(-1) < 50), fill={0: [(196, 690), (318, 690), (318, 826), (186, 830)], 1: [(625, 690), (760, 690), (755, 822), (616, 826)]}),
  'hanui': dict(head=1.22, neck=308, hem=green, cut=600, solid=0, cloth=green, pole=[[(35, 130), (112, 130), (112, 350), (100, 480), (134, 980), (116, 984), (78, 560), (66, 430), (38, 425)], [(440, 130), (520, 130), (520, 350), (510, 480), (544, 810), (551, 860), (551, 900), (549, 935), (550, 980), (540, 980), (526, 860), (488, 560), (476, 430), (448, 425)], [(1132, 130), (1198, 130), (1198, 425), (1168, 432), (1112, 960), (1084, 960), (1125, 560)], [(1508, 130), (1580, 130), (1580, 425), (1546, 432), (1484, 965), (1480, 974), (1466, 972), (1466, 945), (1505, 600)], [(1890, 130), (1970, 130), (1970, 425), (1936, 432), (1884, 972), (1866, 972), (1866, 945), (1892, 560)]], mend=(), hair=lambda c: (c.max(-1) < 92) & (c.max(-1) - c.min(-1) < 26), fill={}),
  'danbi': dict(head=1.22, neck=318, hem=green, cut=780, solid=0, robe=.62, cloth=green, pole=[None] * 5, mend=(), hair=lambda c: (c[..., 0] > 130) & (c[..., 0] > c[..., 2] + 38) & (c[..., 0] < c[..., 1] + 62) & (c[..., 0] > c[..., 1] + 8), fill={}),
+ 'geuru': dict(head=1.2, neck=312, hem=None, cut=644, low=660, gaps=[(1855, 574), (1636, 577), (1441, 588)], cloth=lambda c: (c[..., 2] > c[..., 0] + 14) & (c.max(-1) < 125), mend=(1, 2), hair=lambda c: np.zeros(c.shape[:2], bool), view=[(34, 477), (488, 864), (861, 1195), (1194, 1569), (1555, 1960)],
+    pole=[[(110, 600), (158, 590), (158, 620), (112, 665), (40, 712), (34, 706), (95, 630)], [(508, 585), (535, 590), (575, 612), (600, 640), (665, 705), (660, 710), (600, 680), (553, 668), (550, 655), (515, 610)], [(928, 592), (960, 600), (1020, 620), (1118, 703), (1110, 708), (1010, 672), (985, 670), (984, 655), (930, 625)], [(1425, 592), (1455, 600), (1498, 618), (1568, 708), (1560, 712), (1485, 672), (1468, 665), (1430, 620)], [(1852, 597), (1880, 605), (1910, 615), (1957, 688), (1950, 692), (1895, 660), (1855, 620)]],
+    keep={0: [(352, 588), (400, 605), (415, 610), (476, 708), (468, 712), (385, 668), (384, 645), (355, 610)], 1: [(745, 585), (800, 605), (864, 690), (856, 694), (780, 652), (748, 610)], 2: [(1065, 575), (1110, 595), (1195, 660), (1190, 665), (1090, 645), (1070, 625)]},
+    cape={3: [(1190, 600), (1197, 749), (1227, 778), (1229, 741), (1245, 744), (1253, 757), (1291, 767), (1316, 765), (1333, 758), (1344, 760), (1354, 769), (1404, 791), (1395, 600)], 4: [(1600, 600), (1609, 769), (1633, 795), (1636, 757), (1657, 754), (1678, 763), (1736, 782), (1767, 781), (1804, 765), (1825, 755), (1855, 762), (1857, 797), (1884, 770), (1870, 600)]},
+    fill={0: [(165, 630), (350, 630), (350, 772), (165, 766)], 1: [(575, 630), (742, 630), (738, 766), (570, 763)]},
+    legs=[[dict(LEGS[0][0], p=[(171, 630), (257, 636), (242, 712), (230, 765), (230, 808), (222, 822), (222, 900), (212, 1018), (108, 1018), (108, 950), (148, 900), (150, 826), (156, 798), (164, 770), (169, 700)]), dict(LEGS[0][1], p=[(257, 636), (344, 630), (345, 740), (351, 770), (358, 797), (364, 870), (404, 965), (404, 1018), (306, 1018), (296, 822), (284, 806), (283, 770), (269, 712)])],
+          [dict(LEGS[1][0], p=[(579, 630), (668, 630), (664, 670), (643, 740), (633, 765), (630, 802), (622, 822), (622, 890), (606, 1020), (536, 1020), (540, 880), (555, 812), (556, 795), (565, 765), (574, 740)]), dict(LEGS[1][1], p=[(668, 630), (743, 630), (739, 740), (736, 760), (740, 797), (734, 820), (736, 880), (794, 958), (794, 992), (676, 992), (668, 812), (666, 795), (671, 750), (666, 700)])],
+          [dict(LEGS[2][0], p=[(953, 630), (1038, 630), (1037, 690), (1031, 740), (1023, 790), (1012, 820), (1002, 826), (1002, 900), (992, 922), (1012, 955), (1046, 970), (1062, 990), (1062, 1012), (938, 1012), (936, 830), (939, 795), (951, 742)])], LEGS[3], LEGS[4]]),
  'yeoul': dict(head=1.22, neck=308, hem=lambda c: (c[..., 0] > c[..., 1] * 2.3) & (c[..., 0] > 90), cut=600, low=650, trim=15, solid=0, small=0, cloth=lambda c: (c[..., 0] > c[..., 1] * 2.3) & (c[..., 0] > 90), mend=(0, 1, 2), fill={}, hair=lambda c: np.zeros(c.shape[:2], bool),
     view=[(28, 428), (440, 790), (790, 1204), (1180, 1592), (1596, 1985)], pole=[[(60, 565), (95, 565), (165, 595), (165, 622), (335, 822), (326, 829), (316, 823), (128, 664), (110, 680), (60, 650)], [(485, 565), (520, 565), (600, 595), (602, 622), (785, 822), (768, 825), (568, 668), (550, 680), (485, 650)], [(912, 570), (945, 570), (1034, 605), (1040, 632), (1205, 824), (1183, 825), (1004, 668), (975, 682), (945, 655), (912, 655)], [(1415, 575), (1500, 600), (1595, 815), (1580, 818), (1455, 685), (1415, 665)], [(1836, 575), (1912, 605), (1985, 825), (1970, 828), (1870, 685), (1836, 660)]],
     tail={0: [[(246, 644), (262, 644), (300, 740), (246, 740)], [(338, 650), (372, 655), (380, 668), (425, 690), (425, 795), (350, 795), (343, 740)]], 1: [[(440, 680), (510, 655), (560, 645), (582, 640), (582, 700), (572, 760), (440, 760)]], 2: [[(790, 700), (880, 590), (935, 548), (940, 600), (918, 640), (952, 660), (952, 750), (790, 760)]], 3: [[(1180, 700), (1290, 560), (1345, 545), (1345, 640), (1320, 720), (1255, 752), (1180, 752)]], 4: [[(1600, 788), (1600, 690), (1720, 560), (1745, 545), (1772, 570), (1768, 660), (1730, 720), (1625, 788)]]}),
@@ -62,7 +70,7 @@ def near(a, good, want):
     """want 자리를 가장 가까운 good 화소로 채운다"""
     i = nd.distance_transform_edt(~good, return_distances=False, return_indices=True); o = a.copy(); o[want] = a[i[0][want], i[1][want]]; return o
 
-HAND = {'raon': [(140, 618), (560, 618), (1003, 622), (1478, 625), (1885, 625)], 'yeoul': [(130, 612), (548, 612), (982, 625), (1468, 620), (1883, 620)], 'bawi': [(120, 625), (545, 630), (980, 635), (1475, 635), (1890, 635)]}
+HAND = {'geuru': [(125, 612), (552, 632), (978, 635), (1465, 632), (1880, 625)], 'raon': [(140, 618), (560, 618), (1003, 622), (1478, 625), (1885, 625)], 'yeoul': [(130, 612), (548, 612), (982, 625), (1468, 620), (1883, 620)], 'bawi': [(120, 625), (545, 630), (980, 635), (1475, 635), (1890, 635)]}
 HAND['mir'] = HAND['hanui'] = [(92, 505), (505, 505), (1138, 498), (1522, 503), (1912, 503)]
 def body(name, v):
     S = SPEC[name]; im = np.asarray(Image.open(ROOT / 'painted' / f'{name}_turn.webp').convert('RGB').resize((2000, 1125), Image.LANCZOS)).astype(np.float32); H, W = im.shape[:2]
@@ -78,7 +86,7 @@ def body(name, v):
     x0, x1 = S.get('view', VIEW)[v]; a = np.zeros((H, x1 - x0 + PAD * 2, 6), np.float32); a[:, PAD:-PAD, :4] = cut[:, x0:x1]; ox = x0 - PAD; h, w = a.shape[:2]; Y = np.arange(h)[:, None]
     def poly(p):
         m = Image.new('L', (w, h)); p and ImageDraw.Draw(m).polygon([(x - ox, y) for x, y in p], fill=255); return np.asarray(m) > 0
-    lab, n = nd.label(a[..., 3] > 0); sz = np.r_[0, nd.sum(a[..., 3] > 0, lab, range(1, n + 1))]; big = lab == int(np.argmax(sz)) if name in ('raon', 'mir', 'yeoul') else (sz > S.get('small', 60))[lab]; keep = nd.binary_dilation(big, iterations=2)
+    lab, n = nd.label(a[..., 3] > 0); sz = np.r_[0, nd.sum(a[..., 3] > 0, lab, range(1, n + 1))]; big = lab == int(np.argmax(sz)) if name in ('raon', 'mir', 'yeoul', 'geuru') else (sz > S.get('small', 60))[lab]; keep = nd.binary_dilation(big, iterations=2)
     if name == 'raon' and v == 4: keep |= poly([(1730, 755), (1780, 755), (1780, 815), (1730, 815)]) | poly([(1600, 720), (1650, 720), (1640, 840), (1600, 840)])
     a *= keep[..., None]; c = a[..., :3]; al = a[..., 3]; r, g, b = c[..., 0], c[..., 1], c[..., 2]; mx, mn = c.max(-1), c.min(-1); sat = (mx - mn) / np.maximum(mx, 1)
     pole = nd.binary_dilation(poly(S['pole'][v]), iterations=2) & (al > 0); red = (r > g * 1.55) & (r > b * 1.4) & (al > 90); cape = red & (r > 60); blue = S['cloth'](c) & (al > 90) & (Y < S.get('low', 900)); a[..., 4] = blue * 255
@@ -87,16 +95,19 @@ def body(name, v):
     else:
         q = nd.binary_opening(S['hem'](c) & (al > 90) & (Y > S['cut'] - 60) & (Y < S.get('low', 890)), iterations=1); rob = nd.binary_dilation(q, iterations=4) & (Y < 892)
         if not (name == 'mir' and v < 2): bot = np.where(q.any(0), h - 1 - np.argmax(q[::-1], 0), 0); xs = np.nonzero(bot)[0]; rob = Y < (nd.maximum_filter1d(np.interp(np.arange(w), xs, bot[xs]), 7) + S.get('trim', 4))[None]
+    if 'cape' in S: rob = poly(S['cape'].get(v))
     if S['hem'] and S['cut'] < 690: rob |= nd.binary_dilation(nd.binary_opening(skin(c) & (Y < 672), iterations=2), iterations=5)
     tail = np.zeros((h, w), bool) # 여우 꼬리
     for t in S.get('tail', {}).get(v, ()): tail |= nd.binary_dilation(poly(t) & (al > 0) & (mx > 105) & ((r > b + 60) | (mn > 120)), iterations=3) & ~pole & (al > 0)
     wrap = nd.binary_closing((mn > 108) & (sat < .3) & (al > 90) & (Y > 790) & (Y < 845), iterations=2)
+    if name == 'geuru': wrap = nd.binary_closing((b > r + 20) & (al > 90) & (Y > 800) & (Y < 850), iterations=2)
     B = type('B', (), {})(); B.w, B.h, B.hip = w, h, 588; B.cx = CX[v] - ox; B.legs = []; legs = np.zeros((h, w), bool)
     B.robe = S.get('robe', 1)
     for L, ga in zip(S.get('legs', LEGS)[v], GATHER[v]):
         p = poly(L['p']); m = p & (al > 0) & ~pole & ~rob & ~tail & (Y >= S['cut']); legs |= m; q = a * m[..., None]; core = nd.binary_erosion(m, iterations=3); yo = L['y']
         if v in S['mend']: q = near(q, core & blue if name == 'raon' and v < 3 else core, p & pole & (Y < 815)); q = near(q, core, p & pole & (Y >= 815))
         if tail.any() and v >= 3: q = near(q, core, p & tail & ~rob)
+        if name == 'geuru' and v >= 3: q = near(q, core, p & rob & (Y > 640))
         if name == 'raon' and v >= 3: q = near(q, core & blue, p & rob & (Y > 640)) # 망토 뒤에 가린 허벅지
         full = (q[..., 3] > 128).sum(1); cut_y = next(y for y in range(S['cut'], 900) if full[y] >= max(30, .93 * full[y + 10])) + 4
         wr = wrap if name in ('raon', 'hanui', 'bawi', 'yeoul', 'geuru') else np.zeros_like(wrap)
@@ -118,7 +129,8 @@ def body(name, v):
     if name == 'raon' and v == 4: back |= poly([(1730, 755), (1779, 755), (1779, 818), (1730, 818)]) & ~legs
     if name == 'mir' and v < 2: back = f & ~legs & (Y > 754) & ~nd.binary_dilation(gold(c), iterations=2); tone = purple(c)
     if v < 3: back |= tail & ~legs & ~rob
-    bk = a * back[..., None]
+    if name == 'geuru' and v < 3: held = nd.binary_dilation(poly(S['keep'][v]) | nd.binary_opening(skin(c) & (Y < 665), iterations=2), iterations=3); back = (Y > 642) & (al > 0) & ~legs & ~pole & ~far & ~held; tone = back
+    bk = a * (back | (poly([(880, 600), (946, 600), (940, 660), (880, 660)]) & ~pole if name == 'geuru' and v == 2 else False))[..., None]
     if f.any(): f &= ~back; bk = near(bk, nd.binary_erosion(back & tone, iterations=1), f); bk[f, :3] *= .8; bk[f, 3] = 255; bk[f, 4] = 0
     fr = a * (~legs & ~back & ~far)[..., None]; hair = np.zeros((h, w), bool)
     if 'hair' in S: hair = nd.binary_dilation(nd.binary_opening((S['hair'](c) & (Y < 480) | skin(c) & (Y < 336)) & (al > 90), iterations=2), iterations=3) & ~pole & (al > 0)
@@ -167,8 +179,8 @@ def place(b, a, S, dx=0, dy=0):
     k = kx = K; h, w = a.shape[:2]; s = np.stack([np.asarray(Image.fromarray(a[..., c], 'F').resize((round(w * kx), round(h * k)), Image.LANCZOS)) for c in range(6)], -1)
     o = np.zeros((N, N, 6), np.float32); x = round(N / 2 - b.cx * kx + dx); y = round(FOOT - b.sole * k + dy); h, w = s.shape[:2]; X0, Y0, X1, Y1 = max(0, x), max(0, y), min(N, x + w), min(N, y + h); o[Y0:Y1, X0:X1] = s[Y0 - y:Y1 - y, X0 - x:X1 - x]; return free(o)
 # 손 그림이 오기 전까지 쓰는 공격: [들기, 더 들기, 내치기, 마무리, 거두기]의 무기 각도(도, +는 시계 반대)
-SWING = {'chop': {0: (135, 150, -25, -35, 10), 1: (140, 155, 40, -5, 15), 2: (140, 155, 42, -5, 15), 3: (135, 150, 45, 0, 15), 4: (120, 135, 60, 20, 10)}, 'pole': {0: (22, 30, -48, -62, -20), 1: (18, 26, -72, -82, -30), 2: (18, 26, -78, -88, -30), 3: (18, 26, -72, -82, -30), 4: (14, 20, -40, -50, -20)}, 'staff': {0: (12, 18, -22, -28, -8), 1: (16, 24, -32, -38, -12), 2: (16, 24, -34, -40, -12), 3: (16, 24, -32, -38, -12), 4: (10, 14, -20, -26, -8)}}
-WAY = {'raon': 'chop', 'yeoul': 'chop', 'bawi': 'chop', 'mir': 'staff', 'danbi': 'staff', 'hanui': 'pole'}
+SWING = {'dagger': {0: (-105, -120, 30, 45, -10), 1: (125, 140, 45, 5, 15), 2: (125, 140, 45, 5, 15), 3: (125, 140, 50, 10, 15), 4: (110, 125, 60, 20, 10)}, 'chop': {0: (135, 150, -25, -35, 10), 1: (140, 155, 40, -5, 15), 2: (140, 155, 42, -5, 15), 3: (135, 150, 45, 0, 15), 4: (120, 135, 60, 20, 10)}, 'pole': {0: (22, 30, -48, -62, -20), 1: (18, 26, -72, -82, -30), 2: (18, 26, -78, -88, -30), 3: (18, 26, -72, -82, -30), 4: (14, 20, -40, -50, -20)}, 'staff': {0: (12, 18, -22, -28, -8), 1: (16, 24, -32, -38, -12), 2: (16, 24, -34, -40, -12), 3: (16, 24, -32, -38, -12), 4: (10, 14, -20, -26, -8)}}
+WAY = {'geuru': 'dagger', 'raon': 'chop', 'yeoul': 'chop', 'bawi': 'chop', 'mir': 'staff', 'danbi': 'staff', 'hanui': 'pole'}
 STAND, BACK, LUNGE, DEEP = ((0, 2), (0, 2)), ((14, 12), (-12, 6)), ((30, 12), (-26, 10)), ((38, 26), (-32, 12))
 def view(q):
     name, v = q; S = SPEC[name]; b = body(name, v); F = {0: place(b, b.full, S)}; A = {}; side = 1 if 0 < v < 4 else 0; near_ = 1 if v == 0 else -1 if v == 4 else 0
