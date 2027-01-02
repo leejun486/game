@@ -10,7 +10,7 @@ from PIL import Image, ImageDraw
 from scipy import ndimage as nd
 ROOT = Path(__file__).resolve().parent; sys.path.insert(0, str(ROOT)); from paint_hero import seg, spin, lum
 N, FOOT, PAD = 528, 512, 170
-K = .398 # 모두 같은 눈금으로 줄인다
+K = .372 # 모두 같은 눈금으로 줄인다
 LEGS = [[dict(p=[(150, 600), (257, 600), (243, 700), (230, 760), (233, 815), (222, 900), (212, 1018), (108, 1018), (108, 950), (148, 900), (146, 790), (160, 700)], x=(205, 192, 183), y=0), dict(p=[(257, 600), (350, 600), (350, 700), (360, 785), (364, 870), (404, 965), (404, 1018), (306, 1018), (296, 815), (280, 780), (262, 700)], x=(305, 322, 338), y=0)],
         [dict(p=[(560, 600), (668, 600), (662, 690), (648, 735), (632, 800), (622, 830), (622, 890), (606, 1020), (536, 1020), (540, 880), (548, 790), (568, 700)], x=(622, 598, 578), y=6), dict(p=[(668, 600), (746, 600), (746, 700), (742, 812), (736, 880), (794, 958), (794, 992), (676, 992), (668, 800), (672, 740), (664, 690)], x=(706, 706, 704), y=-15)],
         [dict(p=[(940, 600), (1045, 600), (1040, 700), (1022, 790), (1012, 815), (1000, 822), (1002, 900), (992, 922), (1012, 955), (1046, 970), (1062, 990), (1062, 1012), (938, 1012), (936, 790), (950, 720)], x=(995, 980, 972), y=4)],
@@ -32,7 +32,7 @@ SPEC = {
     weapon=[[(70, 560), (165, 560), (340, 830), (300, 830), (70, 680)], [(490, 560), (600, 560), (790, 830), (750, 830), (490, 680)], [(915, 565), (1035, 590), (1210, 830), (1170, 830), (915, 680)], [(1415, 565), (1500, 590), (1595, 820), (1560, 820), (1415, 660)], [(1860, 560), (1930, 560), (1930, 680), (1860, 680)]],
     back=(0, 1, 2), fill={0: [(160, 600), (350, 600), (358, 762), (150, 768)], 1: [(570, 600), (750, 600), (750, 752), (566, 758)]}),
  'mir': dict(head=1.16, neck=318, hem=lambda c: purple(c) | gold(c), cut=735, solid=440, small=400, robe=.55, cloth=purple, pole=POLE, mend=(1,), hair=lambda c: (c.min(-1) > 120) & (c[..., 2] >= c[..., 0] - 4) & (c.max(-1) - c.min(-1) < 50), fill={0: [(196, 690), (318, 690), (318, 826), (186, 830)], 1: [(625, 690), (760, 690), (755, 822), (616, 826)]}),
- 'hanui': dict(head=1.22, neck=308, hem=green, cut=600, solid=0, cloth=green, pole=[POLE[0], [(440, 130), (520, 130), (520, 350), (510, 480), (544, 810), (551, 860), (551, 900), (549, 935), (550, 980), (540, 980), (526, 860), (480, 560)], *POLE[2:]], mend=(), hair=lambda c: (c.max(-1) < 92) & (c.max(-1) - c.min(-1) < 26), fill={}),
+ 'hanui': dict(head=1.22, neck=308, hem=green, cut=600, solid=0, cloth=green, pole=[[(35, 130), (112, 130), (112, 350), (100, 480), (134, 980), (116, 984), (78, 560), (66, 430), (38, 425)], [(440, 130), (520, 130), (520, 350), (510, 480), (544, 810), (551, 860), (551, 900), (549, 935), (550, 980), (540, 980), (526, 860), (488, 560), (476, 430), (448, 425)], [(1132, 130), (1198, 130), (1198, 425), (1168, 432), (1112, 960), (1084, 960), (1125, 560)], [(1508, 130), (1580, 130), (1580, 425), (1546, 432), (1484, 965), (1480, 974), (1466, 972), (1466, 945), (1505, 600)], [(1890, 130), (1970, 130), (1970, 425), (1936, 432), (1884, 972), (1866, 972), (1866, 945), (1892, 560)]], mend=(), hair=lambda c: (c.max(-1) < 92) & (c.max(-1) - c.min(-1) < 26), fill={}),
  'danbi': dict(head=1.22, neck=318, hem=green, cut=780, solid=0, robe=.62, cloth=green, pole=[None] * 5, mend=(), hair=lambda c: (c[..., 0] > 130) & (c[..., 0] > c[..., 2] + 38) & (c[..., 0] < c[..., 1] + 62) & (c[..., 0] > c[..., 1] + 8), fill={}),
  'yeoul': dict(head=1.22, neck=308, hem=lambda c: (c[..., 0] > c[..., 1] * 2.3) & (c[..., 0] > 90), cut=600, low=650, trim=15, solid=0, small=0, cloth=lambda c: (c[..., 0] > c[..., 1] * 2.3) & (c[..., 0] > 90), mend=(0, 1, 2), fill={}, hair=lambda c: np.zeros(c.shape[:2], bool),
     view=[(28, 428), (440, 790), (790, 1204), (1180, 1592), (1596, 1985)], pole=[[(60, 565), (95, 565), (165, 595), (165, 622), (335, 822), (326, 829), (316, 823), (128, 664), (110, 680), (60, 650)], [(485, 565), (520, 565), (600, 595), (602, 622), (785, 822), (768, 825), (568, 668), (550, 680), (485, 650)], [(912, 570), (945, 570), (1034, 605), (1040, 632), (1205, 824), (1183, 825), (1004, 668), (975, 682), (945, 655), (912, 655)], [(1415, 575), (1500, 600), (1595, 815), (1580, 818), (1455, 685), (1415, 665)], [(1836, 575), (1912, 605), (1985, 825), (1970, 828), (1870, 685), (1836, 660)]],
@@ -47,12 +47,23 @@ SPEC = {
 
 def pre(a): a = a.copy(); k = a[..., 3:4] / 255; a[..., :3] *= k; a[..., 4:] *= k; return a
 def free(o): o = np.clip(o, 0, 255); al = o[..., 3:4]; k = np.where(al > 1, 255 / np.maximum(al, 1), 0); o[..., :3] *= k; o[..., 4:] *= k; return np.clip(o, 0, 255)
-def warp(s, M, size): return np.stack([nd.affine_transform(s[..., c], [[M[1][1], M[1][0]], [M[0][1], M[0][0]]], [M[1][2], M[0][2]], (size[1], size[0]), order=1) for c in range(s.shape[2])], -1)
+def warp(s, M, size):
+    """M: 결과 → 원본. 그림이 있는 곳만 계산한다"""
+    o = np.zeros((size[1], size[0], s.shape[2]), np.float32); al = s[..., 3] > 0; ys = np.nonzero(al.any(1))[0]
+    if not len(ys): return o
+    xs = np.nonzero(al.any(0))[0]; A = np.array(M, float); I = np.linalg.inv(A[:, :2]); c = np.array([[x, y] for x in (xs[0] - 1, xs[-1] + 1) for y in (ys[0] - 1, ys[-1] + 1)], float); q = (c - A[:, 2]) @ I.T
+    x0, y0 = np.maximum(np.floor(q.min(0)).astype(int) - 1, 0); x1, y1 = np.minimum(np.ceil(q.max(0)).astype(int) + 2, size)
+    if x1 <= x0 or y1 <= y0: return o
+    off = [A[1, 0] * x0 + A[1, 1] * y0 + A[1, 2], A[0, 0] * x0 + A[0, 1] * y0 + A[0, 2]]
+    for k in range(s.shape[2]): o[y0:y1, x0:x1, k] = nd.affine_transform(s[..., k], [[A[1, 1], A[1, 0]], [A[0, 1], A[0, 0]]], off, (y1 - y0, x1 - x0), order=1)
+    return o
 def over(d, s): d *= 1 - s[..., 3:4] / 255; d += s
 def near(a, good, want):
     """want 자리를 가장 가까운 good 화소로 채운다"""
     i = nd.distance_transform_edt(~good, return_distances=False, return_indices=True); o = a.copy(); o[want] = a[i[0][want], i[1][want]]; return o
 
+HAND = {'raon': [(140, 618), (560, 618), (1003, 622), (1478, 625), (1885, 625)], 'yeoul': [(130, 612), (548, 612), (982, 625), (1468, 620), (1883, 620)], 'bawi': [(120, 625), (545, 630), (980, 635), (1475, 635), (1890, 635)]}
+HAND['mir'] = HAND['hanui'] = [(92, 505), (505, 505), (1138, 498), (1522, 503), (1912, 503)]
 def body(name, v):
     S = SPEC[name]; im = np.asarray(Image.open(ROOT / 'painted' / f'{name}_turn.webp').convert('RGB').resize((2000, 1125), Image.LANCZOS)).astype(np.float32); H, W = im.shape[:2]
     bg = np.stack([nd.gaussian_filter1d(np.median(im[[*range(30), *range(H - 30, H)]], 0)[:, c], 40) for c in range(3)], -1)[None]; im[1000:, 1879:] = bg[:, 1879:]
@@ -113,6 +124,11 @@ def body(name, v):
     if 'hair' in S: hair = nd.binary_dilation(nd.binary_opening((S['hair'](c) & (Y < 480) | skin(c) & (Y < 336)) & (al > 90), iterations=2), iterations=3) & ~pole & (al > 0)
     lab, n = nd.label(hair | (Y < S['neck']) & (al > 0) & ~pole); hair = lab == np.argmax(np.bincount(lab[lab > 0])) if n else hair
     head = lambda q: bighead(q, CX[v] - ox, S['neck'], S['head'], hair | (Y < S['neck']) & ~pole, pole)
+    # 무기를 떼어 낸 몸 (공격할 때 무기만 손을 중심으로 돌린다)
+    hx, hy = HAND[name][v] if name in HAND else (0, 0); B.hand = (hx - ox, hy); ring = (np.arange(w)[None] - B.hand[0]) ** 2 + (Y - hy) ** 2 < 46 ** 2
+    grip = nd.binary_dilation(nd.binary_opening(skin(c) & ring, iterations=1), iterations=3) & (al > 0) if name != 'raon' else np.zeros((h, w), bool)
+    wpn = pole & ~grip & ~(blue & (name == 'raon')); rest = fr * (~pole | grip)[..., None]; hole = nd.binary_closing(np.pad(rest[..., 3] > 128, 30), iterations=14)[30:-30, 30:-30] & pole & ~grip & ~legs; rest = near(rest, nd.binary_erosion(rest[..., 3] > 200, iterations=3), hole)
+    B.bare, B.wpn, B.grip = head(pre(rest)), pre(a * wpn[..., None]), pre(a * grip[..., None])
     B.back, B.front, B.full = pre(bk), head(pre(fr)), head(pre(a)); B.neck = S['neck']; B.sole = np.nonzero((B.full[..., 3] > 128).any(1))[0][-1]; return B
 def tint(u, name):
     u = u.copy(); c = {'danbi': (226, 178, 150), 'mir': (66, 55, 50)}.get(name)
@@ -125,36 +141,66 @@ def bighead(a, cx, neck, k, m, pole):
     """머리와 머리카락만 목을 기준으로 키운다. 무기는 그 앞에 둔다"""
     t = a * m[..., None]; o = a.copy(); o[:neck] *= ~m[:neck, :, None]; t[neck:neck + 4, int(cx - 50):int(cx + 50)] = a[neck:neck + 4, int(cx - 50):int(cx + 50)]; i = 1 / k; over(o, warp(t, [[i, 0, cx * (1 - i)], [0, i, (neck + 3) * (1 - i)]], (a.shape[1], a.shape[0]))); over(o, a * (pole & (np.arange(a.shape[0])[:, None] < 520))[..., None]); return o
 
-def step(b, v, ph):
+def step(b, v, ph, act=None):
     """걷는 한 장면. ph 한 바퀴에 두 걸음"""
     yaw = v * math.pi / 4; fx, fy = math.sin(yaw), math.cos(yaw) * .36; flat = abs(math.cos(yaw)); size = (b.w, b.h); can = np.zeros((b.h, b.w, 6), np.float32); pose = []; sc = .72
     for i, L in enumerate(b.legs):
         p = (ph + i * .5) % 1; th = b.robe * math.radians(25) * math.cos(p * math.tau) + math.radians(3); sw = max(0, math.sin((p - .5) * math.tau)); kn = math.radians(7 + 9 * max(0, math.sin(p * math.tau)) + (52 - 18 * flat) * sw * (1.25 - p * .5))
+        if act: th, kn = [math.radians(q) for q in act['legs'][i]]
         d = lambda t: np.array([math.sin(t) * fx, math.cos(t) + math.sin(t) * fy]); h, k, a = [np.array(q, float) for q in L['j']]; l0, l1 = k[1] - h[1], a[1] - k[1]
         K1 = h + d(th) * l0 + (k[0] - h[0], 0); A1 = K1 + d(th - kn) * l1 + (a[0] - k[0], 0); pose.append([L, h, K1, A1, (th - kn * .9) * abs(fx) * .8, math.sin(th) * math.cos(yaw), i])
     low = max(q[3][1] - q[0]['j'][2][1] + 45 * sc * abs(math.sin(q[4])) for q in pose); dy = -low * .8 - 3
-    sway = math.radians(2.6) * abs(fx) + math.radians(1.1) * math.cos(ph * math.tau) * flat; M = spin((b.cx, b.hip), (b.cx, b.hip + dy), -sway); M2 = spin((b.cx, b.hip), (b.cx, b.hip + dy), -sway * .4 + math.radians(1.6) * math.sin(ph * math.tau * 2) * abs(fx))
+    sway = math.radians(2.6) * abs(fx) + math.radians(1.1) * math.cos(ph * math.tau) * flat; M = spin((b.cx, b.hip), (b.cx, b.hip + dy), sway); M2 = spin((b.cx, b.hip), (b.cx, b.hip + dy), sway * .4 + math.radians(1.6) * math.sin(ph * math.tau * 2) * abs(fx))
+    if act: sway = math.radians(act.get('lean', 0)) * (1 if fx > .1 else 0); M = M2 = spin((b.cx, b.hip), (b.cx, b.hip + dy), sway)
     over(can, warp(b.back, M2, size)); order = sorted(pose, key=lambda q: q[5]) if flat > .9 else pose if v == 2 else sorted(pose, key=lambda q: -q[6]) if v == 1 else pose
     for L, h, K1, A1, rot, _, i in order:
         o = np.array([0, dy]); off = np.array([L['dx'], L.get('up', 0)]); j = [np.array(q) - off for q in L['j']]; lay = np.zeros_like(can)
         over(lay, warp(L['shin'], seg(j[1], j[2], K1 + o, A1 + o), size)); over(lay, warp(L['boot'], spin(j[2], A1 + o, -rot), size)); over(lay, warp(L['thigh'], seg(j[0], j[1], h + o, K1 + o), size))
         if v == 2 and i == 0: lay[..., :3] *= .74
         over(can, lay)
-    over(can, warp(b.front, M, size)); return can
+    if not act: over(can, warp(b.front, M, size)); return can
+    over(can, warp(b.bare, M, size)); r = act.get('turn')
+    if r is not None and b.wpn.any(): # 손을 중심으로 돌린 무기
+        R = np.vstack([spin(b.hand, b.hand, math.radians(-r)), [0, 0, 1]]); m = np.vstack([M, [0, 0, 1]]); over(can, warp(b.wpn, (R @ m)[:2], size)); over(can, warp(b.grip, M, size))
+    return can
 def place(b, a, S, dx=0, dy=0):
     k = kx = K; h, w = a.shape[:2]; s = np.stack([np.asarray(Image.fromarray(a[..., c], 'F').resize((round(w * kx), round(h * k)), Image.LANCZOS)) for c in range(6)], -1)
     o = np.zeros((N, N, 6), np.float32); x = round(N / 2 - b.cx * kx + dx); y = round(FOOT - b.sole * k + dy); h, w = s.shape[:2]; X0, Y0, X1, Y1 = max(0, x), max(0, y), min(N, x + w), min(N, y + h); o[Y0:Y1, X0:X1] = s[Y0 - y:Y1 - y, X0 - x:X1 - x]; return free(o)
+# 손 그림이 오기 전까지 쓰는 공격: [들기, 더 들기, 내치기, 마무리, 거두기]의 무기 각도(도, +는 시계 반대)
+SWING = {'chop': {0: (135, 150, -25, -35, 10), 1: (140, 155, 40, -5, 15), 2: (140, 155, 42, -5, 15), 3: (135, 150, 45, 0, 15), 4: (120, 135, 60, 20, 10)}, 'pole': {0: (22, 30, -48, -62, -20), 1: (18, 26, -72, -82, -30), 2: (18, 26, -78, -88, -30), 3: (18, 26, -72, -82, -30), 4: (14, 20, -40, -50, -20)}, 'staff': {0: (12, 18, -22, -28, -8), 1: (16, 24, -32, -38, -12), 2: (16, 24, -34, -40, -12), 3: (16, 24, -32, -38, -12), 4: (10, 14, -20, -26, -8)}}
+WAY = {'raon': 'chop', 'yeoul': 'chop', 'bawi': 'chop', 'mir': 'staff', 'danbi': 'staff', 'hanui': 'pole'}
+STAND, BACK, LUNGE, DEEP = ((0, 2), (0, 2)), ((14, 12), (-12, 6)), ((30, 12), (-26, 10)), ((38, 26), (-32, 12))
 def view(q):
-    name, v = q; S = SPEC[name]; b = body(name, v); F = {0: place(b, b.full, S)}; can = b.back.copy()
+    name, v = q; S = SPEC[name]; b = body(name, v); F = {0: place(b, b.full, S)}; A = {}; side = 1 if 0 < v < 4 else 0; near_ = 1 if v == 0 else -1 if v == 4 else 0
     br = b.full.copy(); q = warp(b.front, [[1, 0, 0], [0, 1.007, -.007 * b.hip - 2]], (b.w, b.h)); over(br, q); up = (b.front[..., 3] > 0) & (q[..., 3] < 1) & (np.arange(b.h)[:, None] < b.neck + 40); br[up] = 0; F[1] = place(b, br, S)
     for i in range(12): F[2 + i // 2 if i % 2 == 0 else 18 + i // 2] = place(b, step(b, v, i / 12), S)
-    return F
+    w = SWING[WAY[name]][v]; soft = b.robe
+    def do(legs, lean, turn, go=0, dy=0): return place(b, step(b, v, 0, dict(legs=tuple((t * soft, k) for t, k in legs), lean=lean, turn=turn)), S, go * side, dy + go * .35 * near_)
+    for i, a in enumerate([(BACK, -5, w[0], -5), (BACK, -8, w[1], -9), (LUNGE, 11, w[2], 14), (LUNGE, 13, w[3], 17), (BACK, 4, w[4], 7)]): A[i] = do(*a)
+    for i, a in enumerate([(BACK, 6, w[3], 4), (BACK, 8, w[3], 2), (LUNGE, 9, w[2], 16), (LUNGE, 2, w[0], 18), (BACK, 0, w[4], 9)]): A[5 + i] = do(*a)
+    for i, a in enumerate([(STAND, -7, w[0], -8), (BACK, -11, w[1], -13), (DEEP, 15, w[2], 20), (DEEP, 18, w[3], 24), (LUNGE, 7, w[4], 12)]): A[10 + i] = do(*a)
+    A[15] = F[0]; F[8], F[9], F[16], F[17] = A[1], A[2], A[10], A[3]; F[14], F[15] = do(STAND, 0, None), do(STAND, -4, None)
+    ball = free(step(b, v, 0, dict(legs=((84, 165), (70, 165)), lean=58))); pil = Image.merge('RGBA', [Image.fromarray(ball[..., c].astype(np.uint8)) for c in range(4)]); ext = Image.merge('RGB', [Image.fromarray(ball[..., c].astype(np.uint8)) for c in (4, 5, 3)]); bb = pil.getbbox()
+    for i in range(4): # 웅크린 몸을 굴린다
+        deg = -i * 90 if side else 0; r = [x.crop(bb).resize((round((bb[2] - bb[0]) * K * 1.02), round((bb[3] - bb[1]) * K * (.8 if side else (.72, .6, .6, .72)[i]))), Image.LANCZOS).rotate(deg, expand=True) for x in (pil, ext)]; o = np.zeros((N, N, 6), np.float32); rw, rh = r[0].size; x, y = (N - rw) // 2, FOOT - rh - (4, 18, 12, 2)[i]; o[y:y + rh, x:x + rw, :4] = np.asarray(r[0]); o[y:y + rh, x:x + rw, 4:] = np.asarray(r[1])[..., :2]; F[10 + i] = o
+    face = None
+    if v == 0: k = .98 if name not in ('mir', 'bawi') else .86; cx = b.cx; y = max(0, b.neck - 225 - (30 if name == 'mir' else 0)); p = free(b.full.copy())[y:y + int(352 / k) + 1, int(cx - 192 / k):int(cx + 192 / k) + 1, :4]; face = Image.fromarray(p.astype(np.uint8), 'RGBA').resize((384, 352), Image.LANCZOS)
+    pack = lambda D: {c: np.clip(a, 0, 255).astype(np.uint8) for c, a in D.items()}; return pack(F), pack(A), face
+ORDER = ['haeon', 'raon', 'mir', 'hanui', 'geuru', 'danbi', 'bawi', 'yeoul']
+def save(name, done, out):
+    n = ORDER.index(name)
+    for tail, cols, pick in (('', 24, 0), ('_a', 16, 1)):
+        o = np.zeros((8 * N, cols * N, 6), np.uint8)
+        for v, r in enumerate(done):
+            for c, a in r[pick].items():
+                o[v * N:v * N + N, c * N:c * N + N] = a
+                if 0 < v < 4: o[(8 - v) * N:(9 - v) * N, c * N:c * N + N] = a[:, ::-1]
+        im = Image.fromarray(o[..., :4], 'RGBA'); im.save(out / f'hero_{n}{tail}.webp', quality=93, alpha_quality=100, method=3, exact=True); al = o[..., 3]; L = lum(o[..., :3].astype(np.float32)); g = (o[..., 5] > 128) & (al > 90); c = (o[..., 4] > 128) & (al > 90) & ~g
+        d = np.stack([c * 255, g * 255, np.where(al > 30, np.clip(L * np.where(g, 1.3, 1.7), 0, 255), 0)], -1).astype(np.uint8); Image.fromarray(d).resize((cols * N // 2, 4 * N), Image.BOX).save(out / f'hero_{n}{tail}_m.webp', quality=92, method=3)
+        if not tail: im.crop((0, 0, 10 * N, 8 * N)).resize((5 * N, 4 * N), Image.LANCZOS).save(out / f'hero_{n}_s.webp', quality=92, alpha_quality=100, method=3, exact=True)
+    done[0][2].save(out / f'portrait_{n}.png')
 if __name__ == '__main__':
-    out = Path(sys.argv[2]); names = sys.argv[1].split(',')
-    with Pool(4) as p: every = p.map(view, [(name, v) for name in names for v in (2, 1, 0, 3, 4)], 1)
-    for z, name in enumerate(names):
-        done = every[z * 5:z * 5 + 5]
-        cols = [0, 2, 18, 3, 19, 4, 20, 5, 21, 6, 1]; o = Image.new('RGB', (len(cols) * 300, 1500), (84, 120, 84))
-        for v, F in zip((2, 1, 0, 3, 4), done):
-            for i, c in enumerate(cols): q = Image.fromarray(F[c][..., :4].astype(np.uint8), 'RGBA').crop((54, 108, 474, 528)).resize((300, 300), Image.LANCZOS); o.paste(q, (i * 300, v * 300), q)
-        o.save(out / f'{name}_walk.png')
+    names = sys.argv[1].split(','); out = Path(sys.argv[2]) if len(sys.argv) > 2 else ROOT.parent / 'art'
+    with Pool(4) as p:
+        every = p.map(view, [(name, v) for name in names for v in range(5)], 1)
+        p.starmap(save, [(name, every[z * 5:z * 5 + 5], out) for z, name in enumerate(names)], 1)

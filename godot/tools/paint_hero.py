@@ -99,7 +99,7 @@ def step(b, v, ph):
         over(lay, warp(L['shin'], seg(np.array(j[1]) - off, np.array(j[2]) - off, K1 + o, A1 + o), size)); over(lay, warp(L['boot'], spin(np.array(j[2]) - off, A1 + o, -rot), size)); over(lay, warp(L['thigh'], seg(np.array(j[0]) - off, np.array(j[1]) - off, h + o, K1 + o), size))
         if v == 2 and i == 0: lay[..., :3] *= .74
         over(can, lay)
-    sway = math.radians(2.6) * abs(fx) + math.radians(1.1) * math.cos(ph * math.tau) * flat; over(can, warp(b.up, spin((b.cx, HIP), (b.cx, HIP + dy), -sway), size)); return can
+    sway = math.radians(2.6) * abs(fx) + math.radians(1.1) * math.cos(ph * math.tau) * flat; over(can, warp(b.up, spin((b.cx, HIP), (b.cx, HIP + dy), sway), size)); return can
 
 def place(a, k, cx, sole, dx=0, dy=0, wide=1.0, crisp=0.0):
     """줄여서 칸 안에 놓는다 (알파를 푼 그림)"""
