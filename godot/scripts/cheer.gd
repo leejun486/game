@@ -101,7 +101,7 @@ func tick(dt: float) -> void:
 	elif row == 4 and t > 45.0: act(5)
 	elif row >= 4 and row <= 5 and not g.nearest(5.0).is_empty(): stop()
 	elif row < 0: _rest = 0.0
-	if row == 0: _hold("note", g.hero, 1.75)
+	if row == 0: _hold("note", g.hero, 2.45)
 	else: _drop("note")
 	if row == 5: _hold("sleep", g.hero, 0.75)
 	else: _drop("sleep")
