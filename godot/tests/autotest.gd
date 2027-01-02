@@ -66,6 +66,8 @@ func _run() -> void:
 	if only == "spell": _spells(); get_tree().quit(1 if failed > 0 else 0); return
 	if only == "magic": await _magic_shots(); get_tree().quit(); return
 	if only.begins_with("arts"): await _arts_shots(int(only.substr(4))); get_tree().quit(); return
+	if only == "ref": await _ref_shots(); get_tree().quit(); return
+	if only.begins_with("swing"): await _swing_shots(int(only.substr(5))); get_tree().quit(); return
 	if only == "favors": await _favor_shots(); get_tree().quit(); return
 	if only == "gear": await _gear_shots(); get_tree().quit(); return
 	if only == "pick":
@@ -593,6 +595,22 @@ func _magic_shots() -> void:
 	if "--marks" in OS.get_cmdline_user_args(): return
 	g.hour = 21.5; _yard(51, 33); _cast("fire"); ticks(70); await shot("g_night"); _yard(50, 34); _cast("water", true); ticks(30); _cast("bolt"); ticks(4); await shot("g_night2"); g.hour = 10.5
 	_yard(46, 31); g.weather.rain = 1.0; _cast("water"); ticks(40); _cast("bolt"); ticks(4); await shot("g_rain"); g.weather.rain = 0.0
+
+## 참고 그림과 같은 구도로 찍는다
+func _ref_shots() -> void:
+	g.start(); g.step = 8; g.lv = 9; g.weather.set_process(false); g.hour = 10.5; g.cam_yaw = -0.35; _yard(54, 35); g.cam_dist = 8.5; ticks(40)
+	for j in 6: var e := _moss(j); e.p = Vector3([57.0, 58.6, 59.8, 60.6, 61.6, 58.4][j], 0, [28.6, 29.2, 27.6, 29.6, 28.2, 26.6][j]); e.home = Vector2(e.p.x, e.p.z)
+	var d := Vector3(4.6, 0, -6.0).normalized(); g.face = atan2(d.x, d.z); _cast("ice"); ticks(14); g.hud._toast_t = 0.0; await shot("ref"); ticks(8); await shot("ref2"); ticks(12); await shot("ref3")
+	go(25.5, 1.6); g.cam_dist = 10.5; g.cam_yaw = -0.15; g.face = PI; ticks(60); await shot("willow"); go(21, -2.5); g.face = PI; ticks(40); await shot("pond")
+
+## 평타 세 번을 짧은 간격으로 찍는다
+func _swing_shots(i: int) -> void:
+	g.start(); g.step = 8; g.lv = 9; g.weather.set_process(false); g.hour = 10.5; g.cam_yaw = 0.0; g.become(i); _yard(50, 34); g.cam_dist = 9.0; ticks(30)
+	var side := "--side" in OS.get_cmdline_user_args()
+	for n in 3:
+		g.cds.a = 0.0; var a := Vector3(1, 0, 0) if side else Vector3(0.5, 0, -0.86); _put(0, g.pos.x + a.x * 1.9, g.pos.z + a.z * 1.9); ticks(1); g.attack()
+		for k in 7: ticks(1); await shot("w%d_%d_%d" % [i, n, k]); ticks(1)
+
 
 ## 기술을 시간 순서대로 찍는다. 0~7은 캐릭터의 평타와 기술 셋, 8~10은 원소 마법을 둘씩
 const WHEN := {"a": [1, 3, 6], "q": [2, 7, 13], "r": [3, 12, 20], "t": [8, 24, 46]}

@@ -6,8 +6,8 @@ var save_path := "user://save2.json" # 자동 검사는 다른 파일을 쓴다
 const KINDS := {
 	"mushroom": {"hp": 46, "dmg": 8, "speed": 2.3, "xp": 18, "gold": [4, 11], "r": 0.42, "h": 1.15, "cell": Vector2i(48, 48), "px": 0.033},
 	"boar": {"hp": 105, "dmg": 15, "speed": 3.3, "xp": 38, "gold": [10, 22], "r": 0.6, "h": 1.5, "cell": Vector2i(72, 64), "px": 0.036},
-	"slime": {"hp": 88, "dmg": 14, "speed": 2.2, "xp": 34, "gold": [8, 18], "r": 0.45, "h": 1.15, "cell": Vector2i(48, 48), "px": 0.033, "wild": true},
-	"moss": {"hp": 190, "dmg": 6, "speed": 1.7, "xp": 4, "gold": [0, 2], "r": 0.45, "h": 1.15, "cell": Vector2i(48, 48), "px": 0.036, "art": "slime", "tame": true, "dye": [Color(0.30, 0.72, 0.16), 0.75]},
+	"slime": {"hp": 88, "dmg": 14, "speed": 2.2, "xp": 34, "gold": [8, 18], "r": 0.45, "h": 1.15, "cell": Vector2i(240, 240), "px": 0.0074, "wild": true},
+	"moss": {"hp": 190, "dmg": 6, "speed": 1.7, "xp": 4, "gold": [0, 2], "r": 0.45, "h": 1.15, "cell": Vector2i(240, 240), "px": 0.0078, "tame": true},
 	"frog": {"hp": 76, "dmg": 15, "speed": 1.9, "xp": 38, "gold": [10, 20], "r": 0.42, "h": 1.1, "cell": Vector2i(48, 48), "px": 0.034, "wild": true},
 	"bat": {"hp": 54, "dmg": 12, "speed": 4.2, "xp": 30, "gold": [7, 15], "r": 0.36, "h": 1.7, "cell": Vector2i(64, 48), "px": 0.034, "wild": true},
 	"golem": {"hp": 330, "dmg": 27, "speed": 1.5, "xp": 95, "gold": [30, 48], "r": 0.75, "h": 2.5, "cell": Vector2i(80, 80), "px": 0.037, "wild": true},
@@ -66,7 +66,7 @@ var bow := 0; var potions := 2; var side := _sides(); var fresh := true
 var step := 0; var count := 0; var read: Array = []; var hour := 10.5; var day := 1
 var pos := START; var face := 2.75; var started := false; var dead := 0.0; var night := 0.0
 var cds := {"a": 0.0, "q": 0.0, "r": 0.0, "t": 0.0, "dash": 0.0}
-var cam_yaw := 0.0; var cam_pitch := 0.245; var cam_dist := 21.5
+var cam_yaw := 0.0; var cam_pitch := 0.43; var cam_dist := 10.5
 var talk_name := ""; var talk_lines: Array = []; var talk_ask := false; var help_open := false
 var mobs: Array[Dictionary] = []
 var autotest := false; var _chests: Array = []
@@ -146,7 +146,7 @@ func _stage() -> void:
 	env.adjustment_enabled = true; env.adjustment_contrast = 1.14; env.adjustment_saturation = 1.0; env.adjustment_brightness = 1.0
 	var w := WorldEnvironment.new(); w.environment = env; add_child(w)
 	sun = DirectionalLight3D.new(); sun.shadow_enabled = true; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS; sun.directional_shadow_max_distance = 75.0; sun.shadow_bias = 0.04; sun.shadow_normal_bias = 1.2; sun.shadow_blur = 0.8; add_child(sun)
-	cam = Camera3D.new(); cam.fov = 30.0; cam.near = 0.5; cam.far = 170.0; attr = CameraAttributesPractical.new(); attr.dof_blur_far_enabled = true; attr.dof_blur_near_enabled = true; attr.dof_blur_amount = 0.11; cam.attributes = attr; add_child(cam); cam.current = true
+	cam = Camera3D.new(); cam.fov = 40.0; cam.near = 0.5; cam.far = 170.0; attr = CameraAttributesPractical.new(); attr.dof_blur_far_enabled = true; attr.dof_blur_near_enabled = true; attr.dof_blur_amount = 0.11; cam.attributes = attr; add_child(cam); cam.current = true
 
 func _make_arrow() -> ArrayMesh:
 	var k := MeshKit.new(); k.at(Vector3.ZERO, Vector3(0.05, 0.05, 0.85), "#b0744a"); k.at(Vector3(0, 0, 0.45), Vector3(0.1, 0.1, 0.16), "#eef2f6"); k.at(Vector3(0, 0, -0.36), Vector3(0.17, 0.03, 0.2), "#e8434a"); k.at(Vector3(0, 0, -0.36), Vector3(0.03, 0.17, 0.2), "#e8434a")
@@ -221,8 +221,8 @@ func _unhandled_input(e: InputEvent) -> void:
 			elif talk_lines: next_talk()
 			elif craft.active(): craft.click(e.position)
 		elif e.button_index == MOUSE_BUTTON_MIDDLE: _drag = e.pressed # 오른쪽 클릭은 마법이라 휠 버튼으로 돌린다
-		elif e.button_index == MOUSE_BUTTON_WHEEL_UP: cam_dist = maxf(12.0, cam_dist - 1.0)
-		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN: cam_dist = minf(30.0, cam_dist + 1.0)
+		elif e.button_index == MOUSE_BUTTON_WHEEL_UP: cam_dist = maxf(7.0, cam_dist - 0.8)
+		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN: cam_dist = minf(22.0, cam_dist + 0.8)
 	elif e is InputEventMouseMotion:
 		if not started and hud.page_at(e.position) >= 0: _hover(hud.page_at(e.position))
 		if _drag and not e.button_mask & MOUSE_BUTTON_MASK_MIDDLE: _drag = false # 창 밖에서 뗐을 때
@@ -302,7 +302,18 @@ func aim(auto := false) -> Dictionary:
 	var f := Vector3(sin(face), 0, cos(face)); return {"dir": f, "at": pos + f * 8.0}
 
 var _casting := false
-func _pose(dir: Vector3, spell := false) -> void: face = atan2(dir.x, dir.z); _shoot = 1.0; _casting = spell; sfx.play(kit().sfx)
+const BEAT := [0.045, 0.06, 0.04, 0.05, 0.12, 0.10] # 준비, 젖히기, 휘두르기, 맞히기, 마무리, 숨 고르기
+const WINDUP := 0.115 # 젖혔다가 나가는 순간까지
+var _act_t := 9.0; var _act_n := 0; var _act_k := 1.0
+## 공격 동작을 시작한다. n: 몇 번째 베기, skip: 준비 동작을 얼마나 건너뛰나
+func swing(n: int, k := 1.0, skip := 0.0) -> void: _act_n = n; _act_t = skip; _act_k = k
+func _act_col() -> int:
+	var t := _act_t / _act_k
+	for i in BEAT.size():
+		t -= BEAT[i]
+		if t < 0.0: return Actor.ACT + (15 if i == 5 else _act_n * 5 + i)
+	return -1
+func _pose(dir: Vector3, spell := false) -> void: face = atan2(dir.x, dir.z); _shoot = 1.0; _casting = spell; sfx.play(kit().sfx); swing((1 if who == 0 else 2) if spell else 2, 1.0, 0.08)
 
 func attack(auto := false) -> void:
 	if busy() or cds.a > 0.0: return
@@ -312,7 +323,7 @@ func attack(auto := false) -> void:
 		if t:
 			var to := Vector3(t.p.x - pos.x, 0, t.p.z - pos.z); var gap: float = to.length() - t.d.r - 0.9
 			if gap > 0.0 and (auto or to.normalized().dot(a.dir) > 0.6): pos = world.collide(pos + to.normalized() * minf(0.7, gap), 0.33)
-	_pose(a.dir); arts.basic(who, a.dir)
+	_pose(a.dir); var n := arts.combo(); swing(0 if who == 0 else n, 0.72 if who == 4 else 1.0); arts.after(WINDUP * _act_k, func() -> void: arts.basic(who, a.dir))
 
 func skill(k: String) -> void:
 	if busy() or cds[k] > 0.0: return
@@ -493,7 +504,7 @@ func _play(dt: float) -> void:
 	hour += dt * 24.0 / 1080.0
 	if hour >= 24.0: hour -= 24.0; day += 1
 	for k: String in cds: cds[k] = maxf(0.0, cds[k] - dt)
-	_shoot = maxf(0.0, _shoot - dt * 3.0); _hurt = maxf(0.0, _hurt - dt * 2.0); _shake = maxf(0.0, _shake - dt); _dash = maxf(0.0, _dash - dt)
+	_act_t += dt; _shoot = maxf(0.0, _shoot - dt * 3.0); _hurt = maxf(0.0, _hurt - dt * 2.0); _shake = maxf(0.0, _shake - dt); _dash = maxf(0.0, _dash - dt)
 	if dead > 0.0:
 		dead -= dt
 		if dead <= 0.0: dead = 0.0; hp = max_hp(); mp = max_mp(); _look = Vector3.INF; pos = Vector3(here().start.x, 0, here().start.y) if here() else HOME if Vector2(pos.x, pos.z).distance_to(Village.CENTER) < 30.0 else START; save()
@@ -516,9 +527,12 @@ func _play(dt: float) -> void:
 	if floori(_walk / 3.0) != was and _dash <= 0.0: sfx.play(_ground(), 0.8)
 	hero.facing = face; var col := int(_time * 1.6) % 2
 	if dead > 0.0: col = 11
-	elif arts.charge: col = 9
+	elif arts.charge: col = Actor.ACT + 3 if hero.acts() else 9
 	elif _dash > 0.0: col = 10 + int((0.3 - _dash) / 0.3 * 3.99)
-	elif _shoot > 0.0: col = (9 if _shoot > 0.55 else 8) if not _casting or hero.columns() < 18 else 17 if _shoot > 0.35 else 16
+	elif hero.acts() and _act_col() >= 0: col = _act_col()
+	elif hero.acts() and magic.held != "": col = Actor.ACT + (6 if who == 0 else 11)
+	elif hero.acts() and _shoot > 0.5: col = Actor.ACT + (8 if who == 0 else 13) # 기술을 이어 쓰는 동안
+	elif _shoot > 0.0 and not hero.acts(): col = (9 if _shoot > 0.55 else 8) if not _casting or hero.columns() < 18 else 17 if _shoot > 0.35 else 16
 	elif magic.held != "" and hero.columns() >= 18: col = 16 # 마법을 모으는 동안 지팡이를 든다
 	elif _speed > 0.1: col = 2 + int(_walk) % 6
 	if craft.pose() >= 0 and dead <= 0.0: col = craft.pose()
@@ -682,16 +696,18 @@ func _sky() -> void:
 	for l in world.lamps: l.light_energy = (0.35 + night * 5.5) * f; l.visible = l.position.distance_to(hero.position) < 45.0
 	world.lamp_mat.emission_energy_multiplier = 0.25 + night * 3.0
 
-var _lift := 0.0
+var _lift := 0.0; var _ahead := Vector3.ZERO
 func _camera(dt: float) -> void:
 	if not started: cam_yaw = sin(_time * 0.12) * 0.3
 	elif not craft.active() and talk_lines.is_empty(): cam_yaw += (float(Input.is_physical_key_pressed(KEY_F)) - float(Input.is_physical_key_pressed(KEY_G))) * dt * 1.6
 	var want := Vector3(pos.x, hero.position.y + 0.35, pos.z); _look = want if _look == Vector3.INF else _look.lerp(want, minf(1.0, dt * 7.0))
 	_high = move_toward(_high, 1.0 if started and not here() and (Vector2(pos.x, pos.z).distance_to(Magic.YARD) < 11.0 or magic.seen > 0.0) else 0.0, dt * 0.7) # 마법을 쓸 때는 바뀐 땅이 보이게 카메라를 올린다
-	var tilt := maxf(cam_pitch, here().tilt) if here() else maxf(cam_pitch, lerpf(cam_pitch, 0.56, smoothstep(0.0, 1.0, _high))) # 땅속에서는 더 위에서 내려다본다
+	var tilt := maxf(cam_pitch, here().tilt) if here() else maxf(cam_pitch, lerpf(cam_pitch, 0.50, smoothstep(0.0, 1.0, _high))) # 땅속에서는 더 위에서 내려다본다
 	var c := _look + Vector3(sin(cam_yaw) * cos(tilt), sin(tilt), cos(cam_yaw) * cos(tilt)) * cam_dist
 	c.y = maxf(c.y, world.height(c.x, c.z) + 1.4)
 	if _shake > 0.0: c += Vector3(randf_range(-0.5, 0.5), randf_range(-0.5, 0.5), 0) * _shake
 	_lift = move_toward(_lift, 1.7 if started and favors.fest() and Vector2(pos.x, pos.z).distance_to(Village.CENTER) < 16.0 else 1.3 if not magic.whirls.is_empty() else 0.0, dt * 1.6) # 잔치에서는 밤하늘이 보이게
-	cam.look_at_from_position(c, _look + Vector3.UP * _lift)
+	var ahead := Vector3(-sin(cam_yaw), 0, -cos(cam_yaw)) * (2.3 if started and talk_lines.is_empty() else 0.0); _ahead = _ahead.lerp(ahead, minf(1.0, dt * 4.0)); c += _ahead # 앞을 더 넓게 본다
+	c.y = maxf(c.y, world.height(c.x, c.z) + 1.4)
+	cam.look_at_from_position(c, _look + _ahead + Vector3.UP * _lift)
 	var d := c.distance_to(_look); attr.dof_blur_far_distance = d + 6.0; attr.dof_blur_far_transition = 20.0; attr.dof_blur_near_distance = d - 5.0; attr.dof_blur_near_transition = 6.5

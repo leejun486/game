@@ -293,6 +293,16 @@ func _tree(kind: int) -> Array:
 			var tone: Array = {2: ["#173f22", "#6fae3e", "#6a4431"], 3: ["#5c0f1c", "#e8432f", "#4c3430"], 5: ["#8a3060", "#f6a8c8", "#4c3434"], 6: ["#2c1450", "#a060d8", "#443048"], 7: ["#0c3444", "#3cb0a0", "#4a3840"]}[kind]
 			path.call([Vector3(0, -0.3, 0), Vector3(0.1, 1.2, 0), Vector3(0, 2.6, 0.1)], 0.3, 0.15, tone[2]); path.call([Vector3(0.05, 1.7, 0), Vector3(-1, 2.8, 0.3)], 0.13, 0.07, tone[2]); path.call([Vector3(0.05, 1.8, 0), Vector3(1.0, 2.8, 0.1)], 0.13, 0.07, tone[2])
 			for q: Array in [[Vector3(0, 3.6, 0), 1.45, 76], [Vector3(-1.05, 2.9, 0.3), 1.05, 46], [Vector3(1.05, 3.0, 0.1), 1.1, 46], [Vector3(0.1, 2.9, 1.0), 0.95, 38], [Vector3(0, 3.1, -1), 1.0, 38]]: _clump(l, q[0], Vector3(q[1], q[1] * 0.85, q[1]), q[2], MeshKit.col(tone[0]), MeshKit.col(tone[1], 0.8), 0.5)
+		8: # 수양버들: 굵은 줄기에서 잎가지가 땅 가까이 늘어진다
+			path.call([Vector3(0, -0.3, 0), Vector3(0.15 * s, 1.1, 0), Vector3(-0.1 * s, 2.5, 0), Vector3(0.1 * s, 3.7, 0)], 0.42, 0.2, "#4e3826")
+			for i in 6: var a := i * TAU / 6.0 + 0.3; path.call([Vector3(0, 2.7 + (i % 3) * 0.3, 0), Vector3(cos(a) * 1.0, 3.9, sin(a) * 1.0), Vector3(cos(a) * 1.8, 3.8, sin(a) * 1.8)], 0.13, 0.05, "#4e3826")
+			_clump(l, Vector3(0, 4.1, 0), Vector3(1.7, 0.75, 1.7), 90, MeshKit.col("#24401a"), MeshKit.col("#8f9a34"), 0.5)
+			for i in 120:
+				var a := i * 2.39996; var r := 2.25 * sqrt(0.25 + 0.75 * _rng.randf()); var top := 4.5 - r * r * 0.16; var low := _rng.randf_range(0.7, 2.0); var out := Vector3(cos(a), 0, sin(a)); var side := Vector3(-sin(a), 0, cos(a)).rotated(Vector3.UP, _rng.randf_range(-0.7, 0.7)); var tone := _rng.randf()
+				var n := int((top - low) / 0.34)
+				for j in n:
+					var t := float(j) / n; var p := out * (r + 0.35 * sin(t * 2.2)) + Vector3.UP * (top - 0.34 * j)
+					l.leaf(p, side * 0.17, Vector3.UP * -0.40, (out + Vector3.UP * 0.5).normalized(), _rng.randi() % 4, MeshKit.col("#2c4a1a").lerp(MeshKit.col("#a8a83c"), clampf((1.0 - t) * 0.55 + tone * 0.5 - 0.1, 0.0, 1.0)))
 		4: # 자작나무
 			path.call([Vector3(0, -0.3, 0), Vector3(0.05, 1.5, 0), Vector3(-0.05, 3.2, 0)], 0.17, 0.1, "#e6e2da")
 			for i in 11: var a := i * 2.4; w.at(Vector3(cos(a) * 0.13, 0.3 + i * 0.22, sin(a) * 0.13), Vector3(0.13, 0.07, 0.13), "#2c2a30")
@@ -300,12 +310,12 @@ func _tree(kind: int) -> Array:
 	return [w.commit(), l.commit()]
 
 func _trees() -> void:
-	var lists: Array[Array] = []; var kinds := [0, 0, 1, 2, 3, 4, 5]
+	var lists: Array[Array] = []; var kinds := [0, 0, 1, 2, 3, 4, 5, 8]
 	for i in kinds.size(): var e: Array[Transform3D] = []; lists.append(e)
 	var put := func(k: int, x: float, z: float, s: float) -> void:
 		lists[k].append(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * s), Vector3(x, height(x, z), z))); block(x, z, 0.36 * s)
 	# 첫 장면의 구도를 잡는 나무들
-	for q: Array in [[0, -8.2, -9.8, 0.95], [1, 3.9, -10.4, 0.88], [2, -11.3, -8.6, 0.72], [2, 6.8, -13.2, 0.72], [4, 5.4, -20, 1.05], [3, 9.6, -24, 1.5], [3, -12.5, -17, 1.25], [0, -6.3, 8.2, 0.74], [1, -8.0, 7.3, 0.7], [2, -3.4, 9.1, 0.5], [0, -14, 3, 1], [5, 9.9, -15.2, 0.8], [4, 25.8, 3.0, 1.0], [3, 30.5, -3, 1.3], [5, 40.6, -6.5, 1.15], [3, 49.5, -7.5, 1.3], [3, 29.2, 3.2, 0.9], [5, 57.5, 3.6, 1.0], [0, 56.5, 16.5, 1.0], [2, 30.8, 12.6, 0.8], [6, -15, -13, 1.0], [5, 28.5, -20.5, 0.9]]: put.call(q[0], q[1], q[2], q[3])
+	for q: Array in [[7, 30.5, -18.5, 1.35], [7, 12.0, -19.0, 1.25], [7, 59.5, 21.0, 1.4], [7, 66.0, 24.5, 1.2], [0, -8.2, -9.8, 0.95], [1, 3.9, -10.4, 0.88], [2, -11.3, -8.6, 0.72], [2, 6.8, -13.2, 0.72], [4, 5.4, -20, 1.05], [3, 9.6, -24, 1.5], [3, -12.5, -17, 1.25], [0, -6.3, 8.2, 0.74], [1, -8.0, 7.3, 0.7], [2, -3.4, 9.1, 0.5], [0, -14, 3, 1], [5, 9.9, -15.2, 0.8], [4, 25.8, 3.0, 1.0], [3, 30.5, -3, 1.3], [5, 40.6, -6.5, 1.15], [3, 49.5, -7.5, 1.3], [3, 29.2, 3.2, 0.9], [5, 57.5, 3.6, 1.0], [0, 56.5, 16.5, 1.0], [2, 30.8, 12.6, 0.8], [6, -15, -13, 1.0], [5, 28.5, -20.5, 0.9]]: put.call(q[0], q[1], q[2], q[3])
 	var noise := FastNoiseLite.new(); noise.seed = 8; noise.frequency = 0.035; var made := 0
 	for i in 1500:
 		if made > 230: break
@@ -315,10 +325,12 @@ func _trees() -> void:
 		if x < -14: k = 0 if t < 0.35 else 1 if t < 0.6 else 2 if t < 0.93 else 3
 		else: k = 0 if t < 0.2 else 1 if t < 0.28 else 2 if t < 0.5 else 3 if t < 0.84 else 4 if t < 0.9 else 5 if t < 0.97 else 6
 		put.call(k, x, z, _rng.randf_range(0.8, 1.4)); made += 1
+	for i in range(0, lists[3].size(), 3): lists[7].append(lists[3][i]) # 둥근 나무 셋에 하나는 수양버들
+	for t: Transform3D in lists[7]: lists[3].erase(t)
 	for l: Array in lists: # 마법 연습터는 탁 트이게 비운다
 		for t: Transform3D in l.duplicate():
 			if YARD.has_point(Vector2(t.origin.x, t.origin.z)): l.erase(t); unblock(t.origin.x, t.origin.z, 0.36 * t.basis.get_scale().x)
-	for i in kinds.size(): var m := _tree(kinds[i]); _scatter(m[0], _solid, lists[i]); var lm: ShaderMaterial = _leafy.duplicate(); lm.set_shader_parameter("kind", [0, 0, 1, 2, 1, 3, 0][kinds[i]]); _scatter(m[1], lm, lists[i])
+	for i in kinds.size(): var m := _tree(kinds[i]); _scatter(m[0], _solid, lists[i]); var lm: ShaderMaterial = _leafy.duplicate(); lm.set_shader_parameter("kind", {2: 1, 3: 2, 4: 1, 5: 3, 8: 4}.get(kinds[i], 0)); _scatter(m[1], lm, lists[i])
 
 func _rocks() -> void:
 	for v in 3:
@@ -337,13 +349,13 @@ func _rocks() -> void:
 func _tuft() -> ArrayMesh:
 	var k := MeshKit.new()
 	for i in 2:
-		var d := Vector3(cos(i * PI / 2), 0, sin(i * PI / 2)) * 0.4; var h := Vector3(0, 0.8, 0); var q := [-d + h, d + h, d, -d]; var t := [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]
+		var d := Vector3(cos(i * PI / 2), 0, sin(i * PI / 2)) * 0.5; var h := Vector3(0, 0.92, 0); var q := [-d + h, d + h, d, -d]; var t := [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]
 		for j: int in [0, 1, 2, 0, 2, 3]: k.v.append(q[j]); k.n.append(Vector3.UP); k.c.append(Color.WHITE); k.uv.append(t[j])
 	return k.commit()
 
 func _grass() -> void:
 	var sb := surface.get_data(); var pb := purple.get_data(); var bpp := sb.size() / (1024 * 1024); var ppp := pb.size() / (1024 * 1024)
-	var cells := {}; var step := 0.33; var n := int(132.0 / step); var g0 := MeshKit.col("#4a7434"); var g1 := MeshKit.col("#94aa40"); var g2 := MeshKit.col("#35683c")
+	var cells := {}; var step := 0.33; var n := int(132.0 / step); var g0 := MeshKit.col("#3f6a26"); var g1 := MeshKit.col("#7f9c36"); var g2 := MeshKit.col("#2c5c2c")
 	for j in n:
 		for i in n:
 			var x := -66.0 + (i + _rng.randf()) * step; var z := -66.0 + (j + _rng.randf()) * step
@@ -353,12 +365,12 @@ func _grass() -> void:
 			var wd := Vector2(x - POND.x, z - POND.z).length()
 			var t := _rng.randf(); var cell := _rng.randi() % 3; var size := _rng.randf_range(0.75, 1.15)
 			if dirt_v > 0.42:
-				if wd < POND_R + 1.2 and wd > POND_R - 0.9 and sin(atan2(z - POND.z, x - POND.x) * 3.0 + 1.2) > 0.1 and t < 0.5 and Vector2(x, z).distance_to(DOCK_A) > 2.4: cell = 8; size = 1.35
+				if wd < POND_R + 1.2 and wd > POND_R - 0.9 and sin(atan2(z - POND.z, x - POND.x) * 3.0 + 1.2) > 0.1 and t < 0.24 and Vector2(x, z).distance_to(DOCK_A) > 2.4: cell = 8; size = 1.35
 				elif t < 0.018: size *= 0.6
 				else: continue
-			elif t < sb[s + 2] / 255.0: cell = 3
+			elif t < sb[s + 2] / 255.0 * 0.16: cell = 3
 			elif t > 1.0 - pb[o * ppp] / 255.0: cell = 4 if _rng.randf() < 0.75 else 5
-			elif t > 0.988: cell = [6, 7, 9, 9][_rng.randi() % 4]
+			elif t > 0.975: cell = [5, 6, 6, 7][_rng.randi() % 4]
 			var tone := clampf(sb[s + 1] / 255.0 + _rng.randf_range(-0.18, 0.18), 0.0, 1.0); var col := g0.lerp(g1, tone) if tone > 0.15 else g2
 			var key := Vector2i(floori(x / 16.0), floori(z / 16.0))
 			if not cells.has(key): cells[key] = []

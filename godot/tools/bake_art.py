@@ -16,7 +16,7 @@ def finish(im, k, name):
 
 def foliage():
     """풀과 꽃 열 칸. 붓으로 한 번에 그은 듯 끝이 뾰족한 잎"""
-    N, K, Q = 128, 10, 4; im = Image.new('RGBA', (N * K * Q, N * Q)); d = ImageDraw.Draw(im); R = random.Random(4); U = R.uniform
+    N, K, Q = 128, 10, 8; im = Image.new('RGBA', (N * K * Q, N * Q)); d = ImageDraw.Draw(im); R = random.Random(4); U = R.uniform # 여덟 배로 그려 네 배로 줄인다(한 칸 256)
     def stroke(c, x, h, lean, w, col, y0=0.0, tip=0.0, bend=1.9, n=18):
         """(x, y0)에서 h만큼 솟아 lean만큼 휘는 잎 하나. col(t)는 높이에 따른 색"""
         P = [(x + lean * t ** bend, N - y0 - h * (t - 0.10 * abs(lean) / 40 * t * t)) for t in np.linspace(0, 1, n)]
@@ -27,17 +27,17 @@ def foliage():
     def green(lo, hi): return lambda t: (int((lo + (hi - lo) * t) * 0.9), int(lo + (hi - lo) * t), int((lo + (hi - lo) * t) * 0.8), 255)
     def tuft(c, n, h0, h1, w=5.4):
         for i in range(n): k = i / n; stroke(c, U(14, 114), U(h0, h1) * (1.0 - 0.25 * k), U(-26, 26), U(w * 0.75, w * 1.2), green(R.randint(96, 124) + 14 * k, R.randint(196, 246)))
-    for c in range(3): tuft(c, 24, 46 + c * 4, 76 + c * 14)
+    for c in range(3): tuft(c, 40, 52 + c * 4, 96 + c * 12, 2.9)
     def petal(c, x, y, a, l, w, col): # 잎 모양 꽃잎
         ux, uy = math.cos(a), math.sin(a); P = [(x + ux * l * t - uy * w * s * math.sin(math.pi * t ** 0.8), y + uy * l * t + ux * w * s * math.sin(math.pi * t ** 0.8)) for s in (1, -1) for t in (np.linspace(0, 1, 9) if s > 0 else np.linspace(1, 0, 9))]; d.polygon([((c * N + min(N - 2, max(2, p))) * Q, q * Q) for p, q in P], fill=hx(col))
     def stalks(c, n, h0, h1, head, w=3.0):
-        tuft(c, 8, 26, 46, 4.6)
+        tuft(c, 16, 34, 70, 2.9)
         for i in range(n): x = 14 + (i + 0.5) / n * 100 + U(-5, 5); h = U(h0, h1); ln = U(-9, 9); stroke(c, x, h, ln, w, lambda t: (int(52 + 34 * t), int(96 + 44 * t), 44, 255), tip=0.6); head(c, x + ln, N - h, math.atan2(-h, ln * 1.9))
     def ear(cols): # 이삭처럼 달리는 꽃
         def f(c, x, y, a):
             for k in range(11):
                 t = k / 10; l = 9.0 * (1 - 0.40 * t)
-                for s in (-1, 1): petal(c, x + math.cos(a) * (t * 36 - 18), y + math.sin(a) * (t * 36 - 18), a + s * (0.75 - 0.35 * t), l, 2.2, cols[min(len(cols) - 1, int(t * len(cols) * 0.8 + U(0, 1.1)))])
+                for s in (-1, 1): petal(c, x + math.cos(a) * (t * 36 - 18), y + math.sin(a) * (t * 36 - 18), a + s * (0.55 - 0.3 * t), l * 0.8, 1.5, cols[min(len(cols) - 1, int(t * len(cols) * 0.8 + U(0, 1.1)))])
             petal(c, x + math.cos(a) * 15, y + math.sin(a) * 15, a, 10, 2.2, cols[-1])
         return f
     def daisy(cols, mid, n=7, r=10.5, w=3.4):
@@ -47,8 +47,8 @@ def foliage():
             d.ellipse([(c * N + x - 3) * Q, (y - 3) * Q, (c * N + x + 3) * Q, (y + 3) * Q], fill=hx(mid))
         return f
     def reed(c, x, y, a): d.rounded_rectangle([(c * N + x - 4) * Q, (y - 12) * Q, (c * N + x + 4) * Q, (y + 16) * Q], 16, fill=hx('5c3420')); d.rounded_rectangle([(c * N + x - 3) * Q, (y - 10) * Q, (c * N + x - 0.5) * Q, (y + 13) * Q], 8, fill=hx('8a5632'))
-    stalks(3, 7, 62, 100, ear(['a88a3c', 'cfae4e', 'e8cd6c', 'f8e79c'])); stalks(4, 6, 60, 100, ear(['56347c', '7c50a4', 'a676c4', 'cca4de'])); stalks(5, 5, 44, 84, daisy(['4c84d8', '70a8f0', 'a0ccff'], 'fff0a0')); stalks(6, 5, 44, 84, daisy(['ffffff', 'e8ecf4', 'd6deea'], 'f4c440', 9)); stalks(7, 5, 44, 84, daisy(['c83020', 'f05038', 'ff7850'], 'ffd060', 5, 10, 4.8)); stalks(8, 3, 96, 110, reed, 4.0)
-    tuft(8, 6, 70, 104, 5.0); tuft(9, 9, 16, 32, 5.0); finish(im, Q, 'foliage.png')
+    stalks(3, 9, 62, 100, ear(['a88a3c', 'cfae4e', 'e8cd6c', 'f8e79c'])); stalks(4, 6, 60, 100, ear(['56347c', '7c50a4', 'a676c4', 'cca4de'])); stalks(5, 5, 44, 84, daisy(['4c84d8', '70a8f0', 'a0ccff'], 'fff0a0')); stalks(6, 5, 44, 84, daisy(['ffffff', 'e8ecf4', 'd6deea'], 'f4c440', 9)); stalks(7, 5, 44, 84, daisy(['c83020', 'f05038', 'ff7850'], 'ffd060', 5, 10, 4.8)); stalks(8, 3, 96, 110, reed, 4.0)
+    tuft(8, 6, 70, 104, 5.0); tuft(9, 9, 16, 32, 5.0); finish(im, Q // 2, 'foliage.png')
 
 def leaves():
     """나무에 붙이는 잎 뭉치 네 칸. 밝기만 담고 색은 게임에서 입힌다"""

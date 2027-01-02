@@ -1,6 +1,7 @@
 """고를 수 있는 여덟 명, 마을 사람, 몬스터를 손그림처럼 매끈한 8방향 그림(art/*.webp)으로 찍는다. 계산은 paint.c가 맡는다.
 사용: python3 bake_hero.py [이름…]   이름을 주면 그것만 찍는다 (hero, hero_1, bori, slime …). numpy, scipy, pillow, gcc가 필요하다
-칸: 0~1 서기, 2~7 걷기, 8~9 활쏘기, 10~13 구르기, 14~15 낚시와 요리, 16~17 지팡이 마법"""
+칸: 0~1 서기, 2~7 걷기, 8~9 활쏘기, 10~13 구르기, 14~15 낚시와 요리, 16~17 지팡이 마법
+이름_a: 공격 동작 열여섯 칸. 0~4 첫째, 5~9 둘째, 10~14 셋째, 15 숨 고르기"""
 import sys, os, ctypes, subprocess, tempfile
 from pathlib import Path
 from multiprocessing import Pool
@@ -118,6 +119,7 @@ def build(pose, K):
         sw = leg * s; lift = max(0, math.cos(g('ph', 0) + (0 if s > 0 else math.pi))) * 0.13 if 'ph' in pose else 0
         an = V(s * 0.140, 0.128 + lift, sw * 0.25 + s * 0.04) if not tuck else V(s * 0.1, 0.52, 0.16); hip = V(s * 0.088, 0.74 + b, 0); kn = (an + hip) / 2 + (V(s * 0.012, -0.02, 0.035 + lift * 0.75) if not tuck else V(s * 0.05, 0.08, 0.22))
         if shoot or cast: an = V(s * 0.15, 0.128, -s * 0.11); kn = (an + hip) / 2 + V(s * 0.02, -0.02, 0.04)
+        if 'feet' in pose: x, z = pose['feet'][(s + 1) // 2]; rb = y1 < 0.5; z *= 0.25 if rb else 1; an = V(x, 0.128, z); kn = (an + hip) / 2 + V(s * 0.03, 0, -0.03 if rb else 0.05 - b * 0.9 + max(0, z) * 0.15)
         k2 = kn + (hip - kn) * 0.22; lo.new(0.03).cap(hip, k2, 0.100, 0.110, 'pants').cap(k2, kn + (hip - kn) * 0.10, 0.110, 0.086, 'pants').new(); w0 = kn; lo.cap(w0, an, 0.074, 0.064, 'wrap').cap(an - dnn(an, kn) * 0.045, an - dnn(an, kn) * 0.03, 0.080, 0.080, 'strap')
         dn = an - kn; dn /= np.linalg.norm(dn); fw = V(0, 0, 1) - dn * dn[2]; fw /= np.linalg.norm(fw); q = an + dn * 0.055
         sd = V(s * 0.016, 0, 0); lo.new(0.05).cap(an - dn * 0.005, q, 0.080, 0.078, 'boot').cap(q, q + fw * 0.085 + sd, 0.074, 0.080, 'boot').new(0.02)
@@ -148,9 +150,12 @@ def build(pose, K):
     if cp == 'long': up.fn(wing(1.27, 0.36, fl), 'cape'); up.ell((0.14, 1.235, 0.085), (0.03, 0.03, 0.02), 'gold').ell((-0.14, 1.235, 0.085), (0.03, 0.03, 0.02), 'gold')
     if 'body' in K: K['body'](up, pose)
     # 팔
+    act = pose.get('act'); ct, st = math.cos(g('tw', 0)), math.sin(g('tw', 0)); up.up = 3 if act else 1
     def sleeve(s, h, out):
-        sh = V(s * 0.19, 1.165, 0); h = V(*h); e = limb(up, sh, h, out, 0.072, K.get('puff', 0.088), 0.062, K.get('sleeve', 'linen')); u = (h - e) / np.linalg.norm(h - e); up.cap(h - u * 0.020, h + u * 0.012, 0.058, 0.056, 'strap').new(0.02).ell(h + u * 0.050, (0.050, 0.050, 0.050), 'skin').ell(h + u * 0.075 + V(0, 0, 0.012), (0.042, 0.038, 0.044), 'skin').new(); return h + u * 0.055
-    if fish:
+        sh = V(s * 0.19 * ct, 1.165, -s * 0.19 * st); h = V(*h); e = limb(up, sh, h, out, 0.072, K.get('puff', 0.088), 0.062, K.get('sleeve', 'linen')); u = (h - e) / np.linalg.norm(h - e); up.cap(h - u * 0.020, h + u * 0.012, 0.058, 0.056, 'strap').new(0.02).ell(h + u * 0.050, (0.050, 0.050, 0.050), 'skin').ell(h + u * 0.075 + V(0, 0, 0.012), (0.042, 0.038, 0.044), 'skin').new(); return h + u * 0.055
+    if act:
+        R, L, d, d2, W = act; sleeve(1, R, (0.05, -0.05, -0.04)); sleeve(-1, L, (-0.05, -0.05, -0.04)); W(up, V(*R), V(*L), V(*d), V(*d2))
+    elif fish:
         u = (fish - 1) * 0.12
         for s in (-1, 1): sleeve(s, (s * 0.06, 1.0 + u, 0.30 + s * 0.03), (s * 0.07, -0.06, 0))
     elif arms and not tuck: # 저마다의 무기
@@ -168,6 +173,7 @@ def build(pose, K):
     else:
         sleeve(1, (0.30, 0.90 - abs(arm) * 0.01, 0.05 - arm * 0.19), (0.05, 0.0, -0.035)); h = sleeve(-1, (-0.365, 0.95, 0.03 + arm * 0.07), (-0.055, -0.045, -0.04)); pose.get('face') or K.get('plain') or staff(up, h, (-0.03, 1, 0.02 + lean * 0.10))
     # 머리
+    up.up = 2 if act else 1
     up.cap((0, 1.25, 0), (0, 1.38, 0), 0.062, 0.062, 'skin').new(0.03).ell(HC + V(0, 0.0, 0.0), (0.208, 0.205, 0.205), 'face').ell(HC + V(0, -0.095, 0.045), (0.145, 0.105, 0.145), 'face').ell(HC + V(0, -0.066, 0.196), (0.016, 0.016, 0.022), 'face').new()
     for s in (-1, 1) if K.get('hair') != 'hood' else (): up.ell(HC + V(s * 0.208, -0.045, 0.005), (0.026, 0.045, 0.034), 'skin')
     hair(up, K.get('hair', 'short'), 'hat' in K, 0.07 if cp == 'short' else 0)
@@ -206,7 +212,7 @@ def face_paint(c, x, y, FL, front):
 def render(pose, yaw, W=CELL, H=CELL, px=PX, foot=FOOT, tiltA=0.25, K={}):
     """(그림 RGBA, 물들일 곳 RGB: 옷, 무기, 명암). 두 배로 그려 줄인다"""
     Shape.G = 0; lo, up = build(pose, K); P = np.array(lo.P + up.P, np.float32); mats = lo.m + up.m; W2, H2 = W * SS, H * SS; n = W2 * H2; p2 = px / SS; WX = K.get('wide', 1.0); ro = pose.get('roll'); lean = pose.get('lean', 0)
-    Rm = (roty(-yaw) @ rotx(tiltA)).astype(np.float32); Lw = (Rm @ (V(-0.50, 0.72, 0.48) / np.linalg.norm(V(-0.50, 0.72, 0.48)))).astype(np.float32); X = np.array([K.get('size', 1.0), WX, 1 + (WX - 1) * 0.6, pose.get('bob', 0), lean * 0.14, ro is not None, -(ro or 0)], np.float32)
+    Rm = (roty(-yaw) @ rotx(tiltA)).astype(np.float32); Lw = (Rm @ (V(-0.50, 0.72, 0.48) / np.linalg.norm(V(-0.50, 0.72, 0.48)))).astype(np.float32); X = np.array([K.get('size', 1.0), WX, 1 + (WX - 1) * 0.6, pose.get('bob', 0), lean * 0.14, ro is not None, -(ro or 0), pose.get('tw', 0), pose.get('hd', 0)], np.float32)
     ID = np.zeros(n, np.int32); Z, A, SH = (np.zeros(n, np.float32) for _ in range(3)); Q, N = (np.zeros((n, 3), np.float32) for _ in range(2)); f = ctypes.c_float; ptr = lambda a: np.ascontiguousarray(a).ctypes.data_as(ctypes.c_void_p); P = np.ascontiguousarray(P); Rm = np.ascontiguousarray(Rm); Lw = np.ascontiguousarray(Lw)
     lib().render(ptr(P), len(P), W2, H2, f(p2), f(foot * SS), ptr(Rm), ptr(Lw), ptr(X), ptr(ID), ptr(Z), ptr(Q), ptr(N), ptr(A), ptr(SH))
     hit = ID >= 0; hs = np.nonzero(hit)[0]; ids = ID[hs]; q = Q[hs]; nr = N[hs]; names = np.array(mats)[ids]; grp = P[ids, 1].astype(int); x, y, z = q.T; az = np.arctan2(x, z); v = P[ids, 8:]
@@ -329,11 +335,80 @@ def beast(S, L):
     for m, l in by.items(): S.new(0.030 if len(l) > 1 else 0).put(l)
     S.new()
 
+# ── 공격 동작: 준비, 젖히기, 휘두르기, 맞히기, 마무리 다섯 장씩 세 번 이어 친다 ────
+def ang(a, el=0): a, el = math.radians(a), math.radians(el); return V(math.sin(a) * math.cos(el), math.sin(el), math.cos(a) * math.cos(el))
+def at(a, r, h): a = math.radians(a); return V(math.sin(a) * r, h, max(-0.16, math.cos(a) * r))
+def ft(a, b): return ((-0.13, a), (0.13, b)) # 왼발, 오른발의 앞뒤
+# 무기 방향과 손 위치: (방향, 높낮이, 손 방향, 손 거리, 손 높이, 허리, 기울기, 낮추기, 발)
+CUTS = [(120, 35, 88, 0.36, 1.12, 35, -0.3, 0, ft(0.10, -0.12)), (165, 42, 104, 0.38, 1.20, 58, -0.6, -0.03, ft(0.12, -0.16)), (55, 8, 42, 0.46, 1.08, 6, 1.2, -0.05, ft(0.30, -0.24)), (-50, -8, -12, 0.48, 1.00, -36, 1.7, -0.08, ft(0.36, -0.30)), (-125, -12, -42, 0.42, 0.96, -56, 1.3, -0.07, ft(0.35, -0.28)),
+        (-135, -10, -50, 0.40, 1.00, -58, 0.5, -0.05, ft(0.18, -0.10)), (-62, -6, -22, 0.46, 1.00, -28, 1.1, -0.05, ft(-0.14, 0.18)), (30, 8, 22, 0.48, 1.06, 12, 1.6, -0.07, ft(-0.28, 0.34)), (105, 24, 62, 0.46, 1.16, 42, 1.0, -0.05, ft(-0.27, 0.35)), (145, 34, 82, 0.42, 1.18, 54, 0.6, -0.04, ft(-0.24, 0.32))]
+OVER = [((0.27, 1.34, 0.12), (0.15, 0.90, -0.35), 18, -0.3, 0, ft(0.10, -0.12)), ((0.29, 1.47, -0.02), (0.05, 0.45, -0.90), 26, -0.9, 0.05, ft(0.08, -0.16)), ((0.16, 1.30, 0.40), (0, 0.75, 0.66), 4, 0.9, -0.02, ft(0.30, -0.24)), ((0.07, 0.95, 0.45), (0, -0.16, 0.98), -14, 2.3, -0.14, ft(0.42, -0.34)), ((0.06, 0.90, 0.43), (0, -0.30, 0.95), -16, 2.0, -0.15, ft(0.42, -0.34))]
+rad = math.radians
+def pose_(R, L, d, d2, W, tw, lean, bob, feet): return dict(act=(R, L, d, d2, W), tw=rad(tw), hd=rad(tw) * 0.22, lean=lean, bob=bob, feet=feet)
+def mir(v): return V(-v[0], v[1], v[2])
+def cuts(W, left='free', k=1.0):
+    """left: free 반대팔로 균형, two 같은 자루를 함께 쥠, dual 두 자루"""
+    out = []; grip = lambda R, d: R - d * 0.22 if left == 'two' else R + d * 0.30
+    for n, (a, el, ha, r, h, tw, le, bo, fe) in enumerate(CUTS):
+        d = ang(a, el); R = at(ha, r, h); d2 = d
+        if left == 'dual':
+            if n < 5: L, d2 = mir(R) + V(0, 0.05, -0.02), mir(d); tw *= 0.25
+            else: L, d2 = at(ha - 60, 0.36, h - 0.08), ang(a - 25, el)
+        elif left == 'free': L = V(-0.34 + 0.10 * math.cos(rad(tw)), 0.98, 0.10 + 0.22 * math.sin(rad(tw)))
+        else: L = grip(R, d)
+        out.append(pose_(R, L, d, d2, W, tw * k, le, bo, fe))
+    for R, d, tw, le, bo, fe in OVER:
+        R, d = V(*R), V(*d); d /= np.linalg.norm(d); d2 = d; L = mir(R) if left == 'dual' else V(-0.30, 1.05 + bo, 0.24) if left == 'free' else grip(R, d)
+        if left == 'dual': d2 = mir(d); tw = 0
+        out.append(pose_(R, L, d, d2, W, tw, le, bo, fe))
+    return out + [pose_(V(0.29, 0.99, 0.20), grip(V(0.29, 0.99, 0.20), ang(25, 50)) if left in ('two', 'pole') else V(-0.29, 0.98, 0.18), ang(25, 50), ang(-25, 50), W, 10, 0.5, -0.02, ft(0.14, -0.12))]
+def stabs(W):
+    S = cuts(W, 'pole', 1.0); T = [((0.29, 1.02, -0.14), 48, -0.3, -0.02, ft(0.10, -0.14)), ((0.29, 1.03, -0.27), 62, -0.8, -0.04, ft(0.12, -0.20)), ((0.22, 1.05, 0.10), 8, 1.3, -0.06, ft(0.34, -0.26)), ((0.13, 1.05, 0.32), -24, 2.0, -0.11, ft(0.44, -0.38)), ((0.18, 1.04, 0.18), -8, 1.4, -0.08, ft(0.42, -0.34))]
+    for n, (R, tw, le, bo, fe) in enumerate(T): d = V(-0.06, 0.03, 1.0); S[n] = pose_(V(*R), V(*R) + d * 0.32, d, d, W, tw, le, bo, fe)
+    return S
+def wands(W, flip=False):
+    """지팡이: 머리 위로 들었다가 앞으로 겨눈다"""
+    S = cuts(W, 'free', 0.7); T = [((0.27, 1.25, 0.10), (0.05, 0.95, -0.10), 20, 0, 0), ((0.30, 1.40, -0.02), (0.08, 0.90, -0.42), 32, -0.6, 0.02), ((0.17, 1.27, 0.36), (0, 0.85, 0.52), 4, 0.8, -0.03), ((0.10, 1.13, 0.47), (0, 0.42, 0.90), -18, 1.6, -0.07), ((0.11, 1.11, 0.45), (0, 0.48, 0.87), -16, 1.3, -0.06)]
+    for n, (R, d, tw, le, bo) in enumerate(T): S[n] = pose_(V(*R), V(-0.27, 1.06, 0.30 - 0.05 * n), V(*d), V(*d), W, tw, le, bo, ft(0.08 + 0.06 * n, -0.10 - 0.05 * n))
+    U = [((0.13, 1.18, 0.34), (0, 1, 0.05), 0, 0, 0), ((0.20, 1.44, 0.22), (0.02, 1, -0.10), 0, -0.7, 0.05), ((0.12, 1.34, 0.38), (0, 0.90, 0.45), 0, 0.6, -0.02), ((0.07, 1.14, 0.47), (0, 0.50, 0.86), -8, 1.9, -0.10), ((0.07, 1.12, 0.46), (0, 0.55, 0.83), -8, 1.7, -0.10)]
+    for n, (R, d, tw, le, bo) in enumerate(U): S[10 + n] = pose_(V(*R), V(*R) - V(*d) * 0.16 + V(-0.10, 0, 0), V(*d), V(*d), W, tw, le, bo, ft(0.10 + 0.07 * n, -0.10 - 0.05 * n))
+    if flip: S = [{**p, 'act': (mir(p['act'][1]), mir(p['act'][0]), mir(p['act'][2]), mir(p['act'][3]), W), 'tw': -p['tw'], 'hd': -p['hd'], 'feet': tuple((-x, z) for x, z in reversed(p['feet']))} for p in S]
+    return S
+def tosses(W):
+    Z = V(0, 0, 1); hip = (-0.30, 0.98, 0.14)
+    A = [((0.32, 1.20, -0.08), hip, 1, 25, -0.2, 0), ((0.33, 1.38, -0.14), (-0.20, 1.12, 0.34), 1, 46, -0.7, 0.01), ((0.20, 1.40, 0.32), (-0.26, 1.05, 0.26), 1, 4, 0.9, -0.03), ((0.03, 1.13, 0.48), hip, 0, -30, 1.6, -0.07), ((-0.10, 0.98, 0.42), hip, 0, -42, 1.3, -0.06),
+         ((-0.16, 1.00, 0.34), hip, 1, -44, 0.2, -0.02), ((-0.18, 1.12, 0.33), hip, 1, -50, 0, -0.03), ((0.12, 1.16, 0.46), hip, 1, -4, 1.0, -0.04), ((0.40, 1.20, 0.28), hip, 0, 34, 1.1, -0.05), ((0.44, 1.24, 0.12), hip, 0, 44, 0.8, -0.04),
+         ((0.18, 1.04, 0.34), (-0.18, 1.04, 0.34), 1, 0, 0.2, -0.05), ((0.25, 1.42, 0.16), (-0.25, 1.42, 0.16), 1, 0, -0.8, 0.05), ((0.18, 1.36, 0.38), (-0.18, 1.36, 0.38), 1, 0, 0.8, 0), ((0.28, 1.12, 0.44), (-0.28, 1.12, 0.44), 0, 0, 1.7, -0.08), ((0.38, 1.06, 0.34), (-0.38, 1.06, 0.34), 0, 0, 1.4, -0.07), ((0.30, 1.0, 0.18), hip, 0, 6, 0.3, 0)]
+    return [pose_(V(*R), V(*L), Z * f, Z, W, tw, le * 0.4, bo * 0.4, # 긴 치마라서 몸을 덜 숙인다
+         ft(0.08 + 0.05 * (n % 5), -0.10 - 0.04 * (n % 5)) if n % 10 < 5 else ft(-0.10 - 0.04 * (n % 5), 0.08 + 0.05 * (n % 5))) for n, (R, L, f, tw, le, bo) in enumerate(A)]
+def longbow(up, R, L, d, d2):
+    """d: 활을 겨눈 방향. d2[0]: 시위를 쥐었나, d2[1]: 화살이 있나"""
+    u = V(0, 1, 0) - d * d[1]; u /= np.linalg.norm(u); P = [L + u * 0.50 * k + d * (0.05 - 0.19 * k * k) for k in np.linspace(-1, 1, 9)]; up.chain(P, [0.012, 0.017, 0.021, 0.025, 0.028, 0.025, 0.021, 0.017, 0.012], 'w:wood'); up.cap(P[3], P[5], 0.032, 0.032, 'strap')
+    nock = R + d * 0.05 if d2[0] else (P[0] + P[-1]) / 2; up.cap(P[0], nock, 0.007, 0.007, 'rope').cap(P[-1], nock, 0.007, 0.007, 'rope')
+    if d2[1]: up.cap(nock, L + d * 0.24, 0.011, 0.011, 'wood').ell(L + d * 0.26, (0.024, 0.024, 0.045), 'steel').cap(nock + d * 0.02, nock + d * 0.10, 0.026, 0.018, 'red')
+def bows():
+    out = []
+    for lo in (0, 1):
+        d = V(0, 0.10 * lo + 0.02, 1); d /= np.linalg.norm(d); y = 1.18 - 0.02 * lo; f = ft(0.17 + 0.14 * lo, -0.18 - 0.12 * lo); b = -0.17 * lo
+        out += [pose_(V(0.02, y, 0.24), V(-0.08, y, 0.43), d, V(1, 1, 0), longbow, 48, 0, b, f), pose_(V(0.14, y + 0.03, -0.05), V(-0.07, y + 0.02, 0.47), d, V(1, 1, 0), longbow, 64, -0.4, b - 0.01, f), pose_(V(0.27, y + 0.06, -0.20), V(-0.07, y + 0.02, 0.48), d, V(0, 0, 0), longbow, 72, 0.3, b - 0.02, f),
+                pose_(V(0.32, y + 0.02, -0.18), V(-0.09, y, 0.47), d + V(0, -0.25, 0), V(0, 0, 0), longbow, 66, 0.5, b - 0.02, f), pose_(V(0.30, 1.0, 0.02), V(-0.20, 1.05, 0.40), ang(-10, -35), V(0, 0, 0), longbow, 36, 0.3, b * 0.6, ft(0.12, -0.12))]
+    return out
+def W_(f): return lambda up, R, L, d, d2: up.put(f(R, L, d, d2), k=0.86)
+petal = lambda p, m: C.ell(p + V(0, 0.07, 0.07), (0.07, 0.06, 0.07), m)
+ACTS = {
+    'hero': (lambda b, w: b[:5] + w[:5] + b[5:] + [b[4]])(bows(), wands(lambda up, R, L, d, d2: staff(up, L, d), True)),
+    'hero_1': cuts(W_(lambda R, L, d, e: C.sword(R, d) + C.shield(L + V(-0.09, 0.05, 0.05)))), 'hero_2': [{**p, 'lean': p['lean'] * 0.4, 'bob': p['bob'] * 0.4} for p in wands(W_(lambda R, L, d, e: C.staff(R, d, 0.6, 0.62)))], # 긴 옷이라서 몸을 덜 숙인다
+    'hero_3': stabs(W_(lambda R, L, d, e: C.spear(R, d, 0.66, 0.74))), 'hero_4': cuts(W_(lambda R, L, d, e: C.dagger(R, d) + C.dagger(L, e)), 'dual'),
+    'hero_5': tosses(W_(lambda R, L, d, e: crate(-0.33, 0.78, -0.02) + ([petal(R, 'rose')] + ([petal(L, 'leafC')] if L[1] > 1.01 else []) if d[2] > 0 else []))),
+    'hero_6': cuts(W_(lambda R, L, d, e: C.hammer(R, d, 0.36, 0.62)), 'two', 1.15), 'hero_7': cuts(W_(lambda R, L, d, e: C.sword(R, d, 0.84) + [C.ell(L + V(0, -0.08, 0.04), (0.05, 0.05, 0.05), 'gold')])),
+}
+
 BIG, ZOOM = 528, 5 # 긴 무기를 든 캐릭터의 칸, 몬스터를 키우는 배수
-def size(n): return (BEASTS[n][2] * ZOOM, BEASTS[n][3] * ZOOM) if n in BEASTS else (BIG,) * 2 if n.startswith('hero_') else (CELL,) * 2
-def moves(n): return BEASTS[n][1] if n in BEASTS else POSES if n == 'hero' else POSES[:16] if n.startswith('hero') else POSES[:8] if n == 'sori' else POSES[:2]
+def size(n): return (BEASTS[n][2] * ZOOM, BEASTS[n][3] * ZOOM) if n in BEASTS else (BIG,) * 2 if n.startswith('hero')  and n not in ('hero', 'hero_a') else (CELL,) * 2
+def moves(n): return ACTS[n[:-2]] if n.endswith('_a') else BEASTS[n][1] if n in BEASTS else POSES if n == 'hero' else POSES[:16] if n.startswith('hero') else POSES[:8] if n == 'sori' else POSES[:2]
 def one(a):
     n, d, f = a; w, h = size(n)
+    if n.endswith('_a'): return a, render(ACTS[n[:-2]][f], d * math.pi / 4, w, h, K=LOOKS[n[:-2]])
     if n in BEASTS: return a, render({}, d * math.pi / 4, w, h, BEASTS[n][4] / ZOOM, 5 * ZOOM, 0.2, {'raw': BEASTS[n][0](BEASTS[n][1][f])})
     return a, render(POSES[f], d * math.pi / 4, w, h, K=LOOKS[n])
 def face(n='hero'): return n, render(dict(face=1), 0.42, 384, 352, 0.00205, -584, 0.12, K={**LOOKS[n], **({'arms': lambda k, r, l: (r, l, [])} if 'arms' in LOOKS[n] else {})})[0]
@@ -344,10 +419,11 @@ def sheet(n):
         out[d * h:(d + 1) * h, f * w:(f + 1) * w] = im
         if hero: dye[d * h // 2:(d + 1) * h // 2, f * w // 2:(f + 1) * w // 2] = np.array(Image.fromarray(m).resize((w // 2, h // 2), 4))
     im = Image.fromarray(out); im.save(ART / f'{n}.webp', quality=92, alpha_quality=100, method=4, exact=True)
-    if hero: Image.fromarray(dye).save(ART / f'{n}_m.webp', quality=92, method=4); im.crop((0, 0, 10 * w, 8 * h)).resize((5 * w, 4 * h), 3).save(ART / f'{n}_s.webp', quality=92, alpha_quality=100, method=4, exact=True)
+    if n.endswith('_a'): Image.fromarray(dye).save(ART / f'{n}_m.webp', quality=92, method=4)
+    elif hero: Image.fromarray(dye).save(ART / f'{n}_m.webp', quality=92, method=4); im.crop((0, 0, 10 * w, 8 * h)).resize((5 * w, 4 * h), 3).save(ART / f'{n}_s.webp', quality=92, alpha_quality=100, method=4, exact=True)
     print(n, out.shape, flush=True)
 if __name__ == '__main__':
-    names = sys.argv[1:] or [*LOOKS, *BEASTS]; lib()
+    names = sys.argv[1:] or [*LOOKS, *BEASTS, *(k + '_a' for k in ACTS)]; lib()
     with Pool() as POOL:
-        for n, im in POOL.map(face, [n for n in names if n.startswith('hero')], 1): Image.fromarray(im).save(ART / f'portrait{n[4:]}.png')
+        for n, im in POOL.map(face, [n for n in names if n.startswith('hero') and not n.endswith('_a')], 1): Image.fromarray(im).save(ART / f'portrait{n[4:]}.png')
         for n in names: sheet(n)

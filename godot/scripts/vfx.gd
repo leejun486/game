@@ -106,8 +106,8 @@ func trail(n: Node3D, c: String, wide: float, life := 0.25, a := 0.9) -> void: _
 ## 주인공의 잔상
 func ghost(c: String, life := 0.35, at := Vector3.INF, a := 0.75) -> void:
 	var h := g.hero; var n := MeshInstance3D.new(); n.mesh = h.mesh.duplicate(); n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; var m := ShaderMaterial.new(); m.shader = load("res://shaders/ghost.gdshader"); var src: ShaderMaterial = h.material_override
-	for k: String in ["atlas", "cells"]: m.set_shader_parameter(k, src.get_shader_parameter(k))
-	m.set_shader_parameter("frame", h.get_instance_shader_parameter("frame")); m.set_shader_parameter("tint", Color(Color(c), a)); n.material_override = m; add_child(n); n.position = (h.position if at == Vector3.INF else at) - g.cam.global_basis.z * 0.35; n.rotation = h.rotation; live.append({"n": n, "t": 0.0, "life": life, "wait": 0.0, "ghost": m, "c": Color(Color(c), a)})
+	var fr: Vector2 = h.get_instance_shader_parameter("frame"); var on := fr.x >= Actor.ACT; m.set_shader_parameter("atlas", src.get_shader_parameter("act" if on else "atlas")); m.set_shader_parameter("cells", Vector2(16, 8) if on else src.get_shader_parameter("cells"))
+	m.set_shader_parameter("frame", fr - Vector2(Actor.ACT, 0) if on else fr); m.set_shader_parameter("tint", Color(Color(c), a)); n.material_override = m; add_child(n); n.position = (h.position if at == Vector3.INF else at) - g.cam.global_basis.z * 0.35; n.rotation = h.rotation; live.append({"n": n, "t": 0.0, "life": life, "wait": 0.0, "ghost": m, "c": Color(Color(c), a)})
 
 ## 땅에서 덩굴이 솟는다. 마지막에는 시들어 사라진다
 func vine(at: Vector3, h: float, life: float) -> void:

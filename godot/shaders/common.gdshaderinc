@@ -13,8 +13,12 @@ bool hides_player(vec3 v, mat4 view, mat4 proj, vec2 frag) {
 	vec3 p = (view * vec4(player_pos + vec3(0.0, 0.85, 0.0), 1.0)).xyz;
 	vec2 q = mod(floor(frag), 4.0);
 	float th = mod(q.x * 5.0 + q.y * 7.0 + q.x * q.y * 3.0, 16.0) / 16.0;
-	if (-v.z < 7.0 && th < smoothstep(7.0, 4.0, -v.z)) return true;
+	if (-v.z < 5.5 && th < smoothstep(5.5, 3.0, -v.z)) return true;
 	if (-v.z > -p.z - 0.9) return false;
 	float d = length(v.xy / v.z * p.z - p.xy);
-	return th < 0.9 * smoothstep(1.5, 0.8, d);
+	return th < 0.97 * smoothstep(1.9, 1.0, d);
 }
+// 마른 금빛 풀이 넓게 번진 자리 (풀과 땅이 함께 쓴다)
+float golden(vec2 p) { return smoothstep(0.47, 0.60, vn(p * 0.085 + 3.0) * 0.66 + vn(p * 0.31 + 9.0) * 0.26 + vn(p * 1.3) * 0.08); }
+// 천천히 흘러가는 구름 그늘 (풀과 땅이 함께 쓴다)
+float shade(vec2 p, float t) { p = p * 0.075 - vec2(t * 0.035, t * 0.012); return mix(0.38, 1.08, smoothstep(0.36, 0.56, vn(p) * 0.72 + vn(p * 3.1 + 7.0) * 0.28)); }

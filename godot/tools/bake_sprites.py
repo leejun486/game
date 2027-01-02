@@ -418,7 +418,7 @@ def one(a):
     n, d, f = a; fn, poses, w, h, px = JOBS[n]; return n, d, f, render(fn(poses[f]), d * math.pi / 4, w, h, px)
 if __name__ == '__main__':
     import sys
-    for n in ('hero', 'elder', 'bori', 'smith', 'dalrae', 'sori', 'haru', 'mulsae', 'dodam'): del JOBS[n] # 사람은 bake_hero.py가 더 촘촘하게 찍는다
+    for n in ('hero', 'elder', 'bori', 'smith', 'dalrae', 'sori', 'haru', 'mulsae', 'dodam', 'slime'): del JOBS[n] # 사람은 bake_hero.py가, 방울이는 bake_slime.py가 더 촘촘하게 찍는다
     if sys.argv[1:]: JOBS = {n: JOBS[n] for n in sys.argv[1:]} # 이름을 주면 그것만 찍는다
     sheets = {n: np.zeros((8 * j[3], len(j[1]) * j[2], 4), np.uint8) for n, j in JOBS.items()}
     with Pool() as pool:

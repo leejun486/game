@@ -104,15 +104,16 @@ func _halo(kind: String) -> void:
 		for i in 3: var n := g.vfx.ball(3, "#ffb04a", 0.95, "#a02c14"); add_child(n); _around.append(n)
 
 # ── 평타 ─────────────────────────────────────
+func combo() -> int: _combo = (_combo + 1) % 3 if _rest < 1.1 else 0; _rest = 0.0; return _combo
 func basic(i: int, dir: Vector3) -> void:
-	_combo = (_combo + 1) % 3 if _rest < 1.1 else 0; _rest = 0.0; var flip := _combo % 2 == 1; var last := _combo == 2; var tilt: float = [0.28, -0.24, 0.0][_combo]
+	var flip := _combo % 2 == 0; var last := _combo == 2; var tilt: float = [-0.24, 0.24, 1.15][_combo]
 	match i:
 		0: var s := g.shoot(dir, 1.0); g.vfx.trail(s.m, "#fff2c4", 0.13, 0.16, 0.7); g.vfx.flash(chest(0.9) + dir * 0.7, 0.7, "#fff0b0", 0.1)
 		1: sweep(dir, 2.3, 1.15, 1.4, 6.0 if last else 4.0, {"flip": flip, "tilt": tilt, "c": "#8ed2ff", "life": 0.32 if last else 0.25, "inner": 0.3 if last else 0.45})
 		2: bolt(dir, 1.25, 0, "#a890ff", 0.85, {"v": 17.0, "life": 0.95, "tail": 0.5}); g.vfx.flash(chest(1.0) + dir * 0.7, 1.0, "#c8b0ff", 0.14)
 		3: thrust(dir, 3.5, 1.3, 1.35 if last else 1.0)
 		4:
-			sweep(dir, 1.9, 0.95, 0.85, 1.5, {"flip": flip, "tilt": tilt * 2.0, "life": 0.2})
+			sweep(dir, 1.9, 0.95, 0.85, 1.5, {"flip": flip, "tilt": tilt if last else tilt * 2.0, "life": 0.2})
 			if last: g.vfx.slash(chest(0.7), dir, 2.5, 1.2, hue(), {"deep": deep(), "flip": true, "tilt": -0.5, "life": 0.22})
 		5: bolt(dir, 1.05, 2, "#ff9ac4", 0.75, {"v": 20.0, "life": 0.85, "pop": 2}); g.fx.burst(chest(0.9) + dir * 0.5, 3, "#ffc0dc", {"k": Fx.LEAF, "spd": 1.0, "up": 0.8, "dir": dir * 2.0, "size": 0.16, "life": 0.7, "g": 1.0})
 		6: sweep(dir, 2.5, 1.0, 2.2, 7.0, {"flip": flip, "tilt": tilt, "life": 0.34, "inner": 0.25}); var at := g.pos + dir * 1.9; after(0.07, func() -> void: debris(g.vfx.ground(at), 8, 0.7, 0.7); crack(at, 0.55, 0.8); g.vfx.ring(at, 1.5, hue(), 0.3); jolt(0.1))
@@ -139,7 +140,7 @@ func skill(i: int, k: String, a: Dictionary) -> void:
 			rush(dir, 0.36, 2.0, "shield"); g.sfx.play("gust", 0.8); v.ring(g.pos, 1.7, hue(), 0.35); debris(g.hero.position, 6, 0.5, 0.5)
 		"1t": # 달빛 검기: 지나간 땅이 베인다
 			for n in 3: after(n * 0.16, func() -> void:
-				g._shoot = 1.0; g.sfx.play("cast"); g.sfx.play("gust", 0.5); v.slash(chest(0.8), dir, 2.4, 1.3, "#a4dcff", {"deep": deep(), "flip": n % 2 == 1, "tilt": [0.35, -0.35, 0.0][n], "life": 0.24})
+				g._shoot = 1.0; g.swing(n, 1.0, 0.08); g.sfx.play("cast"); g.sfx.play("gust", 0.5); v.slash(chest(0.8), dir, 2.4, 1.3, "#a4dcff", {"deep": deep(), "flip": n % 2 == 1, "tilt": [0.35, -0.35, 0.0][n], "life": 0.24})
 				var m := MeshInstance3D.new()
 				for q: Array in [[2.1, 0.0], [1.55, 0.14]]: var w := v.put(Vfx.SLASH, v.shape("arc"), Vector3(0, q[1], -1.3), 99.0, "#8ed4ff", deep(), Vector4(1.05, q[0] * 0.5, q[0], 0)); v.live.erase(w); w.n.reparent(m, false); w.n.set_instance_shader_parameter("prog", -1.0)
 				var s := g.shoot(dir, 1.5, m, {"v": 19.0, "life": 0.7, "pierce": true, "r": 0.9}); s.c = hue(); s.cut = 0.0)
@@ -154,7 +155,7 @@ func skill(i: int, k: String, a: Dictionary) -> void:
 		"2t": # 은하수
 			v.sigil(a.at, 4.5, "#9468ff", 2.5, 6.0, 0.7, 0.3); v.light(a.at + Vector3.UP * 3.0, "#b8a0ff", 2.2, 2.4, 10.0); v.flash(chest(1.5), 2.0, "#d8c8ff", 0.25); g.rain(a.at, 4.0, 0.68, "star")
 		"3q": # 연속 찌르기
-			for n in 3: after(n * 0.13, func() -> void: g._shoot = 1.0; g.sfx.play("gust", 0.6); thrust(dir, 4.4, 1.1, [1.2, 1.2, 1.9][n]); v.lance(chest(0.75) + dir * 0.3, dir.rotated(Vector3.UP, [-0.13, 0.13, 0.0][n]), 4.8, 0.55, "#e8fff4", 0.3); v.slash(chest(0.75) + dir * 1.2, dir, 1.0 + n * 0.25, 2.0, hue(), {"deep": deep(), "pitch": PI / 2, "life": 0.22, "inner": 0.7}); if n == 2: jolt(0.14, 0.05); gale(dir, 5.0))
+			for n in 3: after(n * 0.13, func() -> void: g._shoot = 1.0; g.swing(0, 1.0, 0.11); g.sfx.play("gust", 0.6); thrust(dir, 4.4, 1.1, [1.2, 1.2, 1.9][n]); v.lance(chest(0.75) + dir * 0.3, dir.rotated(Vector3.UP, [-0.13, 0.13, 0.0][n]), 4.8, 0.55, "#e8fff4", 0.3); v.slash(chest(0.75) + dir * 1.2, dir, 1.0 + n * 0.25, 2.0, hue(), {"deep": deep(), "pitch": PI / 2, "life": 0.22, "inner": 0.7}); if n == 2: jolt(0.14, 0.05); gale(dir, 5.0))
 		"3r": # 매 내리꽂기
 			var t := clampf(Vector2(a.at.x - g.pos.x, a.at.z - g.pos.z).length() / 14.5, 0.14, 0.4); v.ring(g.pos, 1.9, hue(), 0.35); blow(g.pos, 1.8); rush(dir, t, 0.0, "hawk"); hop = t; charge.hop = t; v.trail(g.hero, hue(), 1.1, 0.24, 0.55); var mine: Dictionary = v._trails[-1]; g.sfx.play("gust")
 			after(t, func() -> void:
@@ -253,7 +254,7 @@ func _charge(dt: float) -> void:
 	g.hero.lift(lift)
 
 func _spin(w: Dictionary, dt: float) -> void:
-	w.t += dt; w.tick -= dt; w.a += dt * 15.0; g._shoot = maxf(g._shoot, 0.6); g.face = w.a; var v := g.vfx; var out: Vector3 = Vector3.BACK.rotated(Vector3.UP, w.a)
+	w.t += dt; w.tick -= dt; w.a += dt * 15.0; g._shoot = maxf(g._shoot, 0.6); g.swing(0, 1.0, 0.16); g.face = w.a; var v := g.vfx; var out: Vector3 = Vector3.BACK.rotated(Vector3.UP, w.a)
 	match w.kind:
 		"wind": if randf() < dt * 30.0: g.fx.burst(chest(0.2), 1, ["#a8d060", "#e8fff0", "#7ab848"][randi() % 3], {"k": Fx.LEAF, "r": w.r, "spd": 2.0, "up": 4.0, "size": 0.2, "life": 0.8, "g": 1.5, "dir": out.cross(Vector3.UP) * 3.0})
 		"fire":

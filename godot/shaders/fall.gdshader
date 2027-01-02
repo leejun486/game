@@ -15,7 +15,7 @@ void vertex() {
 }
 void fragment() {
 	float a = alpha; vec3 c = tone;
-	if (spin > 0.0) { vec2 u = UV * 2.0 - 1.0; float w = 0.62 * (1.0 - u.x * u.x) * (1.0 - 0.35 * u.x); a *= smoothstep(0.0, 0.12, w - abs(u.y)); c *= mix(0.82, 1.0, smoothstep(0.0, 0.1, abs(u.y))) * (0.92 + 0.12 * step(0.0, u.y)); a *= smoothstep(4.0, 8.0, -VERTEX.z); if (a < 0.03) discard; } // 꽃잎과 낙엽. 눈앞을 가리지 않는다
+	if (spin > 0.0) { vec2 u = UV * 2.0 - 1.0; float w = 0.62 * (1.0 - u.x * u.x) * (1.0 - 0.35 * u.x); a *= smoothstep(0.0, 0.12, w - abs(u.y)); c *= mix(0.82, 1.0, smoothstep(0.0, 0.1, abs(u.y))) * (0.92 + 0.12 * step(0.0, u.y)); if (a < 0.03) discard; } // 꽃잎과 낙엽. 눈앞을 가리지 않는다
 	else if (length(streak) < 0.01) a *= smoothstep(0.5, 0.25, length(UV - 0.5));
-	ALBEDO = c * bright; ALPHA = a;
+	a *= smoothstep(5.0, 9.0, -VERTEX.z); ALBEDO = c * bright; ALPHA = a; // 카메라 바로 앞은 비운다
 }
