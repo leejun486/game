@@ -53,7 +53,7 @@ func act(r: int, loud := false) -> void:
 	if r == 7 and loud: # 길동무 쓰다듬기
 		if _pet == null: row = -1; g.hud.toast("B 키로 길동무를 불러 보세요"); return
 		var d := _at - g.pos; if Vector2(d.x, d.z).length() > 1.0: _at = _beside(Vector3(0.85, 0, 0.15).rotated(Vector3.UP, g.cam_yaw))
-		_hop = 0.45; _hold("hearts", _pet, 1.15, 2.4); g.sfx.play("pick")
+		_hop = 0.45; _hold("hearts", _pet, 0.8, 2.4); g.sfx.play("pick")
 func stop() -> void:
 	row = -1; for k: String in _loop.keys(): if not k in ["hearts", "bubble", "stun"]: _drop(k)
 func toggle() -> void:
@@ -112,7 +112,7 @@ func tick(dt: float) -> void:
 	for k: String in _loop.keys():
 		var e: Dictionary = _loop[k]; var d: Array = FX[k]; e.t += dt
 		if e.t > e.life or not is_instance_valid(e.on): _drop(k); continue
-		e.s.frame = int(e.t * 1000.0 / d[5]) % int(d[4]); e.s.position = e.on.position + Vector3.UP * e.up + g.cam.global_basis.z * 0.5
+		e.s.frame = int(e.t * 1000.0 / d[5]) % int(d[4]); e.s.position = e.on.position + Vector3.UP * e.up + g.cam.global_basis.z * 0.5 + g.cam.global_basis.x * (0.55 if k == "hearts" and row == 7 else 0.0) # 쓰다듬는 얼굴을 가리지 않게
 	for c in _coins.duplicate():
 		c.t += dt; if c.t < 0.0: continue
 		var s: Sprite3D = c.s
